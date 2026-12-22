@@ -13,7 +13,13 @@ const nextConfig: NextConfig = {
   // The Docker image needs a self-contained server, which `next start` cannot run.
   output: process.env.BUILD_STANDALONE === "true" ? "standalone" : undefined,
   outputFileTracingRoot: fileURLToPath(new URL("../..", import.meta.url)),
-  transpilePackages: ["@studyflow/database", "@studyflow/question-schema", "@studyflow/validation"],
+  transpilePackages: [
+    "@studyflow/database",
+    "@studyflow/exam-engine",
+    "@studyflow/question-schema",
+    "@studyflow/scoring-engine",
+    "@studyflow/validation",
+  ],
   headers: () => Promise.resolve([{ source: "/:path*", headers: securityHeaders }]),
 };
 

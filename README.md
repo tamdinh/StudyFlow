@@ -2,8 +2,8 @@
 
 Online exam and learning platform for families, teachers and students.
 
-**Status:** Phase 2 (question bank). People can register, manage student profiles and build a question
-bank. There are no exams yet. See the [implementation plan](docs/IMPLEMENTATION_PLAN.md).
+**Status:** Phase 3 (exams). People can register, manage student profiles, build a question bank, put
+exams together and assign them. Students take them with autosave, and most answers are graded at once. See the [implementation plan](docs/IMPLEMENTATION_PLAN.md).
 
 ## Run it locally
 

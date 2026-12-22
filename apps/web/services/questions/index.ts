@@ -27,8 +27,21 @@ import {
   type QuestionType,
 } from "@studyflow/question-schema";
 import type { UserClaims } from "@studyflow/validation/user-claims";
-import { and, asc, count, desc, eq, inArray, like, ne, notInArray, type SQL } from "drizzle-orm";
 import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  like,
+  ne,
+  notInArray,
+  sql,
+  type SQL,
+} from "drizzle-orm";
+import {
+  PICKER_SIZE,
   totalScore,
   type Difficulty,
   type QuestionFilters,
@@ -121,6 +134,52 @@ export function listQuestions(
       })),
       total: counted?.total ?? 0,
     };
+  });
+}
+
+export type PublishedQuestion = Pick<
+  QuestionSummary,
+  "id" | "type" | "difficulty" | "topic" | "excerpt" | "score"
+>;
+
+/**
+ * Questions that an exam can use, as they were last published. With `draw`, that many at random;
+ * otherwise the ones that changed last, up to `PICKER_SIZE`.
+ */
+export function listPublishedQuestions(
+  db: Database,
+  claims: UserClaims,
+  filters: QuestionFilters,
+  { without = [], draw }: { without?: string[]; draw?: number } = {},
+): Promise<PublishedQuestion[]> {
+  return withUserContext(db, claims, async (tx) => {
+    const rows = await tx
+      .select({
+        id: questions.id,
+        type: questions.type,
+        difficulty: questions.difficulty,
+        topic: topics.name,
+        content: questionVersions.content,
+        score: questionVersions.score,
+      })
+      .from(questions)
+      .innerJoin(
+        questionVersions,
+        and(
+          eq(questionVersions.questionId, questions.id),
+          eq(questionVersions.version, questions.publishedVersion),
+        ),
+      )
+      .leftJoin(topics, eq(topics.id, questions.topicId))
+      .where(
+        and(
+          matches(tx, { ...filters, status: "published" }),
+          without.length > 0 ? notInArray(questions.id, without) : undefined,
+        ),
+      )
+      .orderBy(draw === undefined ? desc(questions.updatedAt) : sql`random()`)
+      .limit(draw ?? PICKER_SIZE);
+    return rows.map(({ content, ...row }) => ({ ...row, excerpt: excerpt(content.prompt) }));
   });
 }
 

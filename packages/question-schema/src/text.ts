@@ -66,6 +66,11 @@ function keyDocs(key: QuestionBody["answerKey"]): RichText[] {
 export const questionText = (content: QuestionContent) =>
   contentDocs(content).map(plainText).filter(Boolean).join(" ");
 
+/** The pictures that a student sees in a question. */
+export const contentImageIds = (content: QuestionContent) => [
+  ...new Set(contentDocs(content).flatMap(imageIds)),
+];
+
 /** Every picture that a question uses, in its content or its answer key. */
 export const questionImageIds = ({ content, answerKey }: QuestionBody) => [
   ...new Set([...contentDocs(content), ...keyDocs(answerKey)].flatMap(imageIds)),

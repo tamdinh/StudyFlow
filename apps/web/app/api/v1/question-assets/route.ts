@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   if (request.headers.get("content-type") !== "application/octet-stream") return refuse(415);
   const user = await getCurrentUser();
   if (!user) return refuse(401);
-  if (isStudentAccount(user)) return refuse(403);
+  if (isStudentAccount(user) || user.studentMode) return refuse(403);
   const storage = getStorage();
   if (!storage) return refuse(503);
   const declared = Number(request.headers.get("content-length"));

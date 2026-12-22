@@ -13,7 +13,9 @@
   "dependencies": {
     "@hookform/resolvers": "^7.0.24",
     "@studyflow/database": "workspace:*",
+    "@studyflow/exam-engine": "workspace:*",
     "@studyflow/question-schema": "workspace:*",
+    "@studyflow/scoring-engine": "workspace:*",
     "@studyflow/validation": "workspace:*",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "~2.120.0",

@@ -230,9 +230,15 @@ importers:
       '@studyflow/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@studyflow/exam-engine':
+        specifier: workspace:*
+        version: link:../../packages/exam-engine
       '@studyflow/question-schema':
         specifier: workspace:*
         version: link:../../packages/question-schema
+      '@studyflow/scoring-engine':
+        specifier: workspace:*
+        version: link:../../packages/scoring-engine
       '@studyflow/validation':
         specifier: workspace:*
         version: link:../../packages/validation
@@ -336,9 +342,15 @@ importers:
 
   packages/database:
     dependencies:
+      '@studyflow/exam-engine':
+        specifier: workspace:*
+        version: link:../exam-engine
       '@studyflow/question-schema':
         specifier: workspace:*
         version: link:../question-schema
+      '@studyflow/scoring-engine':
+        specifier: workspace:*
+        version: link:../scoring-engine
       '@studyflow/validation':
         specifier: workspace:*
         version: link:../validation
@@ -362,11 +374,37 @@ importers:
         specifier: 'catalog:'
         version: 6.0.3
 
+  packages/exam-engine:
+    dependencies:
+      '@studyflow/question-schema':
+        specifier: workspace:*
+        version: link:../question-schema
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.8
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
   packages/question-schema:
     dependencies:
       zod:
         specifier: 'catalog:'
         version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.8
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/scoring-engine:
+    dependencies:
+      '@studyflow/question-schema':
+        specifier: workspace:*
+        version: link:../question-schema
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

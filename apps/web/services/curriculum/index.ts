@@ -81,7 +81,9 @@ async function change(work: Promise<{ id: string }[]>): Promise<ChangeResult> {
   try {
     return (await work).length > 0 ? "done" : "notFound";
   } catch (error) {
-    const code = ((error as { cause?: { code?: string } }).cause ?? {}).code;
+    const { code: ownCode, cause } = error as { code?: string; cause?: { code?: string } };
+    // The driver's own error when it was checked at the end of the transaction.
+    const code = cause?.code ?? ownCode;
     if (code === UNIQUE_VIOLATION) return "exists";
     if (code === FOREIGN_KEY_VIOLATION) return "inUse";
     throw error;

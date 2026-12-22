@@ -1,18 +1,19 @@
 # Question schema
 
 `packages/question-schema` defines what a question says, as Zod schemas and plain functions. It knows
-nothing about React or the database. The editor, the renderer, the spreadsheet import and, later, the
-exam engine and document import all go through it.
+nothing about React or the database. The editor, the renderer, the spreadsheet import, the exam
+engine and, later, document import all go through it.
 
-## Two documents
+## Three documents
 
-| Document    | Holds                                                 | Who may see it                           |
-| ----------- | ----------------------------------------------------- | ---------------------------------------- |
-| `content`   | The prompt, options, items                            | A student, while taking an exam          |
-| `answerKey` | The correct answer, grading rules and the explanation | Its author. A student only after release |
+| Document    | Holds                                                 | Who may see it                            |
+| ----------- | ----------------------------------------------------- | ----------------------------------------- |
+| `content`   | The prompt, options, items                            | A student, while taking an exam           |
+| `answerKey` | The correct answer, grading rules and the explanation | Its author. A student only after release  |
+| `answer`    | What a student answered, finished or not              | The student's side, and the exam's author |
 
-`questionBodySchema` parses both together, and refuses a key that names parts the content does not have.
-Both carry `schemaVersion`, now 1. When the format changes, raise it and convert old rows as they are
+`questionBodySchema` parses the first two together, and refuses a key that names parts the content does not
+have. `answerFits` does the same for an answer. Content and key carry `schemaVersion`, now 1. When the format changes, raise it and convert old rows as they are
 read: published versions are never rewritten.
 
 ## Types
@@ -32,7 +33,10 @@ read: published versions are never rewritten.
 Two entries of the specification's list are not types of their own, because any question can have them:
 pictures, and formulas, tables and scientific notation.
 
-- `scoring` is `all_or_nothing` or `partial`. The grading engine of Phase 3 will apply it.
+- `scoring` is `all_or_nothing` or `partial`. `packages/scoring-engine` applies it.
+- Text is compared without regard to extra spaces, the kind of apostrophe and, unless `caseSensitive`, case.
+  A number is read with a decimal comma or point.
+- Each question of a passage gets its own score, and keeps its own points in an exam.
 - `right` and `items` are stored in the order of their random ids. The order an author typed them in
   would give the answer away. Create ids with `newPartId()` only.
 

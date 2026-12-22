@@ -8,7 +8,7 @@ before the next starts.
 | 0. Foundation                      | Done        |
 | 1. Identity and student management | Done        |
 | 2. Question bank                   | In review   |
-| 3. Exam engine                     | Not started |
+| 3. Exam engine                     | In review   |
 | 4. Document import                 | Not started |
 | 5. Learning analytics              | Not started |
 | 6. Improvements                    | Not started |
@@ -57,5 +57,24 @@ Not built:
 - Grades beyond 1 to 12, and shared curricula for grades other than 5, which need a migration.
 - Reading passages and pictures in the spreadsheet import.
 
-To settle in Phase 3: a child who uses a parent's account can open that parent's question bank, with its
-answers. See [SECURITY.md](SECURITY.md).
+## Phase 3
+
+- Exams from published questions: sections, points, random picking, order, time limits, attempts, pass
+  mark, preview, archiving.
+- Assignments to students, with a deadline and a limit of their own.
+- Taking an exam: a copy of the questions for each attempt, a clock, autosave, recovery after a lost
+  connection or a closed page, handing in by hand or when the time is up.
+- Automatic grading of every type except short answers and essays, which the exam's author grades. The
+  author can correct any score, and leave a comment.
+- Results at once, or when the author releases them, with or without the answers.
+- Student mode, for a child who uses a parent's account. See [ARCHITECTURE.md](ARCHITECTURE.md).
+
+Not built:
+
+- Rubrics, and grading with the help of AI.
+- Practice that a student starts without an assignment.
+- A different random selection of questions for each student. Random picking happens while writing the
+  exam.
+- One page with the assignments of all exams. Each exam shows its own.
+- Sharing an exam with another parent or teacher.
+- Listening exercises, which are in Phase 6.
