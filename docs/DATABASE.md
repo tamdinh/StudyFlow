@@ -1,0 +1,50 @@
+# Database
+
+PostgreSQL 17 on Supabase, accessed with Drizzle ORM.
+
+## Current state
+
+There are no application tables yet: the first arrive in Phase 1. The migration `0000_foundation`
+prepares the ground:
+
+- New objects in `public` give the API roles (`anon`, `authenticated`) no access. Supabase's default is
+  full access.
+- `app_private` is a schema for internal functions. The API does not expose it.
+- `app_private.set_updated_at()` is the trigger function that maintains `updated_at`.
+
+## Changing the schema
+
+1. Edit or add a file in `packages/database/schema`, and export it from `schema/index.ts`.
+2. `pnpm db:generate --name=what_changed` writes the SQL.
+3. Read that SQL and add what Drizzle does not generate: grants and the `updated_at` trigger.
+4. `pnpm db:migrate`, then `pnpm test:integration`.
+5. Commit the schema and the migration together.
+
+Never edit a migration that has been merged, and never change a hosted database from the dashboard.
+Default privileges apply only to objects that the migration role creates.
+
+## Every table
+
+- Has a UUID key and timestamps: `primaryId()` and `timestamps()` from `schema/columns.ts`.
+- Has the trigger:
+
+  ```sql
+  CREATE TRIGGER set_updated_at BEFORE UPDATE ON my_table
+    FOR EACH ROW EXECUTE FUNCTION app_private.set_updated_at();
+  ```
+
+- Has RLS enabled, and policies written with Drizzle's `pgPolicy`. An integration test fails if any
+  table in `public` has RLS off.
+- Grants each role only the operations that its policies cover, for example
+  `GRANT SELECT, INSERT ON my_table TO authenticated;`. A policy without a grant gives no access.
+- Indexes its foreign keys, and has unique constraints for membership and idempotency.
+- Has an explicit owner, such as a family or a learning group, if its data belongs to one.
+
+## Hosted projects
+
+Use a separate Supabase project for each environment. `pnpm db:migrate` applies pending migrations to
+`MIGRATION_DATABASE_URL`, or to `DATABASE_URL` when that is not set. Running it twice is harmless.
+Use the session pooler or the direct connection for migrations, and the transaction pooler for the
+application.
+
+Backups and a restore test are not set up yet. They have to be in place before real student data is.

@@ -1,0 +1,37 @@
+{
+  "name": "@studyflow/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file-if-exists=../../.env ./node_modules/next/dist/bin/next dev",
+    "build": "node --env-file-if-exists=../../.env ./node_modules/next/dist/bin/next build",
+    "start": "node --env-file-if-exists=../../.env ./node_modules/next/dist/bin/next start",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test:e2e": "node --env-file-if-exists=../../.env ./node_modules/@playwright/test/cli.js test"
+  },
+  "dependencies": {
+    "@studyflow/database": "workspace:*",
+    "@studyflow/validation": "workspace:*",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "~2.120.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "drizzle-orm": "catalog:",
+    "next": "16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
+    "tailwind-merge": "^3.7.3",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "catalog:",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "catalog:"
+  }
+}

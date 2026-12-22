@@ -2,4 +2,61 @@
 
 Online exam and learning platform for families, teachers and students.
 
-The product and technical specification is [docs/IMPLEMENTATION_SPEC.md](docs/IMPLEMENTATION_SPEC.md).
+**Status:** Phase 0 (foundation). There are no user-facing features yet: no login, questions or
+exams. See the [implementation plan](docs/IMPLEMENTATION_PLAN.md).
+
+## Run it locally
+
+You need Node.js 22.18 or later, [pnpm](https://pnpm.io/installation) and a running Docker.
+
+```bash
+pnpm install
+cp .env.example .env     # works as it is with the local Supabase stack
+pnpm supabase:start      # PostgreSQL, Auth, API, Studio; the first start downloads images
+pnpm db:migrate
+pnpm dev                 # http://localhost:3000
+```
+
+`http://localhost:3000/api/v1/health` answers `"status":"ok"` when the database is reachable.
+Supabase Studio is at `http://localhost:54323`. `pnpm supabase:stop` stops the stack and keeps its
+data.
+
+## Commands
+
+| Command                              | What it does                                                           |
+| ------------------------------------ | ---------------------------------------------------------------------- |
+| `pnpm dev`                           | Development server                                                     |
+| `pnpm build`, `pnpm start`           | Production build, and serving it                                       |
+| `pnpm verify`                        | Format check, lint, types, unit tests and build                        |
+| `pnpm test`                          | Unit tests                                                             |
+| `pnpm test:integration`              | Database, RLS and Auth tests. Needs `supabase:start`                   |
+| `pnpm test:e2e`                      | Browser tests of the production build. Needs `supabase:start`, `build` |
+| `pnpm format`                        | Formats the code                                                       |
+| `pnpm db:generate --name=add_things` | Writes a migration for the schema changes                              |
+| `pnpm db:migrate`                    | Applies pending migrations                                             |
+| `pnpm db:check`                      | Checks the migration history for conflicts                             |
+
+Before the first `test:e2e`, install the browser:
+`pnpm --filter @studyflow/web exec playwright install chromium`.
+
+## Environment variables
+
+They are validated at build and start, and the error names every variable that is missing or wrong.
+Locally they live in `.env` at the root; when hosted, set them in Dokploy.
+
+| Variable                               | Needed           | Purpose                                                               |
+| -------------------------------------- | ---------------- | --------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Build            | Supabase project URL                                                  |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Build            | Publishable (or legacy anon) key. A secret key is refused             |
+| `DATABASE_URL`                         | Runtime (secret) | PostgreSQL. On Supabase Cloud, the transaction pooler, port 6543      |
+| `MIGRATION_DATABASE_URL`               | Optional, secret | For `db:migrate` only: session pooler or direct connection, port 5432 |
+
+The `NEXT_PUBLIC_` values are compiled into the bundle, so each environment needs its own build.
+
+## Documentation
+
+- [Implementation specification](docs/IMPLEMENTATION_SPEC.md): the source of truth
+- [Architecture](docs/ARCHITECTURE.md)
+- [Database](docs/DATABASE.md)
+- [Security](docs/SECURITY.md)
+- [Implementation plan](docs/IMPLEMENTATION_PLAN.md)

@@ -1,0 +1,38 @@
+{
+  "name": "studyflow",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @studyflow/web dev",
+    "build": "pnpm --filter @studyflow/web build",
+    "start": "pnpm --filter @studyflow/web start",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run --project unit",
+    "test:integration": "node --env-file-if-exists=.env ./node_modules/vitest/vitest.mjs run --project integration",
+    "test:e2e": "pnpm --filter @studyflow/web test:e2e",
+    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "supabase:start": "supabase start",
+    "supabase:stop": "supabase stop",
+    "supabase:status": "supabase status",
+    "db:generate": "pnpm --filter @studyflow/database db:generate",
+    "db:check": "pnpm --filter @studyflow/database db:check",
+    "db:migrate": "pnpm --filter @studyflow/database db:migrate"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "16.5.3",
+    "prettier": "^3.10.3",
+    "supabase": "^3.7.0",
+    "typescript": "catalog:",
+    "vitest": "^5.1.2"
+  }
+}
