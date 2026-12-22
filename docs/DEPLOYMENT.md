@@ -152,13 +152,15 @@ before real students use the platform, and repeat that from time to time.
 
 ## When something is wrong
 
-| Symptom                                                  | Likely cause                                                                   |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Build stops with "Invalid environment variables"         | The named variable is missing, or a secret key was used as the publishable key |
-| Compose says a variable is required                      | It is not in the service's environment settings                                |
-| `migrate` cannot connect: `ENETUNREACH`                  | Direct connection from a server without IPv6. Use the session pooler           |
-| `migrate` cannot connect: password authentication failed | Wrong password, or special characters that are not percent-encoded             |
-| Registering says the email cannot be sent to the address | No custom SMTP, so Supabase only emails members of your organization           |
-| A link in an email opens the wrong address               | Site URL or Redirect URLs are not set                                          |
-| Health check answers 503                                 | The database is unreachable or paused. The `web` log has the reason            |
-| Domain answers 404 or 502                                | Wrong service or port in Domains, or not redeployed after adding it            |
+| Symptom                                                  | Likely cause                                                                                                                                                                           |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Build stops with "Invalid environment variables"         | The named variable is missing, or a secret key was used as the publishable key                                                                                                         |
+| Compose says a variable is required                      | It is not in the service's environment settings                                                                                                                                        |
+| `migrate` cannot connect: `ENETUNREACH`                  | Direct connection from a server without IPv6. Use the session pooler                                                                                                                   |
+| `migrate` cannot connect: password authentication failed | Wrong password, or special characters that are not percent-encoded                                                                                                                     |
+| Registering says the email cannot be sent to the address | No custom SMTP, so Supabase only emails members of your organization                                                                                                                   |
+| Registering says the system could not send the email     | The custom SMTP settings are wrong. Auth logs show the provider's answer. `525 5.7.1 Unauthorized IP address`: the provider allows only listed IP addresses, so turn that off for SMTP |
+| Registering says the server has an error                 | A database error. In Auth logs: "Database error saving new user"                                                                                                                       |
+| A link in an email opens the wrong address               | Site URL or Redirect URLs are not set                                                                                                                                                  |
+| Health check answers 503                                 | The database is unreachable or paused. The `web` log has the reason                                                                                                                    |
+| Domain answers 404 or 502                                | Wrong service or port in Domains, or not redeployed after adding it                                                                                                                    |
