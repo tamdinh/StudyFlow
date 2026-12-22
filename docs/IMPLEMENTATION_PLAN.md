@@ -6,8 +6,8 @@ before the next starts.
 | Phase                              | Status      |
 | ---------------------------------- | ----------- |
 | 0. Foundation                      | Done        |
-| 1. Identity and student management | In progress |
-| 2. Question bank                   | Not started |
+| 1. Identity and student management | Done        |
+| 2. Question bank                   | In review   |
 | 3. Exam engine                     | Not started |
 | 4. Document import                 | Not started |
 | 5. Learning analytics              | Not started |
@@ -31,7 +31,7 @@ Part 1:
 - Families, and student profiles with or without a login.
 - First dashboards for parents, teachers and students, and an account page.
 
-Part 2, in review:
+Part 2:
 
 - Invitation links: for another parent, for a student with a login, and for a teacher's students.
 - Learning groups and teacher-student relationships.
@@ -41,3 +41,21 @@ Not built:
 
 - The platform admin.
 - Linking a child's existing profile to a login that they get later.
+
+## Phase 2
+
+- Subjects, grades, curricula, topics and subtopics, shared and one's own.
+- Ten types of question, with rich text, tables, formulas and pictures.
+- Drafts, review status, publishing, immutable versions, archiving and copying.
+- Search without accents, filters and tags.
+- Import from a spreadsheet, as drafts.
+
+Not built:
+
+- Sharing a question bank with another parent or teacher.
+- Audio. Listening exercises are in Phase 6.
+- Grades beyond 1 to 12, and shared curricula for grades other than 5, which need a migration.
+- Reading passages and pictures in the spreadsheet import.
+
+To settle in Phase 3: a child who uses a parent's account can open that parent's question bank, with its
+answers. See [SECURITY.md](SECURITY.md).

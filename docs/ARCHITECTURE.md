@@ -14,12 +14,13 @@ what exists now. [IMPLEMENTATION_SPEC.md](IMPLEMENTATION_SPEC.md) describes wher
 | `apps/web/lib`                                | Wiring: environment, database, Supabase clients, translations          |
 | `apps/web/proxy.ts`                           | Runs before a request and refreshes the Supabase session               |
 | `packages/database`                           | Drizzle schema, migrations, connection, `withUserContext`              |
+| `packages/question-schema`                    | What a question can be. See [QUESTION_SCHEMA.md](QUESTION_SCHEMA.md)   |
 | `packages/validation`                         | Zod schemas shared by more than one package, and environment parsing   |
 | `supabase/config.jsonc`                       | The local development stack only                                       |
 | `infrastructure/docker`, `docker-compose.yml` | Production images. See [DEPLOYMENT.md](DEPLOYMENT.md)                  |
 
 The specification's remaining folders are created when something needs them:
-`question-schema`, `exam-engine`, `scoring-engine`, `ui`, `api-contracts`, `document-worker` and
+`exam-engine`, `scoring-engine`, `ui`, `api-contracts`, `document-worker` and
 `infrastructure/dokploy`. It asks for no empty packages.
 
 ## Dependencies between layers
@@ -69,6 +70,19 @@ cannot be erased, such as `enum`, is a type error.
 **One `.env` at the root.** Node.js loads it for every script. Variables that are already set win, so
 hosted environments need no file.
 
+**A question bank belongs to one person.** Not to a family or a group, because nothing asks for sharing
+yet. The policies on `questions` are the only place that would change.
+
+**Published versions never change.** Editing a published question starts a new draft beside it. An exam
+will copy the published version, so nothing a teacher edits later reaches an exam that has begun.
+
+**The question form does not use React Hook Form.** Its value is one nested document whose shape depends
+on the question's type, and most fields are Tiptap editors. The same Zod schema checks it on both sides.
+
+**Pictures go through our server.** It checks what the file really is before storing it. Reading one
+redirects to a link that lasts five minutes. `aws4fetch` signs the requests; the AWS SDK would be far
+larger. Locally, Supabase Storage stands in for R2 with the same protocol.
+
 **Interface text is in `lib/i18n`.** Vietnamese defines the keys. Adding a locale without all of them
 is a type error. Choosing a locale per user is not built.
 
@@ -78,14 +92,18 @@ is a type error. Choosing a locale per user is not built.
 - ESLint 9: plugins of `eslint-config-next` do not support 10 yet. ESLint 9 is marked deprecated.
 - Drizzle ORM 0.45: version 1.0 is a release candidate.
 
-**Specified, but not installed yet.** Tiptap, MathLive, KaTeX, the R2 client and the
-Python worker arrive with the first feature that uses them.
+**Specified, but not installed yet.** The Python worker arrives with document import.
 
 ## API conventions
 
 - Endpoints are under `/api/v1`. Request and response bodies have a Zod schema.
 - `GET /api/v1/health` returns 200, or 503 when the database does not answer within three seconds.
   It never says why; the reason is in the server log.
+
+- `POST /api/v1/question-assets` takes one picture as `application/octet-stream`, up to 5 MB, and answers
+  with its id. `GET /api/v1/question-assets/:id` redirects to it, or answers 404.
+- The specification's `/api/v1/questions` endpoints are Server Actions for now: only our own pages use
+  them.
 
 ## Tests
 

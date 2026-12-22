@@ -1,0 +1,52 @@
+# Question schema
+
+`packages/question-schema` defines what a question says, as Zod schemas and plain functions. It knows
+nothing about React or the database. The editor, the renderer, the spreadsheet import and, later, the
+exam engine and document import all go through it.
+
+## Two documents
+
+| Document    | Holds                                                 | Who may see it                           |
+| ----------- | ----------------------------------------------------- | ---------------------------------------- |
+| `content`   | The prompt, options, items                            | A student, while taking an exam          |
+| `answerKey` | The correct answer, grading rules and the explanation | Its author. A student only after release |
+
+`questionBodySchema` parses both together, and refuses a key that names parts the content does not have.
+Both carry `schemaVersion`, now 1. When the format changes, raise it and convert old rows as they are
+read: published versions are never rewritten.
+
+## Types
+
+| Type                    | Content                   | Answer key                                             |
+| ----------------------- | ------------------------- | ------------------------------------------------------ |
+| `single_choice`         | `options`                 | `correctOptionId`                                      |
+| `multiple_choice`       | `options`                 | `correctOptionIds`, `scoring`                          |
+| `true_false`            |                           | `correct`                                              |
+| `fill_blank`            | `blank` nodes in `prompt` | accepted answers per blank, `caseSensitive`, `scoring` |
+| `numeric`               | `unit`                    | `value`, `tolerance`                                   |
+| `matching`              | `left`, `right`           | `pairs`, `scoring`                                     |
+| `ordering`              | `items`                   | `order`, `scoring`                                     |
+| `short_answer`, `essay` |                           | `sampleAnswer`; a person grades it                     |
+| `reading`               | passage, `questions`      | one key for each question                              |
+
+Two entries of the specification's list are not types of their own, because any question can have them:
+pictures, and formulas, tables and scientific notation.
+
+- `scoring` is `all_or_nothing` or `partial`. The grading engine of Phase 3 will apply it.
+- `right` and `items` are stored in the order of their random ids. The order an author typed them in
+  would give the answer away. Create ids with `newPartId()` only.
+
+## Rich text
+
+A strict subset of Tiptap's JSON: paragraphs, headings, lists, tables, code, pictures, `inlineMath` and
+`blockMath` (LaTeX, with `\ce{}` for chemistry), and `blank`. Unknown nodes are refused, so nothing
+that is stored can carry HTML, links or pictures from other sites. A test checks that the editor
+produces only what the schema accepts.
+
+A picture is a reference to `question_assets`, which holds diagrams too. Audio is not supported yet.
+
+## Drafts and publishing
+
+The schemas accept an unfinished question, so a draft can be saved at any time. `findProblems` lists
+what is missing, and publishing needs that list to be empty. Imports use the same rule: a question
+without an answer key stays a draft.

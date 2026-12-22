@@ -80,6 +80,8 @@ passwords and Dokploy services.
    MIGRATION_DATABASE_URL=postgresql://...:5432/postgres?sslmode=require
    ```
 
+   Pictures in questions also need the four `R2_` variables of [step 5](#5-pictures-optional).
+
 4. In **Domains**, add the domain with service `web`, container port `3000`, HTTPS on and Let's Encrypt
    as the certificate provider.
 5. Deploy.
@@ -89,6 +91,26 @@ passwords and Dokploy services.
 - The `migrate` log ends with "The database is up to date."
 - `https://<domain>/api/v1/health` answers `"status":"ok"`.
 - `http://<domain>` redirects to HTTPS.
+
+### 5. Pictures (optional)
+
+Without this everything works, except that the question editor has no picture button.
+
+1. In the [Cloudflare dashboard](https://dash.cloudflare.com), open **R2** and create a bucket. Leave
+   public access off.
+2. Under **Manage API tokens**, create a token with **Object Read & Write** permission for this bucket
+   only. Copy the access key ID, the secret access key and the S3 endpoint; the secret is shown once.
+3. Add these to the service's environment settings in Dokploy, and deploy again:
+
+   ```dotenv
+   R2_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
+   R2_BUCKET=<bucket name>
+   R2_ACCESS_KEY_ID=...
+   R2_SECRET_ACCESS_KEY=...
+   ```
+
+   Set all four or none: the application refuses to start with only some of them. Use a separate bucket for
+   each environment.
 
 ## Later deployments
 

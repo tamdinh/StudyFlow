@@ -4,16 +4,21 @@ PostgreSQL 17 on Supabase, accessed with Drizzle ORM.
 
 ## Current state
 
-| Table                              | Holds                                                                    |
-| ---------------------------------- | ------------------------------------------------------------------------ |
-| `profiles`                         | One row for each Supabase Auth user: name and roles                      |
-| `families`                         | The ownership boundary for children                                      |
-| `family_members`                   | The adults of a family. A user owns at most one                          |
-| `student_profiles`                 | A learner, managed by a family, linked to a login, or both               |
-| `teacher_student_relationships`    | Lets a teacher see a student                                             |
-| `learning_groups`, `group_members` | A teacher's groups, and which of their students are in them              |
-| `invitations`                      | Open invitation links. Holds a hash of the token, never the token        |
-| `audit_log`                        | Who changed which columns of the tables above. Nobody can read it by API |
+| Table                                                    | Holds                                                                          |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `profiles`                                               | One row for each Supabase Auth user: name and roles                            |
+| `families`                                               | The ownership boundary for children                                            |
+| `family_members`                                         | The adults of a family. A user owns at most one                                |
+| `student_profiles`                                       | A learner, managed by a family, linked to a login, or both                     |
+| `teacher_student_relationships`                          | Lets a teacher see a student                                                   |
+| `learning_groups`, `group_members`                       | A teacher's groups, and which of their students are in them                    |
+| `invitations`                                            | Open invitation links. Holds a hash of the token, never the token              |
+| `subjects`, `grades`, `curricula`, `topics`, `subtopics` | The curriculum. Rows without an owner are shared and read-only                 |
+| `questions`                                              | What a question is about, and its state. Belongs to one person                 |
+| `question_versions`                                      | What it says, and its answer key. See [QUESTION_SCHEMA.md](QUESTION_SCHEMA.md) |
+| `question_tags`, `question_tag_relations`                | A person's labels                                                              |
+| `question_assets`                                        | Pictures. The files are in object storage                                      |
+| `audit_log`                                              | Who changed which columns of the tables above. Nobody can read it by API       |
 
 Triggers do what must happen whoever writes:
 
@@ -24,7 +29,12 @@ Triggers do what must happen whoever writes:
   adults remain, the longest-standing one becomes the owner. A student who has a login keeps their
   profile.
 - Ending a teacher's link to a student also takes the student out of that teacher's groups.
-- Every change is written to the audit log, without the values.
+- Every change to an account, a family, a student or a question is written to the audit log, without the
+  values.
+- A published question version cannot be changed by anyone, and is deleted only with its question.
+
+The migration `0003_question_bank` also adds the shared subjects, grades 1 to 12, and one example
+curriculum for grade 5 of each subject. More shared content is added by migrations.
 
 The migration `0000_foundation` prepares the ground:
 

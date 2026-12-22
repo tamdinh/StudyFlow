@@ -19,7 +19,15 @@ allows it.
   link can be revoked, and stops working when its creator leaves the family. Either side can end the
   access later.
 - **Account deletion.** Users delete their own account and data after entering their password again.
-- **Audit log.** Database triggers record changes to accounts, families and students.
+- **Questions and answer keys.** Only the person who wrote a question can read or change it, in the
+  database too. Tests cover other teachers, parents and students, and references to other people's
+  subjects, curricula and pictures.
+- **Pictures.** The bucket is private. The server decides by a file's content whether it is a PNG, JPEG or
+  WebP, and accepts up to 5 MB. The browser redraws a picture before sending it, which drops hidden data such
+  as where a photo was taken. Deleting an account deletes its files.
+- **Question content.** Stored as structured data, never as HTML. KaTeX draws formulas without `trust`,
+  so a formula cannot add links or scripts.
+- **Audit log.** Database triggers record changes to accounts, families, students and questions.
 - **Login.** Registration is open to anyone. A new password needs 8 characters, and an email address is
   confirmed first when the Supabase project requires it, as it should.
 - **Verified identity.** Server code uses `auth.getClaims()`, which verifies the token. Do not use
@@ -43,11 +51,13 @@ allows it.
 
 ## Not in place yet
 
-| Gap                                                      | When                                   |
-| -------------------------------------------------------- | -------------------------------------- |
-| A child on a parent's account can leave the student page | Phase 3, before answer keys            |
-| Email service, see DEPLOYMENT.md                         | Before others register                 |
-| Rate limits on exam submission                           | Phase 3                                |
-| Upload validation, prompt-injection defences             | Phase 4                                |
-| Content-Security-Policy                                  | Before launch; needs the editors first |
-| Database backups and a restore test                      | Before real student data               |
+| Gap                                                        | When                                   |
+| ---------------------------------------------------------- | -------------------------------------- |
+| A child on a parent's account can leave the student page   | Phase 3, before answer keys            |
+| Email service, see DEPLOYMENT.md                           | Before others register                 |
+| Pictures uploaded but never used in a question stay stored | When storage use matters               |
+| Rate limits on uploads                                     | Before many people use it              |
+| Rate limits on exam submission                             | Phase 3                                |
+| Upload validation, prompt-injection defences               | Phase 4                                |
+| Content-Security-Policy                                    | Before launch; needs the editors first |
+| Database backups and a restore test                        | Before real student data               |

@@ -13,10 +13,9 @@ import {
   unique,
   uniqueIndex,
   uuid,
-  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { authenticatedRole, authUid, authUsers } from "drizzle-orm/supabase";
-import { primaryId, timestamps } from "./columns.ts";
+import { isTrimmed, primaryId, timestamps } from "./columns.ts";
 
 /**
  * What people say they are when they register. It decides which pages they see and never gives
@@ -25,10 +24,6 @@ import { primaryId, timestamps } from "./columns.ts";
 export const accountRole = pgEnum("account_role", ["parent", "teacher", "student"]);
 
 export const familyRole = pgEnum("family_role", ["owner", "parent"]);
-
-/** Not empty, not too long, and without spaces around it. */
-const isTrimmed = (column: AnyPgColumn, maxLength: number) =>
-  sql`char_length(${column}) between 1 and ${sql.raw(String(maxLength))} and ${column} = btrim(${column})`;
 
 /** Families the current user belongs to. A SECURITY DEFINER function, so policies do not recurse. */
 const currentFamilyIds = sql`(select app_private.current_family_ids())`;

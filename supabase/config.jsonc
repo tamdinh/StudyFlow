@@ -27,8 +27,12 @@
     "rate_limit": { "sign_in_sign_ups": 1000, "token_verifications": 1000 },
   },
 
-  // Not used by the MVP so far. Files go to Cloudflare R2 rather than Supabase Storage.
-  "storage": { "enabled": false },
+  // Stands in for Cloudflare R2, which speaks the same S3 protocol. Hosted environments use R2.
+  "storage": {
+    "enabled": true,
+    "buckets": { "studyflow": { "public": false } },
+  },
+  // Not used by the MVP so far.
   "realtime": { "enabled": false },
   "edge_runtime": { "enabled": false },
   "analytics": { "enabled": false },
