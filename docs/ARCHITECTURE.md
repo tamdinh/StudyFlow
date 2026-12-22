@@ -114,4 +114,4 @@ is a type error. Choosing a locale per user is not built.
 | End-to-end  | `apps/web/e2e`          | The production build and local Supabase, desktop and mobile    |
 
 Integration tests fail, rather than skip, when the database is not running. GitHub Actions runs all
-three on every pull request, and the browser tests a second time against the Docker image.
+three on every pull request. It does not build the Docker image; Dokploy does, after a merge.
