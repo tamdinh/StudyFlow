@@ -1,0 +1,129 @@
+# Deployment
+
+StudyFlow runs as Docker containers on a server managed by [Dokploy](https://docs.dokploy.com). The
+database and Auth are on Supabase Cloud.
+
+```text
+Browser -> HTTPS (Traefik, run by Dokploy) -> web container -> Supabase Cloud
+                                              migrate container (runs first, then exits)
+```
+
+| File                                   | Purpose                                                 |
+| -------------------------------------- | ------------------------------------------------------- |
+| `infrastructure/docker/web.Dockerfile` | Builds two images: `web` and `migrate`                  |
+| `docker-compose.yml`                   | What Dokploy, or any Docker host, runs                  |
+| `docker-compose.local.yml`             | Addition for trying the containers on your own computer |
+
+Checked on 2026-12-22: the containers were tested against the local Supabase stack. The steps for
+Dokploy and Supabase Cloud follow their documentation and have **not yet been run** on real
+accounts. Correct this guide during the first deployment.
+
+## Try the containers locally
+
+For everyday development use `pnpm dev`. This runs what production runs:
+
+```bash
+cp .env.example .env     # unless you have one
+pnpm supabase:start
+docker compose -f docker-compose.yml -f docker-compose.local.yml up --build
+```
+
+Open `http://localhost:3000`. On Windows and macOS, first turn on **Enable host networking** in Docker
+Desktop, under Settings > Resources > Network. Stop with Ctrl+C.
+
+## First deployment
+
+Do all of this once for each environment. Staging and production need separate Supabase projects,
+passwords and Dokploy services.
+
+### 1. Supabase
+
+1. Create a project at [supabase.com](https://supabase.com/dashboard), in a region near your users. Save
+   the database password in a password manager.
+2. Choose **Connect** in the project and copy two connection strings. Take them from there, since the
+   host name cannot be guessed:
+   - **Transaction pooler** (port 6543), for `DATABASE_URL`.
+   - **Session pooler** (port 5432), for `MIGRATION_DATABASE_URL`. The direct connection also works, but
+     only from a server with IPv6, unless you buy Supabase's IPv4 add-on.
+3. In both, replace the password placeholder and add `?sslmode=require` at the end. Percent-encode
+   special characters in the password: `#` becomes `%23`, for example.
+4. Copy the project URL and the **publishable** key. Never use the secret key here.
+5. Under Authentication, set the Site URL to the address the application will have.
+
+### 2. Server and domain
+
+1. Get a Linux server with at least 2 GB of memory and 30 GB of disk. Ports 80, 443 and 3000 must be
+   free.
+2. [Install Dokploy](https://docs.dokploy.com/docs/core/installation), then open
+   `http://<server-ip>:3000` at once and create the admin account.
+3. At your DNS provider, add an A record from the application's domain to the server's IP address.
+4. Give the Dokploy dashboard its own domain with HTTPS. When that works, disable access through port 3000.
+
+### 3. Dokploy
+
+1. Connect GitHub as a Git provider, with access to this repository only.
+2. Create a project, and in it a **Compose** service of type Docker Compose. Select this repository, the
+   branch to deploy and the compose path `./docker-compose.yml`.
+3. In the service's environment settings, enter:
+
+   ```dotenv
+   NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+   DATABASE_URL=postgresql://...:6543/postgres?sslmode=require
+   MIGRATION_DATABASE_URL=postgresql://...:5432/postgres?sslmode=require
+   ```
+
+4. In **Domains**, add the domain with service `web`, container port `3000`, HTTPS on and Let's Encrypt
+   as the certificate provider.
+5. Deploy.
+
+### 4. Check
+
+- The `migrate` log ends with "The database is up to date."
+- `https://<domain>/api/v1/health` answers `"status":"ok"`.
+- `http://<domain>` redirects to HTTPS.
+
+## Later deployments
+
+With auto deploy on, a push to the selected branch deploys it. Protect that branch on GitHub so that
+CI must pass first: Dokploy itself does not wait for CI.
+
+Each deployment builds the images, applies pending migrations and then replaces the `web` container.
+Expect a few seconds of downtime. If a migration fails, the new `web` container does not start:
+read the `migrate` log, fix the cause and deploy again.
+
+Changing a `NEXT_PUBLIC_` value needs a new build, because it is compiled in. The other variables need
+only a redeploy.
+
+## Going back
+
+Deploy the previous commit. Migrations are not undone, so a migration must keep working with the
+version before it. To remove a column, stop using it in one release and drop it in a later one.
+
+## Backups
+
+- **Pro plan:** Supabase makes a backup every day and keeps seven days.
+- **Free plan:** there are no automatic backups to rely on, and the project pauses after a week with
+  little activity. Do not keep real student data on it without your own backups.
+
+To make one yourself, with Docker running and the session pooler string in `BACKUP_URL`:
+
+```bash
+pnpm supabase db dump --db-url "$BACKUP_URL" -f schema.sql
+pnpm supabase db dump --db-url "$BACKUP_URL" --data-only --use-copy -f data.sql
+```
+
+The data file contains personal data and password hashes. Store it encrypted, and never in Git. The
+dump was tested locally, but **a restore has not been tested**. Restore into a separate project
+before real students use the platform, and repeat that from time to time.
+
+## When something is wrong
+
+| Symptom                                                  | Likely cause                                                                   |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Build stops with "Invalid environment variables"         | The named variable is missing, or a secret key was used as the publishable key |
+| Compose says a variable is required                      | It is not in the service's environment settings                                |
+| `migrate` cannot connect: `ENETUNREACH`                  | Direct connection from a server without IPv6. Use the session pooler           |
+| `migrate` cannot connect: password authentication failed | Wrong password, or special characters that are not percent-encoded             |
+| Health check answers 503                                 | The database is unreachable or paused. The `web` log has the reason            |
+| Domain answers 404 or 502                                | Wrong service or port in Domains, or not redeployed after adding it            |

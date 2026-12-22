@@ -22,7 +22,7 @@ integration and browser tests, CI, documentation.
 Open:
 
 - Connect a hosted Supabase project. Everything so far ran against the local stack.
-- Deploy to Dokploy. There is no Dockerfile or deployment configuration yet.
+- Deploy to Dokploy. The images and the [guide](DEPLOYMENT.md) are ready, but no real deployment has been made.
 
 ## Phase 1, proposed order
 
