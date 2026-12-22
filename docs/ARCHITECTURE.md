@@ -5,20 +5,21 @@ what exists now. [IMPLEMENTATION_SPEC.md](IMPLEMENTATION_SPEC.md) describes wher
 
 ## Layout
 
-| Path                         | Holds                                                                  |
-| ---------------------------- | ---------------------------------------------------------------------- |
-| `apps/web/app`               | Routes: pages, layouts and `/api/v1` handlers. Thin; no business logic |
-| `apps/web/components`        | Presentational React. `components/ui` holds shadcn/ui components       |
-| `apps/web/services/<module>` | Business logic, one folder per module of the specification             |
-| `apps/web/lib`               | Wiring: environment, database, Supabase clients, translations          |
-| `apps/web/proxy.ts`          | Runs before a request and refreshes the Supabase session               |
-| `packages/database`          | Drizzle schema, migrations, connection, `withUserContext`              |
-| `packages/validation`        | Zod schemas shared by more than one package, and environment parsing   |
-| `supabase/config.jsonc`      | The local development stack only                                       |
+| Path                                          | Holds                                                                  |
+| --------------------------------------------- | ---------------------------------------------------------------------- |
+| `apps/web/app`                                | Routes: pages, layouts and `/api/v1` handlers. Thin; no business logic |
+| `apps/web/components`                         | Presentational React. `components/ui` holds shadcn/ui components       |
+| `apps/web/services/<module>`                  | Business logic, one folder per module of the specification             |
+| `apps/web/lib`                                | Wiring: environment, database, Supabase clients, translations          |
+| `apps/web/proxy.ts`                           | Runs before a request and refreshes the Supabase session               |
+| `packages/database`                           | Drizzle schema, migrations, connection, `withUserContext`              |
+| `packages/validation`                         | Zod schemas shared by more than one package, and environment parsing   |
+| `supabase/config.jsonc`                       | The local development stack only                                       |
+| `infrastructure/docker`, `docker-compose.yml` | Production images. See [DEPLOYMENT.md](DEPLOYMENT.md)                  |
 
 The specification's remaining folders are created when something needs them: `features`,
 `question-schema`, `exam-engine`, `scoring-engine`, `ui`, `api-contracts`, `document-worker` and
-`infrastructure`. It asks for no empty packages.
+`infrastructure/dokploy`. It asks for no empty packages.
 
 ## Dependencies between layers
 
@@ -80,4 +81,4 @@ Python worker arrive with the first feature that uses them.
 | End-to-end  | `apps/web/e2e`          | The production build and local Supabase, desktop and mobile    |
 
 Integration tests fail, rather than skip, when the database is not running. GitHub Actions runs all
-three on every pull request.
+three on every pull request, and the browser tests a second time against the Docker image.

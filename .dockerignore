@@ -1,0 +1,13 @@
+# Everything the image does not need, and above all .env files.
+**/.env
+**/.env.*
+**/node_modules
+**/.next
+**/test-results
+**/playwright-report
+**/*.tsbuildinfo
+.git
+.github
+docs
+infrastructure
+supabase

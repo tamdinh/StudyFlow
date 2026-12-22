@@ -59,4 +59,5 @@ The `NEXT_PUBLIC_` values are compiled into the bundle, so each environment need
 - [Architecture](docs/ARCHITECTURE.md)
 - [Database](docs/DATABASE.md)
 - [Security](docs/SECURITY.md)
+- [Deployment](docs/DEPLOYMENT.md): Docker, Dokploy and Supabase Cloud
 - [Implementation plan](docs/IMPLEMENTATION_PLAN.md)

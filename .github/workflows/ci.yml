@@ -59,3 +59,28 @@ jobs:
           name: playwright-report
           path: apps/web/playwright-report
           retention-days: 7
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_FILE: docker-compose.yml:docker-compose.local.yml
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: cp .env.example .env
+      - run: pnpm supabase:start -x studio,postgres-meta,mailpit
+      # Migrates the empty database, then waits until the health check passes.
+      - run: docker compose up --build --detach --wait web
+      - run: pnpm --filter @studyflow/web exec playwright install --with-deps --only-shell chromium
+      - run: pnpm test:e2e
+        env:
+          E2E_BASE_URL: http://localhost:3000
+      - run: docker compose logs
+        if: failure()

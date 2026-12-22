@@ -1,0 +1,32 @@
+# Runs the platform in containers, on Dokploy or any Docker host. The database is Supabase Cloud.
+# See docs/DEPLOYMENT.md. For local development use `pnpm dev`.
+services:
+  # Runs first on every deployment. The application starts only if it succeeds.
+  migrate:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/web.Dockerfile
+      target: migrate
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?}
+      MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:-}
+    restart: "no"
+
+  web:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/web.Dockerfile
+      target: web
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:?}
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:?}
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    # Reachable by the reverse proxy only; docker-compose.local.yml opens it on your computer.
+    expose:
+      - "3000"
+    init: true
+    restart: unless-stopped

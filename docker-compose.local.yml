@@ -1,0 +1,9 @@
+# Tries the production containers against the local Supabase stack:
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up --build
+# The browser and the server must reach Supabase at the same address, 127.0.0.1, so the containers
+# share the computer's network. Docker Desktop needs "Enable host networking" in its settings.
+services:
+  migrate:
+    network_mode: host
+  web:
+    network_mode: host
