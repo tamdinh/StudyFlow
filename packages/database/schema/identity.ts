@@ -30,7 +30,7 @@ const currentFamilyIds = sql`(select app_private.current_family_ids())`;
 /** The current user and the people they deal with: other adults of a family, a child's teachers. */
 const visibleProfileIds = sql`(select app_private.visible_profile_ids())`;
 /** Students who are linked to the current user as their teacher. */
-const taughtStudentIds = sql`(select app_private.taught_student_ids())`;
+export const taughtStudentIds = sql`(select app_private.taught_student_ids())`;
 /** Students the current user is responsible for: their own profile and their families' children. */
 export const managedStudentIds = sql`(select app_private.managed_student_ids())`;
 

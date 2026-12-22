@@ -11,7 +11,9 @@ FROM base AS manifests
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/
 COPY packages/database/package.json packages/database/
+COPY packages/exam-engine/package.json packages/exam-engine/
 COPY packages/question-schema/package.json packages/question-schema/
+COPY packages/scoring-engine/package.json packages/scoring-engine/
 COPY packages/validation/package.json packages/validation/
 
 FROM manifests AS build

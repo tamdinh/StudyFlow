@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Excerpt } from "@/components/question/excerpt";
 import { StatusBadge } from "@/components/question/status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { QuestionFiltersForm } from "@/features/questions/question-filters";
 import { requireAdult } from "@/lib/auth/current-user";
 import { getDatabase } from "@/lib/db";
 import { getMessages } from "@/lib/i18n";
-import { renderFormula } from "@/lib/katex";
 import { questionFiltersSchema, type QuestionFilters } from "@/lib/question-schemas";
 import { getCurriculumTree } from "@/services/curriculum";
 import { listQuestions, listTags, PAGE_SIZE } from "@/services/questions";
@@ -79,20 +79,7 @@ export default async function QuestionsPage({ searchParams }: PageProps<"/questi
                 >
                   <span className="flex min-w-0 flex-col gap-1">
                     <span className="line-clamp-2 font-medium wrap-anywhere">
-                      {question.excerpt.length === 0
-                        ? text.emptyExcerpt
-                        : question.excerpt.map((part, index) =>
-                            "latex" in part ? (
-                              <span
-                                key={index}
-                                dangerouslySetInnerHTML={{
-                                  __html: renderFormula(part.latex, false),
-                                }}
-                              />
-                            ) : (
-                              part.text
-                            ),
-                          )}
+                      <Excerpt parts={question.excerpt} />
                     </span>
                     <span className="text-sm text-muted-foreground">
                       {[

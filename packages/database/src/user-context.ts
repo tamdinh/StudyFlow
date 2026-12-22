@@ -24,3 +24,20 @@ export async function withUserContext<Result>(
     return work(tx);
   });
 }
+
+/**
+ * Runs `work` in a transaction as the database owner, which **bypasses Row Level Security**, for what
+ * a user may cause but not do themselves, such as copying an exam's questions or grading. Check that
+ * they are allowed to first. The claims only tell the audit log who it was.
+ */
+export async function withOwnerRights<Result>(
+  db: Database,
+  claims: UserClaims,
+  work: (tx: UserTransaction) => Promise<Result>,
+): Promise<Result> {
+  const verified = JSON.stringify(userClaimsSchema.parse(claims));
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('request.jwt.claims', ${verified}, true)`);
+    return work(tx);
+  });
+}

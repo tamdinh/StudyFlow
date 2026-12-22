@@ -1,9 +1,9 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { withUserContext, type Database } from "@studyflow/database";
-import { questionAssets } from "@studyflow/database/schema";
+import { examAttemptQuestions, examAttempts, questionAssets } from "@studyflow/database/schema";
 import type { UserClaims } from "@studyflow/validation/user-claims";
-import { eq } from "drizzle-orm";
+import { and, arrayContains, eq, or, sql } from "drizzle-orm";
 import { MAX_IMAGE_BYTES } from "@/lib/question-image";
 import { detectImageType } from "./image-type";
 import type { Storage } from "./storage";
@@ -46,7 +46,35 @@ export async function getQuestionImageLink(
       .from(questionAssets)
       .where(eq(questionAssets.id, id)),
   );
-  return asset ? storage.link(asset.storageKey) : null;
+  if (asset) return storage.link(asset.storageKey);
+  if (!(await isInVisibleAttempt(db, claims, id))) return null;
+  const [shared] = await db
+    .select({ storageKey: questionAssets.storageKey })
+    .from(questionAssets)
+    .where(eq(questionAssets.id, id));
+  return shared ? storage.link(shared.storageKey) : null;
+}
+
+/** A picture of an answer key counts only once the student may see the answers. */
+async function isInVisibleAttempt(db: Database, claims: UserClaims, id: string): Promise<boolean> {
+  const found = await withUserContext(db, claims, (tx) =>
+    tx
+      .select({ id: examAttemptQuestions.id })
+      .from(examAttemptQuestions)
+      .innerJoin(examAttempts, eq(examAttempts.id, examAttemptQuestions.attemptId))
+      .where(
+        or(
+          arrayContains(examAttemptQuestions.contentImageIds, [id]),
+          and(
+            arrayContains(examAttemptQuestions.answerImageIds, [id]),
+            sql`${examAttempts.id} in (select app_private.released_attempt_ids())`,
+            sql`(${examAttempts.settings} ->> 'allowReview')::boolean`,
+          ),
+        ),
+      )
+      .limit(1),
+  );
+  return found.length > 0;
 }
 
 /** The files of an account that is about to be deleted. The database knows them only until then. */

@@ -14,7 +14,9 @@
     "db:migrate": "node --env-file-if-exists=../../.env src/cli/migrate.ts"
   },
   "dependencies": {
+    "@studyflow/exam-engine": "workspace:*",
     "@studyflow/question-schema": "workspace:*",
+    "@studyflow/scoring-engine": "workspace:*",
     "@studyflow/validation": "workspace:*",
     "drizzle-orm": "catalog:",
     "postgres": "^4.3.0",

@@ -15,12 +15,14 @@ what exists now. [IMPLEMENTATION_SPEC.md](IMPLEMENTATION_SPEC.md) describes wher
 | `apps/web/proxy.ts`                           | Runs before a request and refreshes the Supabase session               |
 | `packages/database`                           | Drizzle schema, migrations, connection, `withUserContext`              |
 | `packages/question-schema`                    | What a question can be. See [QUESTION_SCHEMA.md](QUESTION_SCHEMA.md)   |
+| `packages/exam-engine`                        | Rules of an exam: what is missing, deadlines, order, attempts          |
+| `packages/scoring-engine`                     | Grades an answer against its key                                       |
 | `packages/validation`                         | Zod schemas shared by more than one package, and environment parsing   |
 | `supabase/config.jsonc`                       | The local development stack only                                       |
 | `infrastructure/docker`, `docker-compose.yml` | Production images. See [DEPLOYMENT.md](DEPLOYMENT.md)                  |
 
 The specification's remaining folders are created when something needs them:
-`exam-engine`, `scoring-engine`, `ui`, `api-contracts`, `document-worker` and
+`ui`, `api-contracts`, `document-worker` and
 `infrastructure/dokploy`. It asks for no empty packages.
 
 ## Dependencies between layers
@@ -54,8 +56,14 @@ and is not built.
 
 **A child without an email address uses a parent's account.** The parent opens the child's page,
 `/learn/<student>`, from their own login. The same page serves a student who has a login. While a
-child uses it, the browser is still signed in as the parent, so the child can go back to the parent's
-pages. That has to be settled before answer keys are visible there.
+child uses it, the browser is still signed in as the parent.
+
+**Student mode closes the parent's pages to that child.** The parent presses "Giao máy cho con", or the
+child starts an exam. A row in `student_sessions` then ties that login, by the `session_id` in its token,
+to the child. Pages and actions check it, and so do the policies of the tables with answers. The parent
+enters their password to get a new login. Other browsers of the parent are not affected. A separate
+login for each child would be stronger, but needs an email address or a PIN of our own. If that comes,
+`services/student-mode` and `requireLearner` are the places to change.
 
 **Drizzle owns the schema.** Migrations live in `packages/database/migrations` and nowhere else. The
 Supabase CLI has its own migration system, which is switched off, because two histories would
@@ -74,7 +82,28 @@ hosted environments need no file.
 yet. The policies on `questions` are the only place that would change.
 
 **Published versions never change.** Editing a published question starts a new draft beside it. An exam
-will copy the published version, so nothing a teacher edits later reaches an exam that has begun.
+names the question, and always uses its published version.
+
+**An attempt is a copy.** Starting one copies the questions, their order, the points and the settings that
+matter for the result. Nothing that is edited later reaches it, and a trigger refuses changes. Changing a
+published exam therefore only affects attempts that start afterwards.
+
+**Exam rules and grading are pure functions.** `exam-engine` and `scoring-engine` know nothing about the
+database or the browser, so another implementation could replace them.
+
+**The server's clock counts.** The deadline is the earliest of the time limit, the exam's end and the
+assignment's due date. The page corrects its clock with every save, and hands in by itself. If it is gone,
+the next one who reads the attempt closes it, with what was saved: there is no background job.
+
+**Answers carry a sequence number.** The page saves changed answers after a short pause, one request at a
+time, and keeps unsent ones in the browser. The server takes an answer only if its number is higher than
+the stored one, so repeated requests are harmless, and an older tab learns that it is behind.
+
+**Wrong choices cost points.** With partial scoring, a question with several right answers gives the share
+of right ones chosen, minus the share of wrong ones, never below zero.
+
+**Times are Vietnam's.** Deadlines are typed and shown in that zone, whatever the server's or the
+browser's is. `lib/dates.ts` is the place to change.
 
 **The question form does not use React Hook Form.** Its value is one nested document whose shape depends
 on the question's type, and most fields are Tiptap editors. The same Zod schema checks it on both sides.
@@ -102,7 +131,10 @@ is a type error. Choosing a locale per user is not built.
 
 - `POST /api/v1/question-assets` takes one picture as `application/octet-stream`, up to 5 MB, and answers
   with its id. `GET /api/v1/question-assets/:id` redirects to it, or answers 404.
-- The specification's `/api/v1/questions` endpoints are Server Actions for now: only our own pages use
+- `POST /api/v1/exam-attempts/:id/answers` saves answers and returns `saved`, `conflict` or `closed`, with
+  the server's time. `POST /api/v1/exam-attempts/:id/submit` takes the last answers and returns `submitted`
+  or `conflict`. Both take JSON only. Refusals are 401, 404, 413, 415, 422 and 429.
+- The specification's `/api/v1/questions` and `/api/v1/exams` endpoints are Server Actions for now: only our own pages use
   them.
 
 ## Tests

@@ -18,6 +18,12 @@ PostgreSQL 17 on Supabase, accessed with Drizzle ORM.
 | `question_versions`                                      | What it says, and its answer key. See [QUESTION_SCHEMA.md](QUESTION_SCHEMA.md) |
 | `question_tags`, `question_tag_relations`                | A person's labels                                                              |
 | `question_assets`                                        | Pictures. The files are in object storage                                      |
+| `exams`, `exam_sections`, `exam_questions`               | An exam and its settings, and which questions it uses. Belongs to one person   |
+| `exam_assignments`                                       | Which student was given which exam, with a deadline and a limit                |
+| `exam_attempts`, `exam_attempt_questions`                | One try, with its own copy of the questions and answer keys                    |
+| `exam_answers`                                           | What the student answered, with a sequence number                              |
+| `grading_records`, `exam_results`                        | The score of each answer, and what they add up to                              |
+| `student_sessions`                                       | Logins that a parent handed to a child. Never changed or deleted by users      |
 | `audit_log`                                              | Who changed which columns of the tables above. Nobody can read it by API       |
 
 Triggers do what must happen whoever writes:
@@ -29,9 +35,24 @@ Triggers do what must happen whoever writes:
   adults remain, the longest-standing one becomes the owner. A student who has a login keeps their
   profile.
 - Ending a teacher's link to a student also takes the student out of that teacher's groups.
-- Every change to an account, a family, a student or a question is written to the audit log, without the
+- Every change to an account, a family, a student, a question, an exam, an assignment or a grade is written to the audit log, without the
   values.
 - A published question version cannot be changed by anyone, and is deleted only with its question.
+- The questions of an attempt, and the settings it started with, cannot be changed by anyone.
+
+Only our server writes attempts, answers, results and grades, with the owner's rights, after a check in
+the service. `authenticated` can read them under RLS, except `exam_attempt_questions.answer_key`, which it
+has no grant for. A new column there needs a grant to be readable.
+
+`app_private.in_student_mode()` tells whether the current login was handed to a child.
+`graded_attempt_ids()` and `released_attempt_ids()` are the attempts whose results the user may see as
+their author, and as the student's side.
+
+Three foreign keys are checked at the end of the transaction, not at once: `exam_questions` to `questions`,
+`exam_attempts` to `exam_assignments`, and `exams` to `subjects`. Deleting an account reaches those rows in
+no particular order. The migration `0004_exams` sets this by hand, because Drizzle cannot express it.
+
+Deleting a teacher's account deletes their exams, with the attempts and results of their students.
 
 The migration `0003_question_bank` also adds the shared subjects, grades 1 to 12, and one example
 curriculum for grade 5 of each subject. More shared content is added by migrations.

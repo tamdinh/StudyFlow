@@ -1,0 +1,81 @@
+"use client";
+
+import type { ExamProblem } from "@studyflow/exam-engine";
+import Link from "next/link";
+import { useState, useTransition } from "react";
+import { ConfirmAction } from "@/components/confirm-action";
+import { Alert } from "@/components/ui/alert";
+import { Button, buttonVariants } from "@/components/ui/button";
+import type { ExamStatus, SaveExamResult } from "@/lib/exam-schemas";
+import type { ActionResult } from "@/lib/form-schemas";
+import { getMessages } from "@/lib/i18n";
+import { archiveExamAction, deleteExamAction, publishExamAction } from "./actions";
+import { ExamProblems } from "./exam-problems";
+
+type ExamActionsProps = { examId: string; status: ExamStatus; isAssigned: boolean };
+
+/** What can be done with an exam in its present state. */
+export function ExamActions({ examId, status, isAssigned }: ExamActionsProps) {
+  const { exams: text, form } = getMessages();
+  const [error, setError] = useState<string>();
+  const [problems, setProblems] = useState<ExamProblem[]>([]);
+  const [pending, startTransition] = useTransition();
+
+  const run = (action: () => Promise<ActionResult | SaveExamResult>) =>
+    startTransition(async () => {
+      const result = await action().catch(() => ({ ok: false, error: form.failed }) as const);
+      const found = ("problems" in result && result.problems) || [];
+      setProblems(found);
+      setError(result.ok || found.length > 0 ? undefined : result.error);
+    });
+
+  const outline = buttonVariants({ variant: "outline", size: "sm" });
+  return (
+    <div className="flex flex-col gap-3">
+      {error && <Alert variant="error">{error}</Alert>}
+      {problems.length > 0 && <ExamProblems problems={problems} />}
+      <div className="flex flex-wrap gap-3">
+        {status === "draft" && (
+          <Button size="sm" disabled={pending} onClick={() => run(() => publishExamAction(examId))}>
+            {text.publish}
+          </Button>
+        )}
+        {status === "archived" ? (
+          <Button
+            size="sm"
+            disabled={pending}
+            onClick={() => run(() => archiveExamAction(examId, false))}
+          >
+            {text.restore}
+          </Button>
+        ) : (
+          <Link href={`/exams/${examId}/edit`} className={outline}>
+            {text.edit}
+          </Link>
+        )}
+        <Link href={`/exams/${examId}/preview`} className={outline}>
+          {text.preview}
+        </Link>
+        {status !== "archived" && (
+          <ConfirmAction
+            size="sm"
+            label={text.archive}
+            title={text.archiveTitle}
+            hint={text.archiveHint}
+            action={archiveExamAction.bind(null, examId, true)}
+          />
+        )}
+        {!isAssigned && (
+          <ConfirmAction
+            size="sm"
+            label={text.delete}
+            title={text.deleteTitle}
+            hint={text.deleteHint}
+            action={deleteExamAction.bind(null, examId)}
+            returnTo="/exams"
+          />
+        )}
+      </div>
+    </div>
+  );
+}

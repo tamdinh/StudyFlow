@@ -7,6 +7,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { findQuestion } from "@/features/questions/find-question";
 import { QuestionActions } from "@/features/questions/question-actions";
 import { requireAdult } from "@/lib/auth/current-user";
+import { formatDateTime } from "@/lib/dates";
 import { getMessages } from "@/lib/i18n";
 
 const { questions: text } = getMessages();
@@ -17,13 +18,6 @@ const viewSchema = z.object({
   version: z.coerce.number().int().min(1).max(1_000_000).optional().catch(undefined),
   view: z.literal("student").optional().catch(undefined),
 });
-
-const formatDate = (date: Date) =>
-  date.toLocaleString("vi-VN", {
-    dateStyle: "short",
-    timeStyle: "short",
-    timeZone: "Asia/Ho_Chi_Minh",
-  });
 
 export default async function QuestionPage({
   params,
@@ -137,7 +131,9 @@ export default async function QuestionPage({
                     {text.version(number)}
                   </Link>{" "}
                   <span className="text-muted-foreground">
-                    {publishedAt ? text.publishedOn(formatDate(publishedAt)) : text.notPublished}
+                    {publishedAt
+                      ? text.publishedOn(formatDateTime(publishedAt))
+                      : text.notPublished}
                   </span>
                 </li>
               ))}

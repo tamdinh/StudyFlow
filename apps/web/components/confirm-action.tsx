@@ -14,6 +14,8 @@ type ConfirmActionProps = {
   hint: string;
   action: () => Promise<ActionResult>;
   size?: "default" | "sm";
+  /** `default` for something that is final but not a loss. */
+  variant?: "default" | "destructive";
   /** Where to go afterwards. Without it, the page stays and is refreshed. */
   returnTo?: string;
   /** Extra fields, such as a password. */
@@ -27,6 +29,7 @@ export function ConfirmAction({
   hint,
   action,
   size,
+  variant = "destructive",
   returnTo,
   children,
 }: ConfirmActionProps) {
@@ -52,7 +55,7 @@ export function ConfirmAction({
   return (
     <>
       <Button
-        variant={size === "sm" ? "outline" : "destructive"}
+        variant={size === "sm" ? "outline" : variant}
         size={size}
         className="self-start"
         onClick={() => {
@@ -78,7 +81,7 @@ export function ConfirmAction({
             <Button variant="outline" onClick={() => dialog.current?.close()} disabled={pending}>
               {form.cancel}
             </Button>
-            <Button variant="destructive" onClick={confirm} disabled={pending}>
+            <Button variant={variant} onClick={confirm} disabled={pending}>
               {label}
             </Button>
           </div>

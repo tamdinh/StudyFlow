@@ -1,10 +1,11 @@
 import type { UserClaims } from "@studyflow/validation/user-claims";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { PageMessage } from "@/components/page-message";
 import { buttonVariants } from "@/components/ui/button";
 import { AcceptInvitation } from "@/features/invitations/accept-invitation";
-import { getCurrentUser } from "@/lib/auth/current-user";
+import { getCurrentUser, studentModePath } from "@/lib/auth/current-user";
 import { getDatabase } from "@/lib/db";
 import { getMessages } from "@/lib/i18n";
 import { invitePath, isInviteToken } from "@/lib/invite-path";
@@ -23,6 +24,7 @@ export const metadata: Metadata = {
 export default async function InvitationPage({ params }: PageProps<"/invite/[token]">) {
   const { token } = await params;
   const user = isInviteToken(token) ? await getCurrentUser() : null;
+  if (user?.studentMode) redirect(studentModePath(user.studentMode));
   if (user) return <Offer token={token} claims={user.claims} />;
   if (!isInviteToken(token)) return <Unusable />;
   return (

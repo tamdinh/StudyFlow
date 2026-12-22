@@ -55,6 +55,8 @@ export const questionInputSchema = z.object({
 export type QuestionInput = z.infer<typeof questionInputSchema>;
 /** How many questions one import can bring. */
 export const MAX_ROWS = 100;
+/** How many questions the exam form lists. */
+export const PICKER_SIZE = 50;
 
 /** Before parsing: `source` is what someone typed. */
 export type QuestionDraft = z.input<typeof questionInputSchema>;

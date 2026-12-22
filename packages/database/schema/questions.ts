@@ -21,6 +21,7 @@ import { authenticatedRole, authUid } from "drizzle-orm/supabase";
 import { isTrimmed, primaryId, timestamps } from "./columns.ts";
 import { curricula, grades, subjects, subtopics, topics } from "./curriculum.ts";
 import { profiles } from "./identity.ts";
+import { hiddenInStudentMode } from "./student-mode.ts";
 
 export const questionType = pgEnum("question_type", [
   "single_choice",
@@ -139,6 +140,7 @@ export const questions = pgTable(
       to: authenticatedRole,
       using: sql`${table.createdBy} = ${authUid} and ${table.publishedVersion} is null`,
     }),
+    hiddenInStudentMode("questions"),
   ],
 );
 
@@ -192,6 +194,7 @@ export const questionVersions = pgTable(
       to: authenticatedRole,
       using: sql`${table.publishedAt} is null and ${table.questionId} in (select id from questions where created_by = ${authUid})`,
     }),
+    hiddenInStudentMode("question_versions"),
   ],
 );
 
@@ -287,5 +290,6 @@ export const questionAssets = pgTable(
       to: authenticatedRole,
       withCheck: sql`${table.ownerId} = ${authUid}`,
     }),
+    hiddenInStudentMode("question_assets"),
   ],
 );
