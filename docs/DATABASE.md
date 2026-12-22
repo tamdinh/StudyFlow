@@ -23,6 +23,9 @@ PostgreSQL 17 on Supabase, accessed with Drizzle ORM.
 | `exam_attempts`, `exam_attempt_questions`                | One try, with its own copy of the questions and answer keys                    |
 | `exam_answers`                                           | What the student answered, with a sequence number                              |
 | `grading_records`, `exam_results`                        | The score of each answer, and what they add up to                              |
+| `document_imports`                                       | An uploaded document, and the job of reading it                                |
+| `document_import_pages`                                  | The text of each page, and where its picture is stored                         |
+| `extracted_questions`                                    | What was found in a document, what its owner made of it, and the decision      |
 | `student_sessions`                                       | Logins that a parent handed to a child. Never changed or deleted by users      |
 | `audit_log`                                              | Who changed which columns of the tables above. Nobody can read it by API       |
 
@@ -35,14 +38,18 @@ Triggers do what must happen whoever writes:
   adults remain, the longest-standing one becomes the owner. A student who has a login keeps their
   profile.
 - Ending a teacher's link to a student also takes the student out of that teacher's groups.
-- Every change to an account, a family, a student, a question, an exam, an assignment or a grade is written to the audit log, without the
-  values.
+- Every change to an account, a family, a student, a question, an exam, an assignment, a grade or an
+  import is written to the audit log, without the values.
 - A published question version cannot be changed by anyone, and is deleted only with its question.
 - The questions of an attempt, and the settings it started with, cannot be changed by anyone.
 
 Only our server writes attempts, answers, results and grades, with the owner's rights, after a check in
 the service. `authenticated` can read them under RLS, except `exam_attempt_questions.answer_key`, which it
 has no grant for. A new column there needs a grant to be readable.
+
+The document worker connects as the owner too. Users cannot insert an import or change one, except to
+delete it: the worker trusts its `storage_key`. Of a found question they can change only `edited`,
+`status`, `reviewed_at` and `question_id`.
 
 `app_private.in_student_mode()` tells whether the current login was handed to a child.
 `graded_attempt_ids()` and `released_attempt_ids()` are the attempts whose results the user may see as

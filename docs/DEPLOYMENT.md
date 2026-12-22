@@ -6,13 +6,15 @@ database and Auth are on Supabase Cloud.
 ```text
 Browser -> HTTPS (Traefik, run by Dokploy) -> web container -> Supabase Cloud
                                               migrate container (runs first, then exits)
+                                              worker container (reads imported documents)
 ```
 
-| File                                   | Purpose                                                 |
-| -------------------------------------- | ------------------------------------------------------- |
-| `infrastructure/docker/web.Dockerfile` | Builds two images: `web` and `migrate`                  |
-| `docker-compose.yml`                   | What Dokploy, or any Docker host, runs                  |
-| `docker-compose.local.yml`             | Addition for trying the containers on your own computer |
+| File                                      | Purpose                                                  |
+| ----------------------------------------- | -------------------------------------------------------- |
+| `infrastructure/docker/web.Dockerfile`    | Builds two images: `web` and `migrate`                   |
+| `infrastructure/docker/worker.Dockerfile` | Builds `worker`, the Python program that reads documents |
+| `docker-compose.yml`                      | What Dokploy, or any Docker host, runs                   |
+| `docker-compose.local.yml`                | Addition for trying the containers on your own computer  |
 
 Checked on 2026-12-22: the containers were tested against the local Supabase stack. The steps for
 Dokploy and Supabase Cloud follow their documentation and have **not yet been run** on real
@@ -80,7 +82,7 @@ passwords and Dokploy services.
    MIGRATION_DATABASE_URL=postgresql://...:5432/postgres?sslmode=require
    ```
 
-   Pictures in questions also need the four `R2_` variables of [step 5](#5-pictures-optional).
+   Pictures in questions and document import also need [step 5](#5-files-pictures-and-document-import).
 
 4. In **Domains**, add the domain with service `web`, container port `3000`, HTTPS on and Let's Encrypt
    as the certificate provider.
@@ -91,10 +93,12 @@ passwords and Dokploy services.
 - The `migrate` log ends with "The database is up to date."
 - `https://<domain>/api/v1/health` answers `"status":"ok"`.
 - `http://<domain>` redirects to HTTPS.
+- The `worker` log says "Ready", or that file storage is not set up.
 
-### 5. Pictures (optional)
+### 5. Files: pictures and document import
 
-Without this everything works, except that the question editor has no picture button.
+Without this everything else works, but the question editor has no picture button, and documents cannot be
+imported.
 
 1. In the [Cloudflare dashboard](https://dash.cloudflare.com), open **R2** and create a bucket. Leave
    public access off.
@@ -112,6 +116,20 @@ Without this everything works, except that the question editor has no picture bu
    Set all four or none: the application refuses to start with only some of them. Use a separate bucket for
    each environment.
 
+### 6. OpenAI (optional)
+
+Without a key, simple rules find the questions in a document. They manage ordinary multiple-choice
+exams, but not formulas in PDF files, reading passages or unusual layouts. With a key:
+
+1. At [platform.openai.com](https://platform.openai.com), create a project and in it an API key.
+2. **Set a monthly budget** for the project, and check whether it stops requests or only warns. Registration is
+   open to anyone, and every account may import 20 documents a day.
+3. Add `OPENAI_API_KEY` to the service's environment settings, and deploy again. The `worker` log then says
+   "finding questions with gpt-6.1-terra". `OPENAI_MODEL` chooses another model, which has to support
+   pictures and structured output; `gpt-6-luna` costs about a tenth.
+
+The contents of imported documents are then sent to OpenAI. The upload page tells people so.
+
 ## Later deployments
 
 With auto deploy on, a push to the selected branch deploys it. Protect that branch on GitHub so that
@@ -121,7 +139,8 @@ CI does not build the Docker images, to save GitHub Actions minutes, so a Docker
 Dokploy's build log. Before merging a change to the Dockerfile, the compose files or the workspace
 packages, [try the containers locally](#try-the-containers-locally).
 
-Each deployment builds the images, applies pending migrations and then replaces the `web` container.
+Each deployment builds the images, applies pending migrations and then replaces the `web` and `worker`
+containers. A document that was being read goes back into the queue.
 Expect a few seconds of downtime. If a migration fails, the new `web` container does not start:
 read the `migrate` log, fix the cause and deploy again.
 
@@ -163,4 +182,7 @@ before real students use the platform, and repeat that from time to time.
 | Registering says the server has an error                 | A database error. In Auth logs: "Database error saving new user"                                                                                                                       |
 | A link in an email opens the wrong address               | Site URL or Redirect URLs are not set                                                                                                                                                  |
 | Health check answers 503                                 | The database is unreachable or paused. The `web` log has the reason                                                                                                                    |
+| Importing says the server has no file storage            | The four `R2_` variables of step 5 are missing                                                                                                                                         |
+| An imported document keeps waiting                       | The `worker` container is not running. Its log has the reason                                                                                                                          |
+| "Cài đặt OpenAI trên máy chủ chưa đúng"                  | A wrong `OPENAI_API_KEY`, or a model that the account cannot use. The `worker` log has OpenAI's answer                                                                                 |
 | Domain answers 404 or 502                                | Wrong service or port in Domains, or not redeployed after adding it                                                                                                                    |

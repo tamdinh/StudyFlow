@@ -50,6 +50,20 @@ jobs:
       - run: pnpm supabase:start -x studio,postgres-meta
       - run: pnpm db:migrate
       - run: pnpm test:integration
+      # The document worker. Ubuntu is what its image is made from.
+      - name: Install Python packages and Tesseract
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-vie
+          python3 -m venv .venv
+          .venv/bin/pip install -r apps/document-worker/requirements-dev.txt
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      - working-directory: apps/document-worker
+        run: ruff check . && ruff format --check . && mypy
+      - working-directory: apps/document-worker
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: pytest -m "database or not database"
       - run: pnpm --filter @studyflow/web exec playwright install --with-deps --only-shell chromium
       - run: pnpm build
       - run: pnpm test:e2e

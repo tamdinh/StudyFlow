@@ -1,29 +1,30 @@
 # Architecture
 
-A modular monolith: one Next.js application, with PostgreSQL and Auth from Supabase. This describes
+A modular monolith: one Next.js application, with PostgreSQL and Auth from Supabase, and one Python
+worker that reads imported documents. This describes
 what exists now. [IMPLEMENTATION_SPEC.md](IMPLEMENTATION_SPEC.md) describes where it is going.
 
 ## Layout
 
-| Path                                          | Holds                                                                  |
-| --------------------------------------------- | ---------------------------------------------------------------------- |
-| `apps/web/app`                                | Routes: pages, layouts and `/api/v1` handlers. Thin; no business logic |
-| `apps/web/features/<module>`                  | Forms and Server Actions of a module, and what only they need          |
-| `apps/web/components`                         | Presentational React. `components/ui` holds shadcn/ui components       |
-| `apps/web/services/<module>`                  | Business logic, one folder per module of the specification             |
-| `apps/web/lib`                                | Wiring: environment, database, Supabase clients, translations          |
-| `apps/web/proxy.ts`                           | Runs before a request and refreshes the Supabase session               |
-| `packages/database`                           | Drizzle schema, migrations, connection, `withUserContext`              |
-| `packages/question-schema`                    | What a question can be. See [QUESTION_SCHEMA.md](QUESTION_SCHEMA.md)   |
-| `packages/exam-engine`                        | Rules of an exam: what is missing, deadlines, order, attempts          |
-| `packages/scoring-engine`                     | Grades an answer against its key                                       |
-| `packages/validation`                         | Zod schemas shared by more than one package, and environment parsing   |
-| `supabase/config.jsonc`                       | The local development stack only                                       |
-| `infrastructure/docker`, `docker-compose.yml` | Production images. See [DEPLOYMENT.md](DEPLOYMENT.md)                  |
+| Path                                          | Holds                                                                                 |
+| --------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `apps/web/app`                                | Routes: pages, layouts and `/api/v1` handlers. Thin; no business logic                |
+| `apps/web/features/<module>`                  | Forms and Server Actions of a module, and what only they need                         |
+| `apps/web/components`                         | Presentational React. `components/ui` holds shadcn/ui components                      |
+| `apps/web/services/<module>`                  | Business logic, one folder per module of the specification                            |
+| `apps/web/lib`                                | Wiring: environment, database, Supabase clients, translations                         |
+| `apps/web/proxy.ts`                           | Runs before a request and refreshes the Supabase session                              |
+| `apps/document-worker`                        | Reads imported documents. Python. See its [README](../apps/document-worker/README.md) |
+| `packages/database`                           | Drizzle schema, migrations, connection, `withUserContext`                             |
+| `packages/question-schema`                    | What a question can be. See [QUESTION_SCHEMA.md](QUESTION_SCHEMA.md)                  |
+| `packages/exam-engine`                        | Rules of an exam: what is missing, deadlines, order, attempts                         |
+| `packages/scoring-engine`                     | Grades an answer against its key                                                      |
+| `packages/validation`                         | Zod schemas shared by more than one package, and environment parsing                  |
+| `supabase/config.jsonc`                       | The local development stack only                                                      |
+| `infrastructure/docker`, `docker-compose.yml` | Production images. See [DEPLOYMENT.md](DEPLOYMENT.md)                                 |
 
 The specification's remaining folders are created when something needs them:
-`ui`, `api-contracts`, `document-worker` and
-`infrastructure/dokploy`. It asks for no empty packages.
+`ui`, `api-contracts` and `infrastructure/dokploy`. It asks for no empty packages.
 
 ## Dependencies between layers
 
@@ -39,6 +40,26 @@ app, features  ->  services  ->  @studyflow/database
 - Server Actions do the same for forms: check the user, parse, call a service.
 - Components never import services or the database. ESLint enforces this.
 - Modules marked `server-only` break the build if they reach a Client Component.
+
+## Document import
+
+```text
+upload -> file storage + a row in document_imports (queued)
+worker -> takes the row -> reads the file -> finds questions -> checks them -> extracted_questions
+person -> compares each with the document -> edits, rejects or approves -> question bank
+```
+
+- The database is the queue. The worker asks for a waiting row every three seconds, and `skip locked` lets
+  several workers share the work. A document gets three attempts, and its owner can ask again three times.
+- The worker cannot publish. It writes `extracted_questions`; only `approveFoundQuestion` in
+  `services/imports` makes a question of one, for its owner, and only if nothing is missing.
+- With an OpenAI key, a language model gets the text and pictures of the pages, and returns questions in a
+  fixed structure. Without one, rules look for "Câu 1", "A.", "B." and a list of answers.
+- An answer counts only if the document states it. The model has to quote the line, and the worker looks
+  that line up. If it is not there, the answer is dropped and the reviewer is told.
+- The confidence that a reviewer sees is how much of a question's text was found again in the document. It
+  is not the model's own opinion.
+- The worker and the web application agree on `extracted.example.json`, which both sides test.
 
 ## Decisions
 
@@ -112,6 +133,17 @@ on the question's type, and most fields are Tiptap editors. The same Zod schema 
 redirects to a link that lasts five minutes. `aws4fetch` signs the requests; the AWS SDK would be far
 larger. Locally, Supabase Storage stands in for R2 with the same protocol.
 
+**Tesseract instead of PaddleOCR.** The specification names PaddleOCR. On 2026-12-22 the product owner
+chose Tesseract: it needs far less memory, so it fits on the same small server. With an OpenAI key, the model
+also sees the picture of a scanned page, and can correct what Tesseract misread. `reading/ocr.py` is the
+only place to change.
+
+**pdfplumber and PDFium instead of PyMuPDF.** The specification allows an equivalent. PyMuPDF's licence,
+AGPL, would ask us to publish our source code or to buy a licence.
+
+**One table for a review.** The specification's `document_import_reviews` is part of `extracted_questions`:
+its status, the owner's version and the time. The audit log has who and when.
+
 **Interface text is in `lib/i18n`.** Vietnamese defines the keys. Adding a locale without all of them
 is a type error. Choosing a locale per user is not built.
 
@@ -121,8 +153,6 @@ is a type error. Choosing a locale per user is not built.
 - ESLint 9: plugins of `eslint-config-next` do not support 10 yet. ESLint 9 is marked deprecated.
 - Drizzle ORM 0.45: version 1.0 is a release candidate.
 
-**Specified, but not installed yet.** The Python worker arrives with document import.
-
 ## API conventions
 
 - Endpoints are under `/api/v1`. Request and response bodies have a Zod schema.
@@ -131,6 +161,10 @@ is a type error. Choosing a locale per user is not built.
 
 - `POST /api/v1/question-assets` takes one picture as `application/octet-stream`, up to 5 MB, and answers
   with its id. `GET /api/v1/question-assets/:id` redirects to it, or answers 404.
+- `POST /api/v1/document-imports` takes one document as `application/octet-stream`, up to 20 MB, with its
+  name and details as URI-encoded JSON in the header `x-import-request`. It answers with the import's id.
+  `GET /api/v1/document-imports/:id/file` and `.../pages/:number` redirect to the original and to a
+  picture of a page, or answer 404. Reviewing goes through Server Actions.
 - `POST /api/v1/exam-attempts/:id/answers` saves answers and returns `saved`, `conflict` or `closed`, with
   the server's time. `POST /api/v1/exam-attempts/:id/submit` takes the last answers and returns `submitted`
   or `conflict`. Both take JSON only. Refusals are 401, 404, 413, 415, 422 and 429.
@@ -139,11 +173,12 @@ is a type error. Choosing a locale per user is not built.
 
 ## Tests
 
-| Kind        | Files                   | Runs against                                                   |
-| ----------- | ----------------------- | -------------------------------------------------------------- |
-| Unit        | `*.test.ts`             | Nothing external                                               |
-| Integration | `*.integration.test.ts` | Local Supabase. Refuses a database that is not on this machine |
-| End-to-end  | `apps/web/e2e`          | The production build and local Supabase, desktop and mobile    |
+| Kind        | Files                        | Runs against                                                     |
+| ----------- | ---------------------------- | ---------------------------------------------------------------- |
+| Unit        | `*.test.ts`                  | Nothing external                                                 |
+| Integration | `*.integration.test.ts`      | Local Supabase. Refuses a database that is not on this machine   |
+| Worker      | `apps/document-worker/tests` | Real files and Tesseract, an imitation of OpenAI, local Supabase |
+| End-to-end  | `apps/web/e2e`               | The production build and local Supabase, desktop and mobile      |
 
 Integration tests fail, rather than skip, when the database is not running. GitHub Actions runs all
-three on every pull request. It does not build the Docker image; Dokploy does, after a merge.
+of them on every pull request. It does not build the Docker images; Dokploy does, after a merge.

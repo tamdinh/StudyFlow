@@ -1,0 +1,58 @@
+"""`python -m document_worker`: waits for documents. With `--once`, stops when none is left."""
+
+import logging
+import signal
+import sys
+import time
+
+import psycopg
+from openai import OpenAI
+
+from .jobs import claim, connect
+from .pipeline import process
+from .settings import read_settings
+from .storage import Storage
+
+POLL_SECONDS = 3
+RETRY_SECONDS = 20
+log = logging.getLogger("document_worker")
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    # Each request to OpenAI would be a line of its own.
+    logging.getLogger("httpx2").setLevel(logging.WARNING)
+    # Lets `process` put its document back before the container stops.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    is_once = "--once" in sys.argv[1:]
+    settings = read_settings()
+    if settings.storage is None:
+        log.warning("File storage is not set up, so there are no documents to read")
+        if not is_once:
+            # Exiting would make Docker start it again and again.
+            signal.pause()
+        return
+    storage = Storage(settings.storage)
+    client = OpenAI(api_key=settings.openai_api_key) if settings.openai_api_key else None
+    log.info("Ready, finding questions %s", f"with {settings.openai_model}" if client else "by rules")
+
+    while True:
+        try:
+            with connect(settings.database_url) as connection:
+                while True:
+                    job = claim(connection)
+                    if job is None:
+                        if is_once:
+                            return
+                        time.sleep(POLL_SECONDS)
+                    elif not process(connection, storage, settings, client, job) and not is_once:
+                        time.sleep(RETRY_SECONDS)
+        except psycopg.OperationalError as error:
+            if is_once:
+                raise
+            log.warning("The database does not answer: %s", error)
+            time.sleep(RETRY_SECONDS)
+
+
+if __name__ == "__main__":
+    main()

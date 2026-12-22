@@ -1,7 +1,13 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { withUserContext, type Database } from "@studyflow/database";
-import { examAttemptQuestions, examAttempts, questionAssets } from "@studyflow/database/schema";
+import {
+  documentImportPages,
+  documentImports,
+  examAttemptQuestions,
+  examAttempts,
+  questionAssets,
+} from "@studyflow/database/schema";
 import type { UserClaims } from "@studyflow/validation/user-claims";
 import { and, arrayContains, eq, or, sql } from "drizzle-orm";
 import { MAX_IMAGE_BYTES } from "@/lib/question-image";
@@ -79,8 +85,10 @@ async function isInVisibleAttempt(db: Database, claims: UserClaims, id: string):
 
 /** The files of an account that is about to be deleted. The database knows them only until then. */
 export async function listStoredFiles(db: Database, claims: UserClaims): Promise<string[]> {
-  const rows = await withUserContext(db, claims, (tx) =>
-    tx.select({ storageKey: questionAssets.storageKey }).from(questionAssets),
-  );
-  return rows.map(({ storageKey }) => storageKey);
+  const keys = await withUserContext(db, claims, async (tx) => [
+    ...(await tx.select({ key: questionAssets.storageKey }).from(questionAssets)),
+    ...(await tx.select({ key: documentImports.storageKey }).from(documentImports)),
+    ...(await tx.select({ key: documentImportPages.imageKey }).from(documentImportPages)),
+  ]);
+  return keys.flatMap(({ key }) => key ?? []);
 }

@@ -7,3 +7,5 @@ services:
     network_mode: host
   web:
     network_mode: host
+  worker:
+    network_mode: host

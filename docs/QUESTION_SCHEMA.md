@@ -1,8 +1,8 @@
 # Question schema
 
 `packages/question-schema` defines what a question says, as Zod schemas and plain functions. It knows
-nothing about React or the database. The editor, the renderer, the spreadsheet import, the exam
-engine and, later, document import all go through it.
+nothing about React or the database. The editor, the renderer, the spreadsheet import, document
+import and the exam engine all go through it.
 
 ## Three documents
 
@@ -48,6 +48,14 @@ that is stored can carry HTML, links or pictures from other sites. A test checks
 produces only what the schema accepts.
 
 A picture is a reference to `question_assets`, which holds diagrams too. Audio is not supported yet.
+
+## Questions from documents
+
+`extractedQuestionSchema` is the simpler shape in which the document worker writes a question: texts, with
+`$...$` for formulas, `![](id)` for pictures, `| a | b |` for tables and `___` for gaps, and answers as
+letters or words. `bodyFromExtracted` turns it into `content` and `answerKey`. An answer that does not fit
+the question is left out, never guessed, so `findProblems` reports it. The worker's `model.py` has the same
+shape in Python.
 
 ## Drafts and publishing
 

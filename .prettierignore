@@ -1,5 +1,6 @@
 pnpm-lock.yaml
 .next/
+.venv/
 next-env.d.ts
 test-results/
 playwright-report/

@@ -1,12 +1,12 @@
 import {
   emptyBody,
   findProblems,
+  inlineFromText,
   newPartId,
   questionBodySchema,
   richTextFromPlain,
   simpleQuestionTypes,
   tidyBody,
-  type InlineNode,
   type ProblemCode,
   type QuestionBody,
   type QuestionPart,
@@ -55,35 +55,13 @@ const splitList = (text: string, separator: string | RegExp) =>
     .map((item) => item.trim())
     .filter(Boolean);
 
-/**
- * Turns `$...$` into formulas and, for fill-in-the-blank questions, `___` into gaps. As in Pandoc,
- * a dollar sign next to a space or before a digit is money: "$5 and $10" has no formula.
- */
 function toRichText(text: string, blankIds?: string[]): RichText {
-  const pattern = /\$(?=\S)([^$\n]*[^$\s])\$(?!\d)|_{3,}/g;
   const doc = richTextFromPlain(text);
   for (const block of doc.content) {
     if (block.type !== "paragraph" || !block.content) continue;
-    block.content = block.content.flatMap((node): InlineNode[] => {
-      if (node.type !== "text") return [node];
-      const nodes: InlineNode[] = [];
-      let end = 0;
-      const addText = (part: string) => part && nodes.push({ type: "text", text: part });
-      for (const match of node.text.matchAll(pattern)) {
-        const latex = match[1];
-        if (latex === undefined && !blankIds) continue;
-        addText(node.text.slice(end, match.index));
-        end = match.index + match[0].length;
-        if (latex !== undefined) nodes.push({ type: "inlineMath", attrs: { latex } });
-        else {
-          const id = newPartId();
-          blankIds?.push(id);
-          nodes.push({ type: "blank", attrs: { id } });
-        }
-      }
-      addText(node.text.slice(end));
-      return nodes;
-    });
+    block.content = block.content.flatMap((node) =>
+      node.type === "text" ? inlineFromText(node.text, blankIds) : [node],
+    );
   }
   return doc;
 }

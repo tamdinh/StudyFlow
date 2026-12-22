@@ -20,6 +20,9 @@ const nextConfig: NextConfig = {
     "@studyflow/scoring-engine",
     "@studyflow/validation",
   ],
+  // With a proxy.ts, Next.js cuts every request body at 10 MB unless told otherwise. Documents may have
+  // 20 MB: see MAX_DOCUMENT_BYTES.
+  experimental: { proxyClientMaxBodySize: "21mb" },
   headers: () => Promise.resolve([{ source: "/:path*", headers: securityHeaders }]),
 };
 

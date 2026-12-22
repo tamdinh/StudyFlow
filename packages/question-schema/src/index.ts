@@ -1,5 +1,7 @@
 export * from "./answer.ts";
 export * from "./decimal.ts";
+export * from "./extracted.ts";
+export * from "./from-text.ts";
 export * from "./ids.ts";
 export * from "./problems.ts";
 export * from "./question.ts";

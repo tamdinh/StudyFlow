@@ -1,0 +1,115 @@
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { expect, test, type Page } from "@playwright/test";
+import { expectNoSidewaysScroll, register } from "./helpers";
+
+const root = join(import.meta.dirname, "../../..");
+const worker = join(root, "apps/document-worker");
+const exam = join(worker, "tests/fixtures/exam.pdf");
+
+/** Reads all documents that are waiting, without OpenAI. The worker itself is tested in Python. */
+async function runWorker() {
+  if (existsSync(join(root, ".env"))) process.loadEnvFile(join(root, ".env"));
+  await promisify(execFile)(process.env.PYTHON ?? "python3", ["-m", "document_worker", "--once"], {
+    cwd: join(worker, "src"),
+    env: { ...process.env, OPENAI_API_KEY: "" },
+  });
+}
+
+async function upload(
+  page: Page,
+  file: Parameters<ReturnType<Page["locator"]>["setInputFiles"]>[0],
+) {
+  await page.goto("/imports");
+  await page.getByLabel("Tài liệu (PDF, DOCX, JPG hoặc PNG)").setInputFiles(file);
+  await page.getByRole("button", { name: "Tải lên và tìm câu hỏi" }).click();
+}
+const card = (page: Page, number: number) =>
+  page.getByRole("article", { name: new RegExp(`^Câu ${number} `) });
+
+test("a teacher imports an exam and decides on every question", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  await register(page, "Giáo viên", "Cô Hoa");
+  await page.goto("/questions");
+  await page.getByRole("link", { name: "Nhập từ tài liệu" }).click();
+  await expect(page.getByText("Chưa có tài liệu nào.")).toBeVisible();
+  await upload(page, exam);
+  await expect(page).toHaveURL(/\/imports\/[0-9a-f-]{36}$/);
+  await expect(page.getByText("Tài liệu đang được đọc.")).toBeVisible();
+
+  await runWorker();
+  // The page notices by itself.
+  await expect(page.getByText("7 chờ duyệt")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("article")).toHaveCount(7);
+  const picture = page.getByRole("img", { name: "Ảnh trang 1 của tài liệu" });
+  await expect
+    .poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(500);
+  await expectNoSidewaysScroll(page);
+
+  // The source of a question is on the page where it was found.
+  await card(page, 5).getByRole("button", { name: "Xem trong tài liệu" }).click();
+  await expect(page.getByRole("img", { name: "Ảnh trang 2 của tài liệu" })).toBeVisible();
+  await expect(page.getByTestId("source-region")).toBeInViewport();
+
+  // Nothing is in the question bank before someone approves it.
+  await card(page, 1).getByRole("button", { name: "Duyệt" }).click();
+  await expect(card(page, 1).getByText("Đã duyệt")).toBeVisible();
+  await card(page, 2).getByRole("button", { name: "Từ chối" }).click();
+  await expect(card(page, 2).getByText("Đã từ chối")).toBeVisible();
+  await card(page, 2).getByRole("button", { name: "Xem xét lại" }).click();
+  await expect(card(page, 2).getByRole("button", { name: "Từ chối" })).toBeVisible();
+  await expect(page.getByText("6 chờ duyệt · 1 đã duyệt · 0 đã từ chối")).toBeVisible();
+
+  // Correct one before approving it.
+  await card(page, 4).getByRole("link", { name: "Sửa" }).click();
+  await expect(page.getByRole("heading", { name: /^Sửa câu hỏi tìm được/ })).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await page.getByRole("textbox", { name: "Lựa chọn C", exact: true }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" và Mai");
+  await page.getByRole("button", { name: "Lưu và duyệt" }).click();
+  await expect(card(page, 4).getByText("Đã duyệt")).toBeVisible();
+  await card(page, 4).getByRole("link", { name: "Mở trong ngân hàng câu hỏi" }).click();
+  await expect(page.getByText("Hoa và Mai")).toBeVisible();
+  await expect(page.getByText("exam.pdf, trang 1")).toBeVisible();
+  await page.goto("/questions");
+  await expect(page.getByRole("main").getByText("Số nào lớn nhất trong các số sau?")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Hình tam giác dưới đây")).toBeHidden();
+
+  // Someone else finds neither the page nor the files.
+  await page.goto("/imports");
+  await page.getByRole("link", { name: /exam\.pdf/ }).click();
+  await expect(page.getByRole("article")).toHaveCount(7);
+  const address = new URL(page.url()).pathname;
+  const other = await (await browser.newContext()).newPage();
+  await register(other, "Phụ huynh", "Anh Minh");
+  expect((await other.goto(address))?.status()).toBe(404);
+  for (const path of ["file", "pages/1"]) {
+    const response = await other.request.get(`/api/v1/document-imports${address.slice(8)}/${path}`);
+    expect(response.status()).toBe(404);
+  }
+
+  await page.getByRole("button", { name: "Xóa tài liệu" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Xóa tài liệu" }).click();
+  await expect(page.getByText("Chưa có tài liệu nào.")).toBeVisible();
+  await page.goto("/questions");
+  await expect(page.getByRole("main").getByText("Số nào lớn nhất trong các số sau?")).toBeVisible();
+});
+
+test("files that are not documents are refused, and so are students", async ({ page, browser }) => {
+  await register(page, "Giáo viên", "Cô Hoa");
+  await upload(page, {
+    name: "de-thi.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("not a PDF"),
+  });
+  await expect(page.getByText("Tệp này không phải PDF, DOCX, JPG hoặc PNG.")).toBeVisible();
+
+  const student = await (await browser.newContext()).newPage();
+  await register(student, "Học sinh", "An");
+  await student.goto("/imports");
+  await expect(student).not.toHaveURL(/imports/);
+});

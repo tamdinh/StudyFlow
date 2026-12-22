@@ -1,0 +1,185 @@
+import type { ExtractedQuestion } from "@studyflow/question-schema";
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  numeric,
+  pgEnum,
+  pgPolicy,
+  pgTable,
+  smallint,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { authenticatedRole, authUid } from "drizzle-orm/supabase";
+import { isTrimmed, primaryId, timestamps } from "./columns.ts";
+import { profiles } from "./identity.ts";
+import { questions } from "./questions.ts";
+import { hiddenInStudentMode } from "./student-mode.ts";
+
+export const importStatus = pgEnum("import_status", ["queued", "processing", "ready", "failed"]);
+export const importFileType = pgEnum("import_file_type", ["pdf", "docx", "png", "jpeg"]);
+/** Who found the questions: a language model, or the worker's own rules. */
+export const importMethod = pgEnum("import_method", ["ai", "rules"]);
+export const extractionStatus = pgEnum("extraction_status", ["pending", "approved", "rejected"]);
+
+const time = (name: string) => timestamp(name, { withTimezone: true });
+
+/**
+ * A document that someone uploaded, and at the same time the job of reading it:
+ * `apps/document-worker` takes rows that are `queued`. Users cannot insert or change rows
+ * themselves, because the worker trusts `storage_key`.
+ */
+export const documentImports = pgTable(
+  "document_imports",
+  {
+    id: primaryId(),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    fileName: text("file_name").notNull(),
+    fileType: importFileType("file_type").notNull(),
+    byteSize: integer("byte_size").notNull(),
+    /** The original file, in object storage. */
+    storageKey: text("storage_key").notNull().unique(),
+    /** Where its questions belong. Checked with Zod when it is read. */
+    details: jsonb("details").notNull(),
+    status: importStatus("status").notNull().default("queued"),
+    /** How often a worker has taken it since it was last queued. */
+    attempts: smallint("attempts").notNull().default(0),
+    /** How often its owner asked for another try. */
+    retries: smallint("retries").notNull().default(0),
+    startedAt: time("started_at"),
+    finishedAt: time("finished_at"),
+    /** Why it failed. The worker's log has more. */
+    errorCode: text("error_code"),
+    method: importMethod("method"),
+    /** The language model, when one was used. */
+    model: text("model"),
+    ...timestamps(),
+  },
+  (table) => [
+    unique("document_imports_id_owner_id_unique").on(table.id, table.ownerId),
+    index("document_imports_owner_id_created_at_index").on(table.ownerId, table.createdAt),
+    index("document_imports_open_index")
+      .on(table.createdAt)
+      .where(sql`${table.status} in ('queued', 'processing')`),
+    check("document_imports_file_name_check", isTrimmed(table.fileName, 200)),
+    check("document_imports_byte_size_check", sql`${table.byteSize} > 0`),
+    check(
+      "document_imports_error_check",
+      sql`(${table.status} = 'failed') = (${table.errorCode} is not null)`,
+    ),
+    check(
+      "document_imports_method_check",
+      sql`${table.status} <> 'ready' or ${table.method} is not null`,
+    ),
+    pgPolicy("document_imports_select_own", {
+      for: "select",
+      to: authenticatedRole,
+      using: sql`${table.ownerId} = ${authUid}`,
+    }),
+    pgPolicy("document_imports_delete_own", {
+      for: "delete",
+      to: authenticatedRole,
+      using: sql`${table.ownerId} = ${authUid}`,
+    }),
+    hiddenInStudentMode("document_imports"),
+  ],
+);
+
+/** What the worker read on a page, and a picture of it. A Word file has no pictures of its pages. */
+export const documentImportPages = pgTable(
+  "document_import_pages",
+  {
+    id: primaryId(),
+    importId: uuid("import_id").notNull(),
+    ownerId: uuid("owner_id").notNull(),
+    number: smallint("number").notNull(),
+    text: text("text").notNull(),
+    /** Read from a picture, so letters may be wrong. */
+    isScanned: boolean("is_scanned").notNull(),
+    imageKey: text("image_key").unique(),
+    ...timestamps(),
+  },
+  (table) => [
+    unique("document_import_pages_import_id_number_unique").on(table.importId, table.number),
+    foreignKey({
+      name: "document_import_pages_import_fk",
+      columns: [table.importId, table.ownerId],
+      foreignColumns: [documentImports.id, documentImports.ownerId],
+    }).onDelete("cascade"),
+    check("document_import_pages_number_check", sql`${table.number} > 0`),
+    pgPolicy("document_import_pages_select_own", {
+      for: "select",
+      to: authenticatedRole,
+      using: sql`${table.ownerId} = ${authUid}`,
+    }),
+    hiddenInStudentMode("document_import_pages"),
+  ],
+);
+
+/** A part of a page, each value from 0 to 1. */
+export type PageRegion = { x: number; y: number; width: number; height: number };
+
+/**
+ * A question found in a document. It is not in the question bank until its owner approves it, which
+ * creates `question_id`. `data` stays what the worker found; `edited` is what the owner made of it.
+ */
+export const extractedQuestions = pgTable(
+  "extracted_questions",
+  {
+    id: primaryId(),
+    importId: uuid("import_id").notNull(),
+    ownerId: uuid("owner_id").notNull(),
+    position: smallint("position").notNull(),
+    pageNumber: smallint("page_number").notNull(),
+    region: jsonb("region").$type<PageRegion>(),
+    data: jsonb("data").$type<ExtractedQuestion>().notNull(),
+    /** From 0 to 1: how much of it the worker found again in the document's own text. */
+    confidence: numeric("confidence", { precision: 3, scale: 2, mode: "number" }).notNull(),
+    warnings: text("warnings").array().notNull(),
+    edited: jsonb("edited"),
+    status: extractionStatus("status").notNull().default("pending"),
+    reviewedAt: time("reviewed_at"),
+    /** Null again if the question was deleted later. */
+    questionId: uuid("question_id").references(() => questions.id, { onDelete: "set null" }),
+    ...timestamps(),
+  },
+  (table) => [
+    unique("extracted_questions_import_id_position_unique").on(table.importId, table.position),
+    index("extracted_questions_question_id_index").on(table.questionId),
+    foreignKey({
+      name: "extracted_questions_import_fk",
+      columns: [table.importId, table.ownerId],
+      foreignColumns: [documentImports.id, documentImports.ownerId],
+    }).onDelete("cascade"),
+    check("extracted_questions_confidence_check", sql`${table.confidence} between 0 and 1`),
+    check(
+      "extracted_questions_reviewed_check",
+      sql`(${table.status} = 'pending') = (${table.reviewedAt} is null)`,
+    ),
+    check(
+      "extracted_questions_question_check",
+      sql`${table.questionId} is null or ${table.status} = 'approved'`,
+    ),
+    pgPolicy("extracted_questions_select_own", {
+      for: "select",
+      to: authenticatedRole,
+      using: sql`${table.ownerId} = ${authUid}`,
+    }),
+    pgPolicy("extracted_questions_update_own", {
+      for: "update",
+      to: authenticatedRole,
+      using: sql`${table.ownerId} = ${authUid}`,
+      withCheck: sql`${table.ownerId} = ${authUid} and (${table.questionId} is null or ${table.questionId} in (select id from questions))`,
+    }),
+    hiddenInStudentMode("extracted_questions"),
+  ],
+);

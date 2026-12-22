@@ -7,9 +7,9 @@ before the next starts.
 | ---------------------------------- | ----------- |
 | 0. Foundation                      | Done        |
 | 1. Identity and student management | Done        |
-| 2. Question bank                   | In review   |
-| 3. Exam engine                     | In review   |
-| 4. Document import                 | Not started |
+| 2. Question bank                   | Done        |
+| 3. Exam engine                     | Done        |
+| 4. Document import                 | In review   |
 | 5. Learning analytics              | Not started |
 | 6. Improvements                    | Not started |
 
@@ -78,3 +78,25 @@ Not built:
 - One page with the assignments of all exams. Each exam shows its own.
 - Sharing an exam with another parent or teacher.
 - Listening exercises, which are in Phase 6.
+
+## Phase 4
+
+Decided on 2026-12-22: Tesseract reads scanned pages, not PaddleOCR. See
+[ARCHITECTURE.md](ARCHITECTURE.md).
+
+- Import of PDF, DOCX, JPG and PNG files, which wait in a queue for a Python worker.
+- Text, tables, pictures and Word formulas from the file; text recognition for scanned pages.
+- Finding questions, options, answers, points and explanations with OpenAI, or with rules when there is no key.
+- Checks against the document: answers that it does not state are dropped, and doubts are shown.
+- Review beside the original: a frame around the source of each question, editing, another type, approving
+  and rejecting one by one. Only approving puts a question into the question bank.
+
+Tested with an imitation of OpenAI only. How well the real model reads real exams has to be tried with a key.
+
+Not built:
+
+- Old Word files (.doc), and several photos as one document. Save them as DOCX, or as one PDF.
+- Pictures of the pages of a Word file. Its text is shown instead.
+- Without OpenAI: formulas in PDF files, reading passages, and pages with two columns.
+- Pictures inside scanned pages, which have to be cut out and added by hand, and formulas made with MathType.
+- Approving several questions with one click, on purpose.

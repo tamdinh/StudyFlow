@@ -14,3 +14,10 @@ playwright-report/
 supabase/.temp/
 supabase/.branches/
 .DS_Store
+
+# Python (apps/document-worker)
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
