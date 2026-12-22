@@ -1,0 +1,10 @@
+import { useRouter } from "next/navigation";
+
+/** Goes to the user's first page after signing in, and drops what was rendered for a visitor. */
+export function useEnter() {
+  const router = useRouter();
+  return () => {
+    router.push("/dashboard");
+    router.refresh();
+  };
+}

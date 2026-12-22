@@ -2,8 +2,8 @@
 
 Online exam and learning platform for families, teachers and students.
 
-**Status:** Phase 0 (foundation). There are no user-facing features yet: no login, questions or
-exams. See the [implementation plan](docs/IMPLEMENTATION_PLAN.md).
+**Status:** Phase 1 (identity and student management) in progress. People can register, log in and
+manage student profiles. There are no questions or exams yet. See the [implementation plan](docs/IMPLEMENTATION_PLAN.md).
 
 ## Run it locally
 
@@ -18,7 +18,8 @@ pnpm dev                 # http://localhost:3000
 ```
 
 `http://localhost:3000/api/v1/health` answers `"status":"ok"` when the database is reachable.
-Supabase Studio is at `http://localhost:54323`. `pnpm supabase:stop` stops the stack and keeps its
+Supabase Studio is at `http://localhost:54323`. Emails, such as the one that confirms a new account,
+arrive at `http://localhost:54324`. `pnpm supabase:stop` stops the stack and keeps its
 data.
 
 ## Commands

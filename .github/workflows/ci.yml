@@ -47,7 +47,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: cp .env.example .env
-      - run: pnpm supabase:start -x studio,postgres-meta,mailpit
+      - run: pnpm supabase:start -x studio,postgres-meta
       - run: pnpm db:migrate
       - run: pnpm test:integration
       - run: pnpm --filter @studyflow/web exec playwright install --with-deps --only-shell chromium
@@ -75,7 +75,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: cp .env.example .env
-      - run: pnpm supabase:start -x studio,postgres-meta,mailpit
+      - run: pnpm supabase:start -x studio,postgres-meta
       # Migrates the empty database, then waits until the health check passes.
       - run: docker compose up --build --detach --wait web
       - run: pnpm --filter @studyflow/web exec playwright install --with-deps --only-shell chromium

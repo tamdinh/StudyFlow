@@ -1,14 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { healthResponseSchema } from "@studyflow/validation/health";
+import { expectNoSidewaysScroll } from "./helpers";
 
 test("home page is served in Vietnamese and fits the screen", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("lang", "vi");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("StudyFlow");
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(overflow).toBe(0);
+  await expectNoSidewaysScroll(page);
 });
 
 test("an unknown address gives a 404 page that leads home", async ({ page }) => {

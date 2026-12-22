@@ -4,8 +4,24 @@ PostgreSQL 17 on Supabase, accessed with Drizzle ORM.
 
 ## Current state
 
-There are no application tables yet: the first arrive in Phase 1. The migration `0000_foundation`
-prepares the ground:
+| Table              | Holds                                                                    |
+| ------------------ | ------------------------------------------------------------------------ |
+| `profiles`         | One row for each Supabase Auth user: name and roles                      |
+| `families`         | The ownership boundary for children                                      |
+| `family_members`   | The adults of a family. A user owns at most one                          |
+| `student_profiles` | A learner, managed by a family, linked to a login, or both               |
+| `audit_log`        | Who changed which columns of the tables above. Nobody can read it by API |
+
+Triggers do what must happen whoever writes:
+
+- Registering creates the profile, and for a student the student profile. The registration form's
+  values arrive as untrusted metadata, so bad ones get a default.
+- Creating a family makes the user its owner. Users cannot add members in any other way yet.
+- Deleting a user deletes a family that has no adults left, with the children it manages. A student
+  who has a login keeps their profile.
+- Every change is written to the audit log, without the values.
+
+The migration `0000_foundation` prepares the ground:
 
 - New objects in `public` give the API roles (`anon`, `authenticated`) no access. Supabase's default is
   full access.
