@@ -1,15 +1,24 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { withUserContext, type Database, type UserTransaction } from "@studyflow/database";
-import { families, familyMembers, profiles, studentProfiles } from "@studyflow/database/schema";
+import {
+  families,
+  familyMembers,
+  managedStudentIds,
+  profiles,
+  studentProfiles,
+} from "@studyflow/database/schema";
 import type { UserClaims } from "@studyflow/validation/user-claims";
-import { and, asc, eq, isNotNull } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type { StudentInput } from "@/lib/form-schemas";
 
-// Row Level Security decides which students a user can reach: every query runs as that user.
+// Every query runs as the user, so Row Level Security applies. It also lets a teacher read the
+// students linked to them, so queries here ask for the students the user is responsible for.
+const isManaged = sql`${studentProfiles.id} in ${managedStudentIds}`;
 
 const studentColumns = {
   id: studentProfiles.id,
+  familyId: studentProfiles.familyId,
   userId: studentProfiles.userId,
   displayName: studentProfiles.displayName,
   gradeLevel: studentProfiles.gradeLevel,
@@ -17,24 +26,40 @@ const studentColumns = {
 
 export type Student = Pick<typeof studentProfiles.$inferSelect, keyof typeof studentColumns>;
 
+/** The children of the families the user is an adult of. */
 export function listFamilyStudents(db: Database, claims: UserClaims): Promise<Student[]> {
   return withUserContext(db, claims, (tx) =>
     tx
       .select(studentColumns)
       .from(studentProfiles)
-      .where(isNotNull(studentProfiles.familyId))
+      .innerJoin(familyMembers, eq(familyMembers.familyId, studentProfiles.familyId))
+      .where(eq(familyMembers.userId, claims.sub))
       .orderBy(asc(studentProfiles.createdAt), asc(studentProfiles.id)),
   );
 }
 
-/** Null when there is no such student, or when this user may not know that there is. */
+/** The user's own student profile, if any, and their families' children. */
+export function listManagedStudents(db: Database, claims: UserClaims): Promise<Student[]> {
+  return withUserContext(db, claims, (tx) =>
+    tx
+      .select(studentColumns)
+      .from(studentProfiles)
+      .where(isManaged)
+      .orderBy(asc(studentProfiles.displayName)),
+  );
+}
+
+/** Null when there is no such student, or when the user is not responsible for them. */
 export async function getStudent(
   db: Database,
   claims: UserClaims,
   studentId: string,
 ): Promise<Student | null> {
   const [student] = await withUserContext(db, claims, (tx) =>
-    tx.select(studentColumns).from(studentProfiles).where(eq(studentProfiles.id, studentId)),
+    tx
+      .select(studentColumns)
+      .from(studentProfiles)
+      .where(and(eq(studentProfiles.id, studentId), isManaged)),
   );
   return student ?? null;
 }
@@ -47,15 +72,19 @@ export async function getOwnStudent(db: Database, claims: UserClaims): Promise<S
   return student ?? null;
 }
 
-/** Adds a child to the user's own family, which is created together with the first child. */
+/**
+ * Adds a child to the given family, or else to the one the user belongs to. A user without a family
+ * gets one, together with their first child.
+ */
 export function createFamilyStudent(
   db: Database,
   claims: UserClaims,
   input: StudentInput,
   nameFamily: (ownerName: string) => string,
+  intoFamily?: string,
 ): Promise<string> {
   return withUserContext(db, claims, async (tx) => {
-    const familyId = await ensureOwnFamily(tx, claims.sub, nameFamily);
+    const familyId = intoFamily ?? (await ensureFamily(tx, claims.sub, nameFamily));
     const id = randomUUID();
     await tx.insert(studentProfiles).values({
       id,
@@ -67,7 +96,7 @@ export function createFamilyStudent(
   });
 }
 
-async function ensureOwnFamily(
+async function ensureFamily(
   tx: UserTransaction,
   userId: string,
   nameFamily: (ownerName: string) => string,
@@ -80,11 +109,14 @@ async function ensureOwnFamily(
     .for("update");
   if (!owner) throw new Error("The user has no profile.");
 
-  const [owned] = await tx
+  // "owner" sorts before "parent": the user's own family comes first.
+  const [joined] = await tx
     .select({ familyId: familyMembers.familyId })
     .from(familyMembers)
-    .where(and(eq(familyMembers.userId, userId), eq(familyMembers.role, "owner")));
-  if (owned) return owned.familyId;
+    .where(eq(familyMembers.userId, userId))
+    .orderBy(asc(familyMembers.role), asc(familyMembers.createdAt))
+    .limit(1);
+  if (joined) return joined.familyId;
 
   // The database makes the user its owner. Before that they cannot read the row, so no `returning`.
   const id = randomUUID();

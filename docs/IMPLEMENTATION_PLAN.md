@@ -24,15 +24,20 @@ integration and browser tests, CI, documentation.
 Decided on 2026-12-22: registration is open to anyone, and a student without an email address uses a
 parent's account.
 
-Part 1, in review:
+Part 1:
 
 - `profiles`, created together with the Auth user, and the audit log.
 - Registration with email confirmation, login, logout and password reset.
 - Families, and student profiles with or without a login.
 - First dashboards for parents, teachers and students, and an account page.
 
-Part 2, next:
+Part 2, in review:
 
-- Invitations to join a family, for a second parent or a student with a login.
+- Invitation links: for another parent, for a student with a login, and for a teacher's students.
 - Learning groups and teacher-student relationships.
 - Deleting one's own account and data.
+
+Not built:
+
+- The platform admin.
+- Linking a child's existing profile to a login that they get later.

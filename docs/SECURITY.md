@@ -12,7 +12,13 @@ allows it.
   and claims, so RLS applies to Drizzle queries too. Tests cover isolation between two users, forged
   ownership, and that nothing leaks to the next user of a pooled connection.
 - **Access to children's data.** Only adults of the family, and the student if they have a login, can
-  read or change a student profile. Tests cover other parents, teachers, students and visitors.
+  change a student profile. They, and teachers whose invitation they accepted, can read it. Tests
+  cover other parents, teachers, students and visitors.
+- **Invitations.** Access to a child starts only when someone accepts a link: a random token, valid for
+  seven days, stored as a hash. A family link works once; a teacher's link works for a whole class. A
+  link can be revoked, and stops working when its creator leaves the family. Either side can end the
+  access later.
+- **Account deletion.** Users delete their own account and data after entering their password again.
 - **Audit log.** Database triggers record changes to accounts, families and students.
 - **Login.** Registration is open to anyone. A new password needs 8 characters, and an email address is
   confirmed first when the Supabase project requires it, as it should.
@@ -39,8 +45,6 @@ allows it.
 
 | Gap                                                      | When                                   |
 | -------------------------------------------------------- | -------------------------------------- |
-| Teacher access, invitations                              | Phase 1, part 2                        |
-| Account and data deletion by the user                    | Phase 1, part 2                        |
 | A child on a parent's account can leave the student page | Phase 3, before answer keys            |
 | Email service, see DEPLOYMENT.md                         | Before others register                 |
 | Rate limits on exam submission                           | Phase 3                                |

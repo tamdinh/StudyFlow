@@ -10,11 +10,22 @@ import { createFamilyStudent, deleteStudent, updateStudent } from "@/services/st
 
 const failed = (): ActionResult => ({ ok: false, error: getMessages().form.failed });
 
-export async function createStudentAction(input: StudentInput): Promise<ActionResult> {
+/** The database refuses a family that the user does not belong to. */
+export async function createStudentAction(
+  familyId: string | undefined,
+  input: StudentInput,
+): Promise<ActionResult> {
   const { claims } = await requireAdult();
   const student = studentSchema.safeParse(input);
-  if (!student.success) return failed();
-  await createFamilyStudent(getDatabase(), claims, student.data, getMessages().students.familyName);
+  const family = z.uuid().optional().safeParse(familyId);
+  if (!student.success || !family.success) return failed();
+  await createFamilyStudent(
+    getDatabase(),
+    claims,
+    student.data,
+    getMessages().students.familyName,
+    family.data,
+  );
   revalidatePath("/", "layout");
   return { ok: true };
 }

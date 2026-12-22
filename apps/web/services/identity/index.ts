@@ -2,7 +2,8 @@ import "server-only";
 import { withUserContext, type Database } from "@studyflow/database";
 import { profiles, studentProfiles } from "@studyflow/database/schema";
 import type { UserClaims } from "@studyflow/validation/user-claims";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import { z } from "zod";
 import type { AdultAccountInput, StudentInput } from "@/lib/form-schemas";
 
 export type Profile = Pick<typeof profiles.$inferSelect, "id" | "displayName" | "roles">;
@@ -41,4 +42,30 @@ export async function updateStudentAccount(
       .set({ displayName, gradeLevel })
       .where(eq(studentProfiles.userId, claims.sub));
   });
+}
+
+/**
+ * Deletes the user, and everything that only they are responsible for: see the triggers in the
+ * database's `identity` migration. Tokens issued before stay valid for a while, but find no data.
+ */
+export async function deleteAccount(db: Database, claims: UserClaims): Promise<void> {
+  await withUserContext(db, claims, (tx) =>
+    tx.execute(sql`select app_private.delete_own_account()`),
+  );
+}
+
+const REAUTHENTICATION_SECONDS = 5 * 60;
+
+/** Whether this session began with a password in the last minutes, for what cannot be undone. */
+export function hasRecentPassword(claims: UserClaims, now = Date.now()): boolean {
+  const methods = z
+    .array(z.looseObject({ method: z.string(), timestamp: z.number() }))
+    .safeParse(claims.amr);
+  return (
+    methods.success &&
+    methods.data.some(
+      ({ method, timestamp }) =>
+        method === "password" && now / 1000 - timestamp < REAUTHENTICATION_SECONDS,
+    )
+  );
 }

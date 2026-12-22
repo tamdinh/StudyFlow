@@ -17,7 +17,7 @@ export function SiteHeader({ links, children }: SiteHeaderProps) {
         </Link>
         <nav
           aria-label={nav.label}
-          className="order-last flex w-full gap-6 sm:order-none sm:w-auto sm:flex-1"
+          className="order-last flex w-full flex-wrap gap-x-5 sm:order-none sm:w-auto sm:flex-1"
         >
           {links.map(({ href, label }) => (
             <Link key={href} href={href} className="py-3 text-sm font-medium hover:text-primary">

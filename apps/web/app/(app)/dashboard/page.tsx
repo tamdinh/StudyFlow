@@ -74,6 +74,12 @@ export default async function DashboardPage() {
             {dashboard.teaching}
           </h2>
           <p className="text-muted-foreground">{dashboard.teachingHint}</p>
+          <Link
+            href="/teaching"
+            className={buttonVariants({ variant: "outline", className: "self-start" })}
+          >
+            {dashboard.openTeaching}
+          </Link>
         </section>
       )}
     </>
