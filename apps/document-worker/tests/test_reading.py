@@ -1,3 +1,4 @@
+import re
 import zipfile
 
 import docx
@@ -6,10 +7,13 @@ from conftest import FIXTURES
 from docx.enum.text import WD_BREAK, WD_COLOR_INDEX
 from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import nsdecls
+from measure import measure
 from PIL import Image
 
 from document_worker.errors import ImportFailure
 from document_worker.reading.omml import to_latex
+from document_worker.reading.symbols import meaning
+from document_worker.rules import find_questions
 
 MATH = 'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"'
 HALF = f"<m:oMath {MATH}><m:f><m:num><m:r><m:t>1</m:t></m:r></m:num><m:den><m:r><m:t>2</m:t></m:r></m:den></m:f></m:oMath>"
@@ -51,6 +55,77 @@ def test_scanned_pdf(read, tmp_path):
     (page,) = read("pdf", scan).pages
     assert page.scanned_accuracy
     assert any("Câu 1." in line.text for line in page.lines)
+
+
+@pytest.mark.parametrize(
+    ("name", "least_options"),
+    [
+        ("columns.pdf", 48),  # two columns
+        ("fractions.pdf", 11),
+        ("photo.jpg", 23),  # crooked, in perspective, with a shadow, on a table
+        ("sideways.jpg", 10),
+    ],
+)
+def test_how_well_whole_exams_are_read(name, least_options):
+    score = measure(FIXTURES / name)
+    assert score.found == score.questions, score.differences
+    assert score.prompts / score.questions > 0.97, score.differences
+    assert score.right_options >= least_options, score.differences
+    assert score.right_answers >= score.answers - 1, score.differences
+    assert score.wrong_answers == 0
+
+
+def test_a_contest_paper(read, tmp_path):
+    """Three pages with rules for contestants, page headers, large fractions, and options that are drawings."""
+    document = read("pdf", FIXTURES / "contest.pdf")
+    questions = [question.data for question in find_questions(document)]
+    assert [(q.number, q.score, len(q.options)) for q in questions] == [
+        ("1", 4, 5), ("2", 4, 5), ("3", 4, 5), ("4", 5, 0), ("5", 5, 0), ("6", 5, 0), ("7", None, 0), ("8", None, 0),
+    ]  # fmt: skip
+    assert questions[0].options == ["$15", "$18", "$21", "$27", "$30"]
+    assert questions[1].prompt == "Which number makes this true? □ + 8 = 21"
+    assert all(re.fullmatch(r"!\[\]\(picture-\d\)", option) for option in questions[2].options)
+    with Image.open(tmp_path / "work" / document.pictures["picture-5"]) as darkest:
+        assert darkest.convert("L").getpixel((darkest.width // 2, darkest.height // 4)) < 60  # type: ignore[operator]
+    assert questions[3].prompt == r"Find the value of $\frac{2}{3+\frac{4}{1+\frac{5}{6}}}$ ."
+    # A square with a few numbers beside the text is a drawing, not a table.
+    assert questions[4].prompt.count("![](") == 1 and "|" not in questions[4].prompt
+    assert questions[5].prompt.endswith("\n![](picture-6)") or questions[5].prompt.endswith(
+        "\n![](picture-7)"
+    )
+    text = "\n".join(texts(document))
+    assert "STAR MATHS" not in text and "Page" not in text
+
+
+def test_letters_of_fonts_for_mathematics():
+    def shown(text: str, font: str) -> str:
+        return meaning({"text": text, "fontname": f"ABCDEF+{font}"})
+
+    assert [shown(text, "SymbolMT") for text in ("\uf0b4", "\uf0b8", "\uf061", "\uf03e")] == [
+        "×",
+        "÷",
+        "α",
+        ">",
+    ]
+    assert shown("\uf04c", "MT-Extra") == "⋯"
+    assert shown("\ufb01", "Gotham") == "fi"
+    # It has to be looked at, instead of disappearing.
+    assert shown("\uf123", "Unknown") == "[?]"
+
+
+def test_a_photo_that_stands_on_its_head(read, tmp_path):
+    turned = tmp_path / "turned.jpg"
+    Image.open(FIXTURES / "exam.jpg").convert("RGB").rotate(180).save(turned)
+    assert any("Câu 1." in line for line in texts(read("jpeg", turned)))
+
+
+def test_drawing_on_a_scan_becomes_a_picture(read, tmp_path):
+    document = read("jpeg", FIXTURES / "exam.jpg")
+    lines = texts(document)
+    assert "| Lan | Minh | Hoa |\n| 12 | 15 | 9 |" in lines
+    assert "![](picture-1)" in lines
+    with Image.open(tmp_path / "work" / document.pictures["picture-1"]) as picture:
+        assert 1.2 < picture.width / picture.height < 1.9
 
 
 def _numbered(paragraph, number_id: int, level: int) -> None:
@@ -189,4 +264,12 @@ def test_reader_sees_no_secrets(read, tmp_path, monkeypatch):
 
     monkeypatch.setattr(subprocess, "run", spy)
     read("pdf", FIXTURES / "exam.pdf")
-    assert set(seen) == {"PATH", "PYTHONPATH", "HOME", "TMPDIR", "LANG", "OMP_THREAD_LIMIT"}
+    assert set(seen) == {
+        "PATH",
+        "PYTHONPATH",
+        "HOME",
+        "TMPDIR",
+        "LANG",
+        "OMP_THREAD_LIMIT",
+        "OPENBLAS_NUM_THREADS",
+    }

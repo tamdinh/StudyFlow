@@ -14,7 +14,7 @@ from pathlib import Path
 from .errors import ImportFailure
 from .model import Document, FileType
 
-SECONDS = 10 * 60
+SECONDS = 20 * 60
 MEMORY_BYTES = 1536 * 1024 * 1024
 log = logging.getLogger(__name__)
 
@@ -36,6 +36,7 @@ def read_document(kind: FileType, file: Path, folder: Path) -> Document:
         "LANG": "C.UTF-8",
         # Several threads are slower than one on a small server.
         "OMP_THREAD_LIMIT": "1",
+        "OPENBLAS_NUM_THREADS": "1",
     }
     try:
         # `preexec_fn` is safe here: the worker has only one thread.

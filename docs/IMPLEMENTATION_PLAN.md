@@ -85,7 +85,9 @@ Decided on 2026-12-22: Tesseract reads scanned pages, not PaddleOCR. See
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
 - Import of PDF, DOCX, JPG and PNG files, which wait in a queue for a Python worker.
-- Text, tables, pictures and Word formulas from the file; text recognition for scanned pages.
+- Text, tables, pictures, fractions and Word formulas from the file; text recognition for scanned pages.
+- Photos: the sheet is cut out, turned upright, straightened and evenly lit before it is read. Several photos
+  chosen together become one document. Pages with two columns, drawings in scans, and options that are drawings.
 - Finding questions, options, answers, points and explanations with OpenAI, or with rules when there is no key.
 - Checks against the document: answers that it does not state are dropped, and doubts are shown.
 - Review beside the original: a frame around the source of each question, editing, another type, approving
@@ -95,8 +97,9 @@ Tested with an imitation of OpenAI only. How well the real model reads real exam
 
 Not built:
 
-- Old Word files (.doc), and several photos as one document. Save them as DOCX, or as one PDF.
+- Old Word files (.doc). Save them as DOCX.
 - Pictures of the pages of a Word file. Its text is shown instead.
-- Without OpenAI: formulas in PDF files, reading passages, and pages with two columns.
-- Pictures inside scanned pages, which have to be cut out and added by hand, and formulas made with MathType.
+- Without OpenAI: reading passages as one question with parts, and in photos all formulas except simple
+  fractions. "÷" is often read as "+" there. In PDF files, fractions, roots and lines above letters work.
+- Formulas made with MathType in Word files.
 - Approving several questions with one click, on purpose.

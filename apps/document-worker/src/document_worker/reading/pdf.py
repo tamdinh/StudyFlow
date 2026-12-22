@@ -3,18 +3,24 @@
 import re
 import statistics
 import unicodedata
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import cv2
+import numpy as np
 import pdfplumber
 from pdfminer.pdfdocument import PDFPasswordIncorrect
 from PIL import Image
 
 from ..errors import ImportFailure
 from ..model import Document, Line, Page, Region
-from .ocr import recognise
+from .columns import Word, find_columns
 from .pictures import save_picture
+from .scan import read_scan
+from .symbols import meaning
+from .tables import table_text
 
 MAX_PAGES = 30
 DPI = 200
@@ -47,39 +53,96 @@ def read_pdf(path: Path, folder: Path) -> Document:
 
 def _read_page(page: Any, folder: Path, pictures: dict[str, str]) -> Page:
     image: Image.Image = page.to_image(resolution=DPI).original.convert("RGB")
+    if _is_unreadable(page):
+        return read_scan(image, page.page_number, folder, pictures)
     result = Page(
         number=page.page_number,
         lines=[],
         image=save_picture(image, folder, f"page-{page.page_number}", photo=True),
     )
-    if _is_unreadable(page):
-        result.lines, result.scanned_accuracy = recognise(image)
-        return result
-
+    # Some files keep the neighbouring page, or notes for the printer, beside what is shown.
+    left, top, right, bottom = page.bbox
+    page = page.filter(
+        lambda item: (
+            left <= (item["x0"] + item["x1"]) / 2 <= right
+            and top <= (item["top"] + item["bottom"]) / 2 <= bottom
+        )
+    )
+    for char in page.chars:
+        char["text"] = meaning(char)
+        # The file counts letters as turned that are a hair wider than high, or minimally slanted.
+        a, b, c, d = char["matrix"][:4]
+        char["upright"] = abs(b) + abs(c) < abs(a) + abs(d)
     # Drawn twice to look bold, letters would be read twice.
     page = page.dedupe_chars()
-    tables = [table for table in page.find_tables() if _is_real_table(table)]
-    table_boxes: list[Box] = [table.bbox for table in tables]
-    picture_boxes = _picture_boxes(page, table_boxes)
-    elsewhere = [
-        char for char in page.chars if not any(_holds(box, char) for box in (*table_boxes, *picture_boxes))
-    ]
+    words = [Word(w["text"], w["x0"], w["top"], w["x1"], w["bottom"]) for w in page.extract_words()]
+    columns = find_columns(words, float(page.width))
 
-    # Each piece with its vertical place, to put them in reading order.
-    pieces = [(row.top, row.text(_rules(page)), row.box) for row in _rows(elsewhere)]
-    for table, box in zip(tables, table_boxes, strict=True):
-        pieces.append((box[1], "\n".join(_table_lines(table)), box))
-    scale = DPI / 72
-    for box in picture_boxes:
+    def part_of(box: Box) -> int:
+        return columns.part((box[0] + box[2]) / 2, (box[1] + box[3]) / 2) if columns else 0
+
+    tables: list[Any] = []
+    grids: list[Box] = []
+    for table in page.find_tables():
+        if _is_real_table(table):
+            box = table.bbox
+            beside = [
+                word
+                for word in words
+                if box[1] < (word.top + word.bottom) / 2 < box[3]
+                and not box[0] <= (word.left + word.right) / 2 <= box[2]
+                and part_of((word.left, word.top, word.right, word.bottom)) == part_of(box)
+            ]
+            # A grid with text beside it is a figure, such as a magic square with some cells shaded.
+            is_figure = sum(len(word.text) for word in beside) >= 30 and _letters_in(page, box) < 40
+            (grids if is_figure else tables).append(box if is_figure else table)
+    table_boxes: list[Box] = [table.bbox for table in tables]
+    picture_boxes = [
+        _with_labels(box, words) for box in _picture_boxes(page, [*table_boxes, *grids], grids)
+    ]
+    elsewhere = _outside(page.chars, table_boxes, picture_boxes)
+
+    def picture(box: Box) -> str:
         name = f"picture-{len(pictures) + 1}"
-        left, top, right, bottom = (value * scale for value in box)
+        left, top, right, bottom = (value * DPI / 72 for value in box)
         cut = image.crop((int(left), int(top), int(right) + 1, int(bottom) + 1))
         pictures[name] = save_picture(cut, folder, name, photo=False)
+        return f"![]({name})"
+
+    in_line = _signs_in_line(page, elsewhere, picture_boxes, image, picture)
+    for word in words:
+        if box := _option_picture(word, picture_boxes, elsewhere):
+            picture_boxes.remove(box)
+            in_line.append(_sign(f" {picture(box)} ", box[0], box[2], word.top, word.bottom))
+    elsewhere += in_line
+    rules = _rules(page)
+    elsewhere, rules = _join_formulas(elsewhere, rules)
+
+    # Each piece with its vertical place, to put them in reading order.
+    parts: dict[int, list[dict[str, Any]]] = {}
+    for char in elsewhere:
+        parts.setdefault(part_of((char["x0"], char["top"], char["x1"], char["bottom"])), []).append(char)
+    pieces = [
+        (part, row.top, row.text(rules), row.box) for part, chars in parts.items() for row in _rows(chars)
+    ]
+    for table, box in zip(tables, table_boxes, strict=True):
+        pieces.append((part_of(box), (box[1] + box[3]) / 2, "\n".join(_table_lines(table)), box))
+    places: list[tuple[float, float]] = []
+    for box in sorted(picture_boxes):
         # By its middle: beside a question, it often starts a little higher than the text.
-        pieces.append(((box[1] + box[3]) / 2, f"![]({name})", box))
+        middle = (box[1] + box[3]) / 2
+        # Pictures beside each other go from left to right.
+        place = next(
+            (place for bottom, place in places if box[1] < place < box[3] and middle < bottom), middle
+        )
+        places.append((box[3], place))
+        text = picture(box)
+        if letters := _options_inside(box, words):
+            text += "\n" + "   ".join(f"{letter}. {letter}" for letter in letters)
+        pieces.append((part_of(box), place, text, box))
 
     width, height = float(page.width), float(page.height)
-    for _, text, (left, top, right, bottom) in sorted(pieces, key=lambda piece: piece[0]):
+    for *_, text, (left, top, right, bottom) in sorted(pieces, key=lambda piece: piece[:2]):
         is_at_edge = top < height * 0.08 or bottom > height * 0.92
         if not text.strip() or (is_at_edge and _is_page_number(text)):
             continue
@@ -115,13 +178,9 @@ def _holds(box: Box, char: dict[str, Any]) -> bool:
 def _is_real_table(table: Any) -> bool:
     rows = table.extract()
     filled = sum(bool(cell and cell.strip()) for row in rows for cell in row)
-    # A frame around text is one cell, and empty boxes are for the student to write in.
-    return len(rows) >= 2 and max(len(row) for row in rows) >= 2 and filled >= 2
-
-
-def table_text(rows: list[list[str]]) -> list[str]:
-    cells = [[re.sub(r"\s+", " ", cell).strip().replace("|", r"\|") for cell in row] for row in rows]
-    return [f"| {' | '.join(row)} |" for row in cells]
+    cells = sum(cell is not None for row in rows for cell in row)
+    # A frame around text is one cell. A grid with a few signs in it is a drawing.
+    return len(rows) >= 2 and max(len(row) for row in rows) >= 2 and filled >= 2 and filled >= cells * 0.4
 
 
 def _table_lines(table: Any) -> list[str]:
@@ -132,8 +191,10 @@ def _table_lines(table: Any) -> list[str]:
 # --- Pictures -------------------------------------------------------------------------------------
 
 
-def _picture_boxes(page: Any, tables: list[Box]) -> list[Box]:
+def _picture_boxes(page: Any, tables: list[Box], grids: list[Box]) -> list[Box]:
     area = page.width * page.height
+    # Longer lines are between two questions, or at the edges of the page.
+    longest = page.width * 0.6
 
     def boxes(objects: list[dict[str, Any]]) -> list[Box]:
         found: list[Box] = []
@@ -145,8 +206,11 @@ def _picture_boxes(page: Any, tables: list[Box]) -> list[Box]:
                 min(page.height, item["bottom"]),
             )
             size = (box[2] - box[0]) * (box[3] - box[1])
+            is_line = (
+                min(box[2] - box[0], box[3] - box[1]) < 2 and box[2] - box[0] + box[3] - box[1] > longest
+            )
             # A frame or a background covers most of the page and is not a picture.
-            if size < area / 2 and not any(_overlap(box, table) for table in tables):
+            if size < area / 2 and not is_line and not any(_overlap(box, table) for table in tables):
                 found.append(box)
         return found
 
@@ -155,14 +219,173 @@ def _picture_boxes(page: Any, tables: list[Box]) -> list[Box]:
 
     photos = [box for box in boxes(page.images) if is_large(box)]
     # Without the cap, a page made of thousands of tiny strokes would take minutes.
-    strokes = boxes([*page.curves, *page.lines, *page.rects][:3000])
+    strokes = boxes([*page.curves, *page.lines, *page.rects][:20000])
     drawings = [
         box
         for box in _join(strokes)
         # A frame around a paragraph is not a drawing. A drawing has a few letters in it.
-        if is_large(box) and sum(_holds(box, char) for char in page.chars) < 40
+        if is_large(box) and _letters_in(page, box) < 40
     ]
-    return _join([*photos, *drawings])
+    return _join([*photos, *drawings, *grids])
+
+
+def _letters_in(page: Any, box: Box) -> int:
+    """Without those that are turned, as beside the axis of a chart."""
+    letters = [char for char in page.chars if char["text"].isalpha() and char.get("upright", True)]
+    return sum(_holds(box, char) for char in letters)
+
+
+def _with_labels(box: Box, words: list[Word]) -> Box:
+    """A picture and the numbers around it, such as those at the axis of a chart."""
+
+    def is_alone(word: Word) -> bool:
+        row = [other for other in words if other is not word and abs(other.bottom - word.bottom) < 4]
+        return not any(
+            max(other.left - word.right, word.left - other.right) < 10
+            # "D.    20" is an option.
+            or (re.fullmatch(r"\(?\w{1,3}[.)]+", other.text) and 0 < word.left - other.right < 60)
+            for other in row
+        )
+
+    labels = [word for word in words if re.fullmatch(r"[\w−-]{1,3}", word.text) and is_alone(word)]
+    while near := [
+        label
+        for label in labels
+        if not _holds(box, {"x0": label.left, "x1": label.right, "top": label.top, "bottom": label.bottom})
+        and _overlap(box, (label.left, label.top, label.right, label.bottom), 12)
+    ]:
+        box = (
+            min(box[0], *(label.left for label in near)),
+            min(box[1], *(label.top for label in near)),
+            max(box[2], *(label.right for label in near)),
+            max(box[3], *(label.bottom for label in near)),
+        )
+    return box
+
+
+def _option_picture(word: Word, pictures: list[Box], letters: list[dict[str, Any]]) -> Box | None:
+    """The picture that is an option: the letter is at its left, and no other text."""
+    if not re.fullmatch(r"\(?[A-F][.)]", word.text):
+        return None
+    has_text = any(
+        -1 < char["x0"] - word.right < 25 and char["top"] < word.middle < char["bottom"]
+        for char in letters
+        if char["text"].strip()
+    )
+    beside = [box for box in pictures if -5 <= box[0] - word.right <= 25]
+    return next((box for box in beside if not has_text and box[1] - 10 <= word.middle <= box[3]), None)
+
+
+def _options_inside(box: Box, words: list[Word]) -> list[str]:
+    """The options "(A)", "(B)", ... when they are places in a picture."""
+    letters = sorted(
+        found[1]
+        for word in words
+        if (found := re.fullmatch(r"\(([A-F])\)", word.text))
+        and box[0] < (word.left + word.right) / 2 < box[2]
+        and box[1] < word.middle < box[3]
+    )
+    return letters if len(letters) >= 3 and letters == list("ABCDEF"[: len(letters)]) else []
+
+
+def _outside(chars: list[dict[str, Any]], tables: list[Box], pictures: list[Box]) -> list[dict[str, Any]]:
+    """The letters of the text. A word that only touches a picture stays whole."""
+    found: list[dict[str, Any]] = []
+    ends: dict[int, float] = {}
+    for char in sorted(chars, key=lambda char: (round(char["bottom"]), char["x0"])):
+        if any(_holds(box, char) for box in tables) or not char.get("upright", True):
+            continue
+        row = round(char["bottom"])
+        goes_on = row in ends and -1 < char["x0"] - ends[row] < char["size"] * 0.5
+        if goes_on or not any(_holds(box, char) for box in pictures):
+            found.append(char)
+            ends[row] = char["x1"]
+    return found
+
+
+def _sign(text: str, left: float, right: float, top: float, bottom: float) -> dict[str, Any]:
+    """Something in a line of text that is not a letter, as if it were one."""
+    return {"text": text, "x0": left, "x1": right, "top": top, "bottom": bottom, "size": bottom - top}
+
+
+def _signs_in_line(
+    page: Any,
+    chars: list[dict[str, Any]],
+    pictures: list[Box],
+    image: Image.Image,
+    picture: Callable[[Box], str],
+) -> list[dict[str, Any]]:
+    """Empty boxes to write in, and formulas that a file has as small pictures between the letters."""
+    letters = [char for char in chars if char["text"].strip()]
+
+    def sign(box: Box, text: Callable[[], str]) -> dict[str, Any] | None:
+        middle = (box[1] + box[3]) / 2
+        if any(_overlap(box, other) for other in pictures) or any(_holds(box, char) for char in letters):
+            return None
+        for char in letters:
+            distance = max(char["x0"] - box[2], box[0] - char["x1"])
+            if char["top"] - 2 < middle < char["bottom"] + 2 and distance < char["size"] * 2:
+                return _sign(text(), box[0], box[2], char["top"], char["bottom"]) | {"size": char["size"]}
+        return None
+
+    found: list[dict[str, Any] | None] = []
+    strokes = [
+        (item["x0"], item["top"], item["x1"], item["bottom"])
+        for item in (*page.rects, *page.lines, *page.curves)
+    ]
+    small = [box for box in strokes if box[2] - box[0] < 60 and box[3] - box[1] < 40]
+    for box in _join(small[:2000], margin=0.5):
+        width, height = box[2] - box[0], box[3] - box[1]
+        inside = [each for each in small if _overlap(box, each)]
+        # One frame, or the four sides of one.
+        is_frame = len(inside) <= 5 and (len(inside) >= 4 or any(_is_same(box, each) for each in inside))
+        if min(width, height) >= 8 and is_frame and _is_blank(image, box):
+            found.append(sign(box, lambda: "□"))
+        elif min(width, height) >= 12:
+            found.append(sign(box, lambda box=box: f" {picture(box)} "))  # type: ignore[misc]
+    seen: set[Box] = set()
+    for item in page.images:
+        box = (item["x0"], item["top"], item["x1"], item["bottom"])
+        width, height = box[2] - box[0], box[3] - box[1]
+        if box in seen or min(width, height) >= SMALLEST_PICTURE or max(width, height) < 10 or height < 4:
+            continue
+        seen.add(box)
+        covered = [
+            char for char in letters if _overlap(box, (char["x0"], char["top"], char["x1"], char["bottom"]))
+        ]
+        if dots := _dots(image, box, covered):
+            found.append(sign(dots, lambda: "⋯"))
+        else:
+            found.append(sign(box, lambda box=box: f" {picture(box)} "))  # type: ignore[misc]
+    return [each for each in found if each]
+
+
+def _is_blank(image: Image.Image, box: Box) -> bool:
+    """Whether a frame has nothing in it, neither lines nor a colour."""
+    left, top, right, bottom = (value * DPI / 72 for value in box)
+    inside = image.crop((int(left) + 5, int(top) + 5, int(right) - 4, int(bottom) - 4)).convert("L")
+    return inside.width < 1 or inside.height < 1 or bool(np.asarray(inside).min() > 200)
+
+
+def _is_same(a: Box, b: Box) -> bool:
+    return all(abs(x - y) < 1 for x, y in zip(a, b, strict=True))
+
+
+def _dots(image: Image.Image, box: Box, letters: list[dict[str, Any]]) -> Box | None:
+    """Where three dots of a sum that goes on are, in a small picture that lies among letters."""
+    scale = DPI / 72
+    left, top, right, bottom = (int(value * scale) for value in box)
+    dark = (np.asarray(image.convert("L")) < 128)[top : bottom + 1, left : right + 1].astype(np.uint8)
+    for char in letters:
+        x0, x1 = (max(0, round(char[side] * scale) - left) for side in ("x0", "x1"))
+        y0, y1 = (max(0, round(char[side] * scale) - top) for side in ("top", "bottom"))
+        dark[y0:y1, x0:x1] = 0
+    count, _, stats, _ = cv2.connectedComponentsWithStats(dark)
+    marks = stats[1:]
+    if count != 4 or marks[:, 2:4].max() > DPI / 18 or np.ptp(marks[:, 1]) > 2:
+        return None
+    start, end = left + marks[:, 0].min(), left + (marks[:, 0] + marks[:, 2]).max()
+    return float(start) / scale, box[1], float(end) / scale, box[3]
 
 
 def _overlap(a: Box, b: Box, margin: float = 0) -> bool:
@@ -194,11 +417,120 @@ def _join(boxes: list[Box], margin: float = 6) -> list[Box]:
 
 def _rules(page: Any) -> list[Box]:
     """Horizontal strokes: one just below a letter underlines it."""
+    strokes = [(item["x0"], item["top"], item["x1"], item["bottom"]) for item in [*page.lines, *page.rects]]
+    upright = [box for box in strokes if box[2] - box[0] < 2 and box[3] - box[1] > 5]
     return [
-        (item["x0"], item["top"], item["x1"], item["bottom"])
-        for item in [*page.lines, *page.rects]
-        if item["bottom"] - item["top"] < 2 and item["x1"] - item["x0"] > 2
+        box
+        for box in strokes
+        if box[3] - box[1] < 2
+        and box[2] - box[0] > 2
+        # The side of a frame underlines nothing.
+        and not any(
+            _overlap((x, box[1], x, box[3]), side, 0.7) for side in upright for x in (box[0], box[2])
+        )
     ]
+
+
+def _join_formulas(chars: list[dict[str, Any]], rules: list[Box]) -> tuple[list[dict[str, Any]], list[Box]]:
+    """
+    Replaces what belongs to a level line, such as a numerator and a denominator, by one letter that says
+    all of it in LaTeX. Short lines come first, so a fraction can be part of a longer one.
+    """
+    letters = [char for char in chars if char["text"].strip()]
+    if not letters:
+        return chars, rules
+    usual = statistics.median(char["size"] for char in letters)
+    rest: list[Box] = []
+    for rule in sorted(set(rules), key=lambda rule: rule[2] - rule[0]):
+        left, right, y = rule[0], rule[2], (rule[1] + rule[3]) / 2
+        inside = [
+            char
+            for char in letters
+            if left - 1.5 <= (char["x0"] + char["x1"]) / 2 <= right + 1.5
+            and char["x1"] - char["x0"] < right - left + 3
+        ]
+        above = _next_to([char for char in inside if _middle(char) < y], y, usual)
+        below = _next_to([char for char in inside if _middle(char) > y], y, usual)
+        # Letters go on at both sides of underlined text, at the same height.
+        goes_on = any(
+            abs(char["bottom"] - above[0]["bottom"]) < 1
+            and (0 < left - char["x1"] + 1 < usual / 2 or 0 < char["x0"] - right + 1 < usual / 2)
+            for char in letters
+            if above and char not in above
+        )
+        # Words above and below a line are a table or a heading.
+        has_words = bool(above and below) and all(
+            re.search(r"[^\W\d_]{4}", _plain(part)) for part in (above, below)
+        )
+        if right - left > usual * 12 or not below or goes_on or has_words:
+            rest.append(rule)
+            continue
+        joined = [*above, *below]
+        if above:
+            latex = rf"\frac{{{_plain(above)}}}{{{_plain(below)}}}"
+            top, bottom = y - usual * 0.62, y + usual * 0.5
+        else:
+            # A line over letters, unless it underlines the row above or is the edge of a box.
+            row = _plain(below)
+            is_close = min(char["top"] for char in below) - y <= usual * 0.2
+            if not is_close or not re.fullmatch(r"[A-Z\d]{2,12}", row):
+                rest.append(rule)
+                continue
+            root = next(
+                (
+                    char
+                    for char in letters
+                    if char["text"] == "√"
+                    and abs(char["x1"] - left) < usual * 0.3
+                    and abs(char["top"] - y) < usual
+                ),
+                None,
+            )
+            joined += [root] if root else []
+            latex = rf"\sqrt{{{row}}}" if root else rf"\overline{{{row}}}"
+            left = root["x0"] if root else left
+            top, bottom = below[0]["top"], below[0]["bottom"]
+        used = {id(char) for char in joined}
+        letters = [char for char in letters if id(char) not in used]
+        letters.append(
+            {
+                **below[0],
+                "text": f"${latex}$",
+                "x0": left,
+                "x1": right,
+                "top": top,
+                "bottom": bottom,
+                "size": usual,
+                "span": (min(_span(c)[0] for c in joined), max(_span(c)[1] for c in joined)),
+            }
+        )
+    spaces = [char for char in chars if not char["text"].strip()]
+    return letters + spaces, rest
+
+
+def _span(char: dict[str, Any]) -> tuple[float, float]:
+    """Top and bottom. A fraction inside another takes more room than a letter."""
+    top, bottom = char.get("span") or (char["top"], char["bottom"])
+    return float(top), float(bottom)
+
+
+def _middle(char: dict[str, Any]) -> float:
+    return sum(_span(char)) / 2
+
+
+def _next_to(chars: list[dict[str, Any]], y: float, usual: float) -> list[dict[str, Any]]:
+    """The letters beside a line, and those at the same height as they are."""
+    # The box of a letter has some empty space above and below what is drawn.
+    near = [char for char in chars if min(abs(edge - y) for edge in _span(char)) < usual * 0.35]
+    if not near:
+        return []
+    top, bottom = min(_span(char)[0] for char in near), max(_span(char)[1] for char in near)
+    return [char for char in chars if top - usual * 0.4 < _middle(char) < bottom + usual * 0.4]
+
+
+def _plain(chars: list[dict[str, Any]]) -> str:
+    row = _Row(sorted(chars, key=lambda char: char["x0"]))
+    return re.sub(r"</?\w+>|\$|\s", "", row.text([])).replace("%", r"\%")
 
 
 @dataclass
@@ -219,7 +551,7 @@ class _Row:
 
     @property
     def box(self) -> Box:
-        every = [*self.chars, *self.small]
+        every = [char for char in (*self.chars, *self.small) if char["text"].strip()]
         return (
             min(char["x0"] for char in every),
             min(char["top"] for char in every),
@@ -232,10 +564,11 @@ class _Row:
         parts: list[str] = []
         style = ""
         end: float | None = None
+        has_space = False
         for char in sorted([*self.chars, *self.small], key=lambda char: char["x0"]):
             value = char["text"]
             if not value.strip():
-                # The gap to the next letter says the same.
+                has_space = has_space or char["x1"] - char["x0"] > char["size"] * 0.1
                 continue
             if any(char is other for other in self.small):
                 is_raised = (char["top"] + char["bottom"]) / 2 < middle
@@ -246,7 +579,10 @@ class _Row:
                 new_style = "u"
             else:
                 new_style = ""
-            has_gap = end is not None and char["x0"] - end > char["size"] * 0.18
+            # Files may have gaps without a space, and spaces that are hardly wider than nothing.
+            gap = char["x0"] - end if end is not None else 0
+            has_gap = gap > char["size"] * 0.18 or (has_space and gap > char["size"] * 0.05)
+            has_space = False
             if new_style != style:
                 parts.append(f"</{style}>" if style else "")
                 parts.append(" " if has_gap else "")
@@ -262,6 +598,7 @@ class _Row:
 
 def _rows(chars: list[dict[str, Any]]) -> list[_Row]:
     letters = [char for char in chars if char["text"].strip()]
+    spaces = [char for char in chars if not char["text"].strip()]
     if not letters:
         return []
     usual = statistics.median(char["size"] for char in letters)
@@ -274,6 +611,29 @@ def _rows(chars: list[dict[str, Any]]) -> list[_Row]:
             near[-1].chars.append(char)
         else:
             rows.append(_Row([char]))
+    # In some fonts, the box of a sign such as "−" is lower or higher than those of the letters, and the
+    # line of a large fraction is not always at the height of the text.
+    for row in list(rows):
+        is_formula = all("span" in char for char in row.chars)
+        if is_formula or (len(row.chars) <= 4 and not any(char["text"].isalnum() for char in row.chars)):
+            top, bottom = (
+                min(_span(char)[0] for char in row.chars),
+                max(_span(char)[1] for char in row.chars),
+            )
+            hosts = [
+                other
+                for other in rows
+                if other is not row
+                and any(char["text"].isalnum() for char in other.chars)
+                and (
+                    top < (other.top + other.bottom) / 2 < bottom
+                    if is_formula
+                    else other.top - usual * 0.35 < (top + bottom) / 2 < other.bottom + usual * 0.35
+                )
+            ]
+            if hosts:
+                min(hosts, key=lambda other: abs(other.bottom - row.bottom)).chars.extend(row.chars)
+                rows.remove(row)
     rest: list[dict[str, Any]] = []
     for char in letters:
         if char["size"] >= usual * SMALL:
@@ -300,6 +660,11 @@ def _rows(chars: list[dict[str, Any]]) -> list[_Row]:
             near[-1].chars.append(char)
         else:
             rows.append(_Row([char]))
+    for space in spaces:
+        for row in rows:
+            if abs(row.bottom - space["bottom"]) < usual * 0.35:
+                row.chars.append(space)
+                break
     return rows
 
 

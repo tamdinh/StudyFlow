@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test, type Page } from "@playwright/test";
@@ -23,15 +23,15 @@ async function upload(
   file: Parameters<ReturnType<Page["locator"]>["setInputFiles"]>[0],
 ) {
   await page.goto("/imports");
-  await page.getByLabel("Tài liệu (PDF, DOCX, JPG hoặc PNG)").setInputFiles(file);
+  await page.getByLabel("Tài liệu (PDF, DOCX hoặc ảnh chụp)").setInputFiles(file);
   await page.getByRole("button", { name: "Tải lên và tìm câu hỏi" }).click();
 }
 const card = (page: Page, number: number) =>
   page.getByRole("article", { name: new RegExp(`^Câu ${number} `) });
 
-test("a teacher imports an exam and decides on every question", async ({ page, browser }) => {
+test("a parent imports an exam and decides on every question", async ({ page, browser }) => {
   test.setTimeout(120_000);
-  await register(page, "Giáo viên", "Cô Hoa");
+  await register(page, "Phụ huynh", "Chị Hoa");
   await page.goto("/questions");
   await page.getByRole("link", { name: "Nhập từ tài liệu" }).click();
   await expect(page.getByText("Chưa có tài liệu nào.")).toBeVisible();
@@ -100,7 +100,7 @@ test("a teacher imports an exam and decides on every question", async ({ page, b
 });
 
 test("files that are not documents are refused, and so are students", async ({ page, browser }) => {
-  await register(page, "Giáo viên", "Cô Hoa");
+  await register(page, "Phụ huynh", "Chị Hoa");
   await upload(page, {
     name: "de-thi.pdf",
     mimeType: "application/pdf",
@@ -112,4 +112,28 @@ test("files that are not documents are refused, and so are students", async ({ p
   await register(student, "Học sinh", "An");
   await student.goto("/imports");
   await expect(student).not.toHaveURL(/imports/);
+});
+
+test("photos of two pages become one document", async ({ page }) => {
+  test.setTimeout(120_000);
+  await register(page, "Phụ huynh", "Anh Minh");
+  await upload(
+    page,
+    // The second page was photographed twice, and the order of the files is not that of the pages.
+    [
+      ["trang 11.jpg", "exam.jpg"],
+      ["trang 10.jpg", "exam.jpg"],
+      ["trang 9.jpg", "sideways.jpg"],
+    ].map(([name, fixture]) => ({
+      name: name!,
+      mimeType: "image/jpeg",
+      buffer: readFileSync(join(worker, "tests/fixtures", fixture!)),
+    })),
+  );
+  await expect(page).toHaveURL(/\/imports\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { name: "trang 9.pdf" })).toBeVisible();
+  await runWorker();
+  await expect(page.getByText("9 chờ duyệt")).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Trang 2" }).click();
+  await expect(page.getByRole("img", { name: "Ảnh trang 2 của tài liệu" })).toBeVisible();
 });

@@ -1,6 +1,6 @@
 # Configures the tools only. Dependencies are in requirements.txt.
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", "tests"]
 testpaths = ["tests"]
 markers = ["database: needs the local Supabase stack and DATABASE_URL"]
 addopts = "-m 'not database'"

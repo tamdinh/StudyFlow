@@ -12,11 +12,13 @@ import { getMessages } from "@/lib/i18n";
 import {
   IMPORT_HEADER,
   MAX_DOCUMENT_BYTES,
+  MAX_PAGES,
   uploadResponseSchema,
   type ImportRequest,
 } from "@/lib/import-schemas";
 import { difficulties, type Difficulty } from "@/lib/question-schemas";
 import type { CurriculumTree } from "@/services/curriculum";
+import { combinePhotos } from "./combine-photos";
 
 type UploadFormProps = { curriculum: CurriculumTree; initialPlacement: Placement };
 
@@ -29,10 +31,15 @@ const tagFrom = (fileName: string) =>
     .slice(0, 40)
     .trim();
 
+const isPhoto = (file: File) => file.type.startsWith("image/");
+
+/** By name, IMG_9 before IMG_10: cameras count. */
+const inOrder = (a: File, b: File) => a.name.localeCompare(b.name, "vi", { numeric: true });
+
 export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
   const { form, imports: text, questions } = getMessages();
   const router = useRouter();
-  const [file, setFile] = useState<File>();
+  const [files, setFiles] = useState<File[]>([]);
   const [placement, setPlacement] = useState(initialPlacement);
   const [difficulty, setDifficulty] = useState<Difficulty>("medium");
   const [tags, setTags] = useState("");
@@ -41,11 +48,24 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
 
   const upload = () =>
     startTransition(async () => {
-      if (!file) return;
+      const [first] = files;
+      if (!first) return;
       setError(undefined);
-      if (file.size > MAX_DOCUMENT_BYTES) return setError(text.uploadErrors.size);
+      let document: Blob = first;
+      let fileName = first.name;
+      if (files.length > 1 && !files.every(isPhoto)) return setError(text.onlyPhotosTogether);
+      if (files.length > MAX_PAGES) return setError(text.failures.tooManyPages);
+      if (files.length > 1 || (isPhoto(first) && !/^image\/(jpeg|png)$/.test(first.type))) {
+        try {
+          document = await combinePhotos(files);
+        } catch {
+          return setError(text.uploadErrors.type);
+        }
+        fileName = `${fileName.replace(/\.[^.]*$/, "")}.pdf`;
+      }
+      if (document.size > MAX_DOCUMENT_BYTES) return setError(text.uploadErrors.size);
       const request: ImportRequest = {
-        fileName: file.name,
+        fileName,
         details: {
           ...placement,
           difficulty,
@@ -62,7 +82,7 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
             "Content-Type": "application/octet-stream",
             [IMPORT_HEADER]: encodeURIComponent(JSON.stringify(request)),
           },
-          body: file,
+          body: document,
         });
         const answer = uploadResponseSchema.safeParse(await response.json());
         if (!answer.success) setError(questions.invalid);
@@ -88,16 +108,27 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
             {...control}
             type="file"
             required
-            accept=".pdf,.docx,.jpg,.jpeg,.png"
+            multiple
+            accept=".pdf,.docx,image/*"
             className="py-2"
             onChange={(event) => {
-              const chosen = event.target.files?.[0];
-              setFile(chosen);
-              setTags(chosen ? tagFrom(chosen.name) : "");
+              const chosen = [...(event.target.files ?? [])].sort(inOrder);
+              setFiles(chosen);
+              setTags(chosen[0] ? tagFrom(chosen[0].name) : "");
             }}
           />
         )}
       </FormField>
+      {files.length > 1 && (
+        <div className="text-sm">
+          <p className="font-medium">{text.pageOrder}</p>
+          <ol className="mt-1 list-decimal pl-6 wrap-anywhere">
+            {files.map((file) => (
+              <li key={`${file.name}-${file.lastModified}`}>{file.name}</li>
+            ))}
+          </ol>
+        </div>
+      )}
       <p className="text-sm text-muted-foreground">{text.privacy}</p>
       <fieldset className="flex flex-col gap-4 border-t pt-4">
         <legend className="float-left font-semibold">{text.details}</legend>

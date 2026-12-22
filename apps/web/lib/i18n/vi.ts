@@ -695,10 +695,13 @@ export const vi = {
     title: "Nhập câu hỏi từ tài liệu",
     intro:
       "Tải lên một đề thi. Hệ thống tìm các câu hỏi trong đó, rồi bạn kiểm tra từng câu. Chỉ câu bạn duyệt mới vào ngân hàng câu hỏi.",
-    file: "Tài liệu (PDF, DOCX, JPG hoặc PNG)",
-    fileHint: "Tối đa 20 MB và 30 trang. Tệp .doc cũ: hãy mở bằng Word và lưu thành .docx.",
+    file: "Tài liệu (PDF, DOCX hoặc ảnh chụp)",
+    fileHint:
+      "Tối đa 20 MB và 30 trang. Đề nhiều trang: chọn tất cả ảnh cùng lúc. Chụp thẳng, đủ sáng và rõ cả trang để đọc chính xác hơn. Tệp .doc cũ: hãy lưu thành .docx.",
     privacy:
       "Nếu máy chủ dùng OpenAI để đọc đề, nội dung tài liệu sẽ được gửi đến OpenAI. Đừng tải lên tài liệu có thông tin riêng của học sinh.",
+    pageOrder: "Thứ tự các trang, theo tên tệp:",
+    onlyPhotosTogether: "Chỉ có thể chọn nhiều tệp cùng lúc khi tất cả đều là ảnh.",
     details: "Áp dụng cho mọi câu hỏi",
     detailsHint: "Bạn có thể đổi cho từng câu khi kiểm tra.",
     submit: "Tải lên và tìm câu hỏi",
@@ -743,7 +746,7 @@ export const vi = {
     deleteHint:
       "Tệp gốc và các câu chưa duyệt sẽ mất. Những câu đã duyệt vẫn ở trong ngân hàng câu hỏi.",
     byRules:
-      "Câu hỏi được tìm theo mẫu đề thông thường (Câu 1, A, B, C, D), không dùng AI. Công thức trong tệp PDF và đoạn văn đọc hiểu thường cần sửa lại.",
+      "Câu hỏi được tìm theo mẫu đề thông thường (Câu 1, A, B, C, D), không dùng AI. Công thức trong ảnh chụp và đoạn văn đọc hiểu thường cần sửa lại.",
     missingNumbers: (numbers: string) =>
       `Không thấy câu ${numbers} trong kết quả. Hãy kiểm tra trong tài liệu.`,
     document: "Tài liệu gốc",

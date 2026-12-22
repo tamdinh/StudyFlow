@@ -9,6 +9,7 @@ import re
 from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from difflib import SequenceMatcher
 
 from .model import MAX_PARTS, Document, ExtractedQuestion, FoundQuestion, QuestionType
 from .words import without_tags, words_of
@@ -18,13 +19,24 @@ _NUMBER = r"(\d{1,3})"
 _WORD = r"(?:câu(?:\s+hỏi)?|bài|question)"
 _SCORE = r"(?:\(\s*(\d+(?:[.,]\d+)?)\s*(?:điểm|đ|points?|pts?|marks?)\s*\)\s*[.:]?)?"
 _named_start = re.compile(rf"(?i)^{_TAGS}{_WORD}\s*{_NUMBER}{_TAGS}\s*[.:)]?\s*{_SCORE}\s*")
-_plain_start = re.compile(rf"(?i)^{_TAGS}{_NUMBER}{_TAGS}\s*[.)]{_TAGS}\s+{_SCORE}\s*")
-_option = re.compile(r"(?:^|(?<=[\s>]))((?:<(?:u|mark)>)?)([A-F])((?:</(?:u|mark)>)?)\s*[.)]")
+_plain_start = re.compile(rf"(?i)^{_TAGS}{_NUMBER}{_TAGS}\s*[.)]{{1,3}}{_TAGS}\s+{_SCORE}\s*")
+_option = re.compile(r"(?:^|(?<=[\s>]))((?:<(?:u|mark)>)?)\(?([A-F])((?:</(?:u|mark)>)?)\s*[.)]")
 _key_heading = re.compile(
     r"(?i)^\W*(bảng\s+)?(đáp\s+án|hướng\s+dẫn\s+(chấm|giải)|lời\s+giải|answer\s+keys?|answers|keys?)"
     r"\b[^|]{0,60}$"
 )
-_section = re.compile(r"(?i)^\W*(phần|part|section|chương|unit)\s+([ivx]+|\d+|[a-d])\b|^[IVX]+\s*[.)]\s")
+_inline_key = re.compile(r"(?i)^\W*(?:bảng\s+)?(?:đáp\s+án|answer\s+keys?|answers|keys?)\s*:?\s*(\d.*)$")
+_section = re.compile(r"(?i)^\W*(phần|part|section|chương|unit)\s+([ivxl]+|\d+|[a-d])\b|^[IVX]+\s*[.)]\s")
+_range = re.compile(
+    r"(?i)^\W*(?:for\s+)?(?:questions?|problems?|c[âa]u|từ\s+câu)\s+\d+\s*(?:to|-|–|đến(?:\s+câu)?)\s*(?:question\s+)?(\d+)\b"
+)
+_each_score = re.compile(
+    r"(?i)(?:each|mỗi)\s+(?:problem|question|câu|bài)?[^\d.]{0,30}(\d+(?:[.,]\d+)?)\s*(?:points?|marks?|điểm)"
+    r"|(\d+(?:[.,]\d+)?)\s*(?:points?|marks?|điểm)\s*(?:each|/\s*câu|(?:cho\s+)?mỗi\s+câu)"
+)
+_contestants = re.compile(
+    r"(?i)^\W*(instructions?|directions|notes?|hướng\s+dẫn(\s+làm\s+bài)?|lưu\s+ý|chú\s+ý)\b[^.]{0,40}:?\s*$"
+)
 _instruction = re.compile(
     r"(?i)^\W*((em\s+)?hãy\s+)?(khoanh|chọn|đọc|điền|nối|choose|circle|mark|read|complete|fill|match)\b"
 )
@@ -33,6 +45,17 @@ _answer_line = re.compile(r"(?i)^\W*(?:đáp\s+án(?:\s+đúng)?|answer|chọn)\
 _explanation = re.compile(r"(?i)^\W*(lời\s+giải|giải\s+thích|hướng\s+dẫn(\s+giải)?|explanation)\s*[:.]?\s*")
 _dots = re.compile(r"(?:\.{4,}|…+(?:\s*…)*|_{3,})")
 _MARKED = re.compile(r"</?mark>")
+MAX_GAP = 3
+"""How far the numbers may jump. Text recognition does not find every one."""
+
+
+@dataclass
+class _Start:
+    """Where a question begins: in the line of that index, before the text at `end`."""
+
+    number: int
+    score: float | None
+    end: int
 
 
 @dataclass
@@ -45,6 +68,8 @@ class _Draft:
     marked: list[int] = field(default_factory=list)
     answer: str | None = None
     explanation: list[str] | None = None
+    placed: list[tuple[int, str]] = field(default_factory=list)
+    """Every line that went into the question, with its page."""
 
 
 def find_questions(document: Document) -> list[FoundQuestion]:
@@ -55,6 +80,29 @@ def find_questions(document: Document) -> list[FoundQuestion]:
         # A table is one line with several rows, and has to stay together.
         for part in ([line.text] if line.text.startswith("|") else line.text.split("\n"))
     ]
+    found = [question for exam in _split_exams(lines) for question in _find_in(exam)]
+    # Some files contain a page twice, or a page was photographed twice.
+    unique: list[FoundQuestion] = []
+    for question in found:
+        if not any(_is_same(question, other) for other in unique):
+            unique.append(question)
+    return unique
+
+
+def _is_same(one: FoundQuestion, other: FoundQuestion) -> bool:
+    if one.data.number != other.data.number or one.page == other.page:
+        return False
+    a, b = (
+        re.sub(r"!\[\]\([^)]*\)", "", f"{data.prompt} {data.options}") for data in (one.data, other.data)
+    )
+    # Text recognition may read a letter differently, but another figure makes another question.
+    return (
+        re.findall(r"\d+", a) == re.findall(r"\d+", b)
+        and SequenceMatcher(None, a, b, autojunk=False).ratio() > 0.95
+    )
+
+
+def _find_in(lines: list[tuple[int, str]]) -> list[FoundQuestion]:
     body, key_lines = _split_off_key(lines)
     drafts = _read_drafts(body)
     key = _read_key([text for _, text in key_lines])
@@ -67,12 +115,40 @@ def find_questions(document: Document) -> list[FoundQuestion]:
     ]
 
 
+def _split_exams(lines: list[tuple[int, str]]) -> Iterator[list[tuple[int, str]]]:
+    """A file may have several exams, each with its answers at the end."""
+    start = 0
+    for index, (_, text) in enumerate(lines):
+        plain = without_tags(text)
+        if index < start or not (_key_heading.match(plain) or _inline_key.match(plain)):
+            continue
+        following = next((i for i in range(index + 1, len(lines)) if _begins_exam(lines, i)), None)
+        if following and _split_off_key(lines[start:following])[1]:
+            yield lines[start:following]
+            start = following
+    yield lines[start:]
+
+
+def _begins_exam(lines: list[tuple[int, str]], index: int) -> bool:
+    """Question 1, with options. In a list of answers or solutions there are none."""
+    text = lines[index][1]
+    match = _named_start.match(text) or _plain_start.match(text)
+    if not match or match[1] != "1" or not text[match.end() :].strip():
+        return False
+    letters = [found[2] for _, line in lines[index : index + 12] for found in _option.finditer(line)]
+    return letters[:3] == ["A", "B", "C"]
+
+
 def _split_off_key(
     lines: list[tuple[int, str]],
 ) -> tuple[list[tuple[int, str]], list[tuple[int, str]]]:
     """The answers at the end begin at the last such heading that has a list of answers below it."""
     for index in range(len(lines) - 1, -1, -1):
-        text = without_tags(lines[index][1])
+        page, line = lines[index]
+        text = without_tags(line)
+        # "Đáp án: 1.B 2.C 3.A", all in one line.
+        if (found := _inline_key.match(text)) and len(_read_key([found[1]])) >= 2:
+            return lines[:index], [(page, found[1]), *lines[index + 1 :]]
         # "Đáp án: B" is the answer to one question.
         if not _key_heading.match(text) or re.search(r":\s*\S|\b[A-F]\W*$", text):
             continue
@@ -131,42 +207,196 @@ def _key_table(text: str) -> Iterator[tuple[int, str]]:
 
 
 def _read_drafts(lines: list[tuple[int, str]]) -> list[_Draft]:
-    is_named = sum(_named_start.match(text) is not None for _, text in lines) >= 1
+    is_named = _longest_run(_named_start, lines) >= _longest_run(_plain_start, lines)
     drafts: list[_Draft] = []
     current: _Draft | None = None
     between: list[str] = []
     """Text between two parts, such as a passage that the next questions are about."""
+    starts = _named_starts(lines) if is_named else _plain_starts(lines)
     is_between = False
+    each: float | None = None
+    """The points of every question in this part."""
+    last_of_part: int | None = None
 
-    for page, text in lines:
+    for index, (page, text) in enumerate(lines):
         plain = without_tags(text).strip()
-        start = (_named_start if is_named else _plain_start).match(text)
-        if start and not is_named:
-            # "3. " can also begin an item of a list inside a question.
-            expected = drafts[-1].number + 1 if drafts else 1
-            start = start if int(start[1]) in (expected, 1) else None
+        start = starts.get(index)
+        caption = _named_start.match(text)
+        if (
+            caption
+            and drafts
+            and drafts[-1].number == int(caption[1])
+            and not text[caption.end() :].strip()
+        ):
+            # "Question 20" below a drawing.
+            continue
         if start:
-            score = float(start[2].replace(",", ".")) if start[2] else None
-            current = _Draft(number=int(start[1]), score=score, page=page)
+            if found := _each_score.search(" ".join(between)):
+                each = float((found[1] or found[2]).replace(",", "."))
+            if last_of_part and start.number > last_of_part:
+                each = last_of_part = None
+            score = start.score if start.score is not None else each
+            if current and start.number == 1 and page > current.page and len(current.options) >= 2:
+                # Between the exams of one file, there is the heading of the next one.
+                _cut_off(current, page)
+            current = _Draft(number=start.number, score=score, page=page)
             drafts.append(current)
-            if len(" ".join(between)) >= 150:
-                current.lines.extend(between)
+            if len(" ".join(between[1:])) >= 150:
+                current.lines.extend(between[1:])
+                current.placed.extend((page, line) for line in between[1:])
             between, is_between = [], False
-            text = text[start.end() :]
+            text = text[start.end :]
             if not text.strip():
                 continue
-        elif _section.match(plain):
+        elif _section.match(plain) or _range.match(plain) or _is_heading(text):
+            # The first entry is the heading, which is not part of a passage.
             is_between = True
-            between = []
+            between = [plain]
+            if (numbers := _range.match(plain)) or _section.match(plain):
+                each, last_of_part = None, int(numbers[1]) if numbers else None
             continue
         elif current is None:
             continue
         elif is_between or (current.options and _instruction.match(plain)):
             is_between = True
-            between.append(text)
+            between.extend([text] if between else ["", text])
             continue
+        current.placed.append((page, text))
         _add_line(current, text)
+    if drafts:
+        _end(drafts[-1])
     return drafts
+
+
+def _end(last: _Draft) -> None:
+    """After the last question, some documents have pages about something else."""
+    texts = [text for page, text in last.placed if page > last.page]
+    asked = " ".join(text for page, text in last.placed if page == last.page)
+    if len(texts) > 8 and (len(last.options) >= 2 or "?" in asked):
+        _cut_off(last, last.page + 1)
+
+
+def _cut_off(draft: _Draft, page: int) -> None:
+    """Takes back what was added to a question from that page on."""
+    rest = _Draft(number=draft.number, score=draft.score, page=draft.page)
+    for on_page, text in draft.placed:
+        if on_page < page:
+            _add_line(rest, text)
+    draft.lines, draft.options, draft.marked = rest.lines, rest.options, rest.marked
+    draft.answer, draft.explanation = rest.answer, rest.explanation
+
+
+def _start(match: re.Match[str]) -> _Start:
+    score = float(match[2].replace(",", ".")) if match[2] else None
+    return _Start(number=int(match[1]), score=score, end=match.end())
+
+
+def _named_starts(lines: list[tuple[int, str]]) -> dict[int, _Start]:
+    return {i: _start(match) for i, (_, text) in enumerate(lines) if (match := _named_start.match(text))}
+
+
+def _plain_starts(lines: list[tuple[int, str]]) -> dict[int, _Start]:
+    """
+    "3. " can also begin an item of a list, or be left over from "= 3.", so the numbers of the questions
+    are those that count on for longest. Text recognition loses some, so there may be small gaps.
+    """
+    found = [
+        (index, _start(match))
+        for index, (_, text) in enumerate(lines)
+        if (match := _plain_start.match(text))
+    ]
+    # The questions begin after the rules for those who take the exam.
+    first = _end_of_rules(lines, [(index, start.number) for index, start in found])
+    found = [(index, start) for index, start in found if index >= first]
+    best: list[tuple[float, int | None]] = []
+    for position, (_, start) in enumerate(found):
+        # A document may begin with any question, but rather with the first.
+        score, previous = (1.0 if start.number == 1 else 0.6 if start.number < 60 else 0.0), None
+        for before in range(max(0, position - 40), position):
+            step = start.number - found[before][1].number
+            if start.number == 1:
+                # The next part, whose numbers begin again.
+                gain = 0.9
+            elif 1 <= step <= MAX_GAP:
+                gain = 1.0 - 0.3 * (step - 1)
+            else:
+                continue
+            if best[before][0] + gain > score:
+                score, previous = best[before][0] + gain, before
+        best.append((score, previous))
+    if not found:
+        return {}
+    chosen: list[int] = []
+    at: int | None = max(range(len(found)), key=lambda position: best[position][0])
+    while at is not None:
+        chosen.append(at)
+        at = best[at][1]
+    starts = {found[position][0]: found[position][1] for position in reversed(chosen)}
+    for (upper, one), (lower, other) in itertools.pairwise(list(starts.items())):
+        _find_missing(lines, starts, (upper, one.number), (lower, other.number))
+    return starts
+
+
+def _find_missing(
+    lines: list[tuple[int, str]],
+    starts: dict[int, _Start],
+    before: tuple[int, int],
+    after: tuple[int, int],
+) -> None:
+    """Between questions 1 and 3, a line that begins with "?." or "Z." is question 2."""
+    missing = after[1] - before[1] - 1
+    if missing <= 0:
+        return
+    unread = [
+        (index, match.end())
+        for index in range(before[0] + 1, after[0])
+        if (
+            match := re.match(
+                rf"{_TAGS}[^\s|!]{{1,3}}?[.,)]{{1,3}}{_TAGS}\s+(?=[\"“(]?\w)", lines[index][1]
+            )
+        )
+        and not _option.match(lines[index][1])
+        and not _plain_start.match(lines[index][1])
+        and not re.match(r"\(?[a-z][.)]|[-–•]", lines[index][1])
+    ]
+    if len(unread) == missing:
+        for number, (index, end) in enumerate(unread, before[1] + 1):
+            starts[index] = _Start(number=number, score=None, end=end)
+
+
+def _end_of_rules(lines: list[tuple[int, str]], numbers: list[tuple[int, int]]) -> int:
+    """The line where the questions can begin, after "Instructions" with numbers of their own."""
+    heading = next((i for i, (_, text) in enumerate(lines) if _contestants.match(without_tags(text))), None)
+    if heading is None or any(index < heading for index, _ in numbers):
+        return 0
+    # Each list begins with 1. The questions are the last list, or the longest.
+    begins = [index for index, number in numbers if number == 1]
+    if len(begins) < 2:
+        return 0
+    lists = [
+        (sum(begin <= index < end for index, _ in numbers), begin)
+        for begin, end in itertools.pairwise([*begins, len(lines)])
+    ]
+    # What follows the rules, unless it is a second short list of them.
+    return max(lists[1:])[1]
+
+
+def _longest_run(start: re.Pattern[str], lines: list[tuple[int, str]]) -> int:
+    """How far the numbers count on, one by one. The style that gets further is that of the questions."""
+    best = run = last = 0
+    for _, text in lines:
+        # A number with nothing behind it may be the name of a drawing.
+        if (found := start.match(text)) and text[found.end() :].strip():
+            number = int(found[1])
+            run = run + 1 if number == last + 1 else 1 if number != last else run
+            last = number
+            best = max(best, run)
+    return best
+
+
+def _is_heading(text: str) -> bool:
+    """A short underlined line, such as "Geometry"."""
+    return re.fullmatch(r"\s*<u>[^<>\d?.:]{3,40}</u>\s*", text) is not None
 
 
 def _add_line(draft: _Draft, text: str) -> None:
@@ -184,6 +414,9 @@ def _add_line(draft: _Draft, text: str) -> None:
         draft.lines.append(text)
         return
 
+    # "A 4   B. 5"
+    if re.search(r"\sB\s*[.)]", text):
+        text = re.sub(r"^(\s*)A(?:\s+(?=[^\s.)])|(?=\d))", r"\1A. ", text)
     # Options have to come in order, so "vitamin A. Sau" in the middle of a text is not one.
     begins: list[re.Match[str]] = []
     for match in _option.finditer(text):

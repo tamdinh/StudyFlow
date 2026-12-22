@@ -1,0 +1,56 @@
+[
+  {
+    "number": 1,
+    "prompt": "Số \"Bốn trăm linh năm nghìn ba trăm hai mươi\" viết là:",
+    "options": ["405 320", "450 320", "405 032", "45 320"],
+    "answer": "A"
+  },
+  {
+    "number": 2,
+    "prompt": "Giá trị của chữ số 7 trong số 372 584 là:",
+    "options": ["7", "700", "7 000", "70 000"],
+    "answer": "D"
+  },
+  {
+    "number": 3,
+    "prompt": "Trong các số 2 350; 4 725; 3 336; 1 248, số nào vừa chia hết cho 2 vừa chia hết cho 5?",
+    "options": ["2 350", "4 725", "3 336", "1 248"],
+    "answer": "A"
+  },
+  {
+    "number": 4,
+    "prompt": "2 giờ 15 phút = ........ phút",
+    "options": ["215", "135", "120", "75"],
+    "answer": "B"
+  },
+  {
+    "number": 5,
+    "prompt": "Một hình chữ nhật có chiều dài 12 cm, chiều rộng 8 cm. Chu vi hình chữ nhật đó là:",
+    "options": ["20 cm", "96 cm", "40 cm", "48 cm"],
+    "answer": "C"
+  },
+  {
+    "number": 6,
+    "prompt": "Hình bên có mấy góc nhọn?",
+    "options": ["1 góc", "2 góc", "3 góc", "4 góc"],
+    "answer": "C"
+  },
+  {
+    "number": 7,
+    "prompt": "Đặt tính rồi tính: 38 267 + 24 315",
+    "options": [],
+    "answer": null
+  },
+  {
+    "number": 8,
+    "prompt": "Một cửa hàng ngày thứ nhất bán được 120 kg gạo, ngày thứ hai bán được gấp đôi ngày thứ nhất. Hỏi cả hai ngày cửa hàng bán được bao nhiêu ki-lô-gam gạo?",
+    "options": [],
+    "answer": null
+  },
+  {
+    "number": 9,
+    "prompt": "Tính bằng cách thuận tiện nhất: 25 x 47 x 4",
+    "options": [],
+    "answer": null
+  }
+]

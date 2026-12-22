@@ -2,6 +2,7 @@ from conftest import FIXTURES
 
 from document_worker.check import judge
 from document_worker.model import Document, Line, Page
+from document_worker.reading.margins import remove_margins
 from document_worker.rules import find_questions
 
 
@@ -102,3 +103,111 @@ def test_solutions_below_each_question_are_not_a_list_of_answers():
     found = find("\n".join(f"Câu {n}. Hỏi {n}?\nA. a\nB. b\nLời giải\nVì thế." for n in range(1, 5)))
     assert [question.number for question in found] == ["1", "2", "3", "4"]
     assert all(question.explanation == "Vì thế." for question in found)
+
+
+def test_numbers_that_text_recognition_misread():
+    found = find("""
+1. How many legs has a dog?
+?. How many legs has a bird?
+3... How many legs has a spider?
+7. more than a bird
+l4, How many legs has a fish?
+5. How many legs has an ant?""")
+    assert [question.number for question in found] == ["1", "2", "3", "4", "5"]
+    assert found[2].prompt == "How many legs has a spider?\n7. more than a bird"
+
+
+def test_rules_for_contestants_are_not_questions():
+    found = find("""
+Instructions:
+1. Do not open the booklet.
+2. No calculators.
+The answer sheet
+1. Use a pencil.
+Questions 1 to 3, 5 marks each
+1. What is 1 + 1?
+2. What is 2 + 2?
+3. What is 3 + 3?""")
+    assert [question.prompt for question in found] == ["What is 1 + 1?", "What is 2 + 2?", "What is 3 + 3?"]
+    assert {question.score for question in found} == {5}
+
+
+def test_options_with_brackets_or_without_the_first_dot():
+    first, second = find("""
+1. Which is even?
+(A) 3 (B) 5
+(C) 8 (D) 9
+2. Which is odd?
+A 4 B. 5 C. 6""")
+    assert first.options == ["3", "5", "8", "9"]
+    assert second.options == ["4", "5", "6"]
+
+
+def test_the_name_of_a_drawing_is_not_a_question():
+    found = find("""
+1. How many circles are there?
+Question 1
+2. How many squares are there?
+Question 2""")
+    assert [question.prompt for question in found] == [
+        "How many circles are there?",
+        "How many squares are there?",
+    ]
+
+
+def test_pages_after_the_last_question_are_not_part_of_it():
+    advertisement = [Line(text=f"More about our courses, line {n}") for n in range(12)]
+    pages = [Page(number=1, lines=[Line(text="1. How old is Lan?")]), Page(number=2, lines=advertisement)]
+    (only,) = find_questions(Document(pages=pages, pictures={}))
+    assert only.data.prompt == "How old is Lan?"
+
+
+def test_lines_at_the_edge_of_every_page_are_removed():
+    pages = [
+        Page(
+            number=n,
+            lines=[
+                Line(text="Winter exam, grade four" if n < 3 else "Winter exan, grade f0ur"),
+                *[Line(text=f"{n}{m}. Question about {n * m}?") for m in range(4)],
+                Line(text=f"Page {n} of 4"),
+            ],
+        )
+        for n in range(1, 5)
+    ]
+    document = Document(pages=pages, pictures={})
+    remove_margins(document)
+    left = [line.text for page in document.pages for line in page.lines]
+    assert not any("Page" in line or "Winter" in line for line in left)
+    assert sum("Question about" in line for line in left) == 16
+
+
+def test_a_page_that_is_there_twice():
+    text = (
+        "1. How old is the tree in this drawing?\n![](picture-{})\n2. How high is the tree in this drawing?"
+    )
+    pages = [
+        Page(number=n, lines=[Line(text=line) for line in text.format(n).split("\n")]) for n in range(1, 3)
+    ]
+    found = find_questions(Document(pages=pages, pictures={}))
+    assert [question.data.number for question in found] == ["1", "2"]
+
+
+def test_two_exams_in_one_file_each_with_its_answers():
+    exam = "Câu 1: {0}?\nA. a B. b C. c\nCâu 2: {0} nữa?\nA. d B. e C. f\nĐÁP ÁN\n1.{1} 2.{2}\n"
+    found = find(exam.format("Hỏi", "B", "C") + exam.format("Đố", "A", "B"))
+    assert [(q.prompt, q.answers) for q in found] == [
+        ("Hỏi?", ["B"]),
+        ("Hỏi nữa?", ["C"]),
+        ("Đố?", ["A"]),
+        ("Đố nữa?", ["B"]),
+    ]
+
+
+def test_the_heading_of_the_next_exam_is_not_part_of_an_option():
+    first = Page(number=1, lines=[Line(text="Câu 1: Đố?"), Line(text="A. a B. b C. c")])
+    second = Page(
+        number=2,
+        lines=[Line(text="TRƯỜNG ÁNH DƯƠNG"), Line(text="Câu 1: Hỏi?"), Line(text="A. d B. e C. f")],
+    )
+    found = find_questions(Document(pages=[first, second], pictures={}))
+    assert [question.data.options for question in found] == [["a", "b", "c"], ["d", "e", "f"]]

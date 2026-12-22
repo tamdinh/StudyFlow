@@ -5,6 +5,8 @@ import { questionDetailsSchema, type QuestionInput } from "./question-schemas";
 
 export const MAX_DOCUMENT_BYTES = 20 * 1024 * 1024;
 /** For each person, because reading a document can cost money. */
+/** The worker has the same limit. */
+export const MAX_PAGES = 30;
 export const MAX_IMPORTS_PER_DAY = 20;
 export const MAX_RETRIES = 3;
 

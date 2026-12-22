@@ -14,8 +14,8 @@ from docx.text.paragraph import Paragraph
 from ..errors import ImportFailure
 from ..model import Document, Line, Page
 from .omml import to_latex
-from .pdf import table_text
 from .pictures import open_picture, save_picture
+from .tables import table_text
 
 MAX_UNPACKED_BYTES = 200 * 1024 * 1024
 UNREADABLE = "[?]"
