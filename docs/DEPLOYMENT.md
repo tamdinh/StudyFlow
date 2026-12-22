@@ -117,6 +117,10 @@ Without this everything works, except that the question editor has no picture bu
 With auto deploy on, a push to the selected branch deploys it. Protect that branch on GitHub so that
 CI must pass first: Dokploy itself does not wait for CI.
 
+CI does not build the Docker images, to save GitHub Actions minutes, so a Docker problem shows up first in
+Dokploy's build log. Before merging a change to the Dockerfile, the compose files or the workspace
+packages, [try the containers locally](#try-the-containers-locally).
+
 Each deployment builds the images, applies pending migrations and then replaces the `web` container.
 Expect a few seconds of downtime. If a migration fails, the new `web` container does not start:
 read the `migrate` log, fix the cause and deploy again.
