@@ -1,0 +1,17 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Shared by more than one package, so they cannot drift apart.
+catalog:
+  "@types/node": ^22.20.8
+  drizzle-orm: ^0.45.4
+  typescript: ~6.0.3
+  zod: ^4.6.7
+
+# esbuild ships its binary as a dependency, so its install script is not needed.
+allowBuilds:
+  esbuild: false
+
+# Fail, rather than add an exception, when only a release less than a day old would satisfy a range.
+minimumReleaseAgeStrict: true

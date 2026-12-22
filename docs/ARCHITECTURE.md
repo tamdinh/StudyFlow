@@ -1,0 +1,83 @@
+# Architecture
+
+A modular monolith: one Next.js application, with PostgreSQL and Auth from Supabase. This describes
+what exists now. [IMPLEMENTATION_SPEC.md](IMPLEMENTATION_SPEC.md) describes where it is going.
+
+## Layout
+
+| Path                         | Holds                                                                  |
+| ---------------------------- | ---------------------------------------------------------------------- |
+| `apps/web/app`               | Routes: pages, layouts and `/api/v1` handlers. Thin; no business logic |
+| `apps/web/components`        | Presentational React. `components/ui` holds shadcn/ui components       |
+| `apps/web/services/<module>` | Business logic, one folder per module of the specification             |
+| `apps/web/lib`               | Wiring: environment, database, Supabase clients, translations          |
+| `apps/web/proxy.ts`          | Runs before a request and refreshes the Supabase session               |
+| `packages/database`          | Drizzle schema, migrations, connection, `withUserContext`              |
+| `packages/validation`        | Zod schemas shared by more than one package, and environment parsing   |
+| `supabase/config.jsonc`      | The local development stack only                                       |
+
+The specification's remaining folders are created when something needs them: `features`,
+`question-schema`, `exam-engine`, `scoring-engine`, `ui`, `api-contracts`, `document-worker` and
+`infrastructure`. It asks for no empty packages.
+
+## Dependencies between layers
+
+```text
+app (routes)  ->  services  ->  @studyflow/database
+      |                                |
+      v                                v
+ components                    @studyflow/validation
+```
+
+- Route handlers parse input with Zod, call a service and shape the response.
+- Services do not import React or Next.js request objects, so they can be tested directly.
+- Components never import services or the database. ESLint enforces this.
+- Modules marked `server-only` break the build if they reach a Client Component.
+
+## Decisions
+
+**Two ways to the database.** Ordinary, permission-safe reads and writes can use the Supabase client,
+under RLS. Sensitive operations (starting and submitting exams, grading, publishing, assigning) run
+in a service through Drizzle, where they can use transactions. See [SECURITY.md](SECURITY.md).
+
+**Drizzle owns the schema.** Migrations live in `packages/database/migrations` and nowhere else. The
+Supabase CLI has its own migration system, which is switched off, because two histories would
+conflict.
+
+**Packages are consumed as TypeScript source.** There is no build step for them: Next.js, Vitest and
+Node.js 22.18+ all run the source. Imports within packages therefore end in `.ts`, and syntax that
+cannot be erased, such as `enum`, is a type error.
+
+**No Turborepo.** Two packages and one application do not need a task runner. pnpm is enough.
+
+**One `.env` at the root.** Node.js loads it for every script. Variables that are already set win, so
+hosted environments need no file.
+
+**Interface text is in `lib/i18n`.** Vietnamese defines the keys. Adding a locale without all of them
+is a type error. Choosing a locale per user is not built.
+
+**Versions held back.** Checked on 2026-12-22:
+
+- TypeScript 6.0: `typescript-eslint` does not support 7 yet.
+- ESLint 9: plugins of `eslint-config-next` do not support 10 yet. ESLint 9 is marked deprecated.
+- Drizzle ORM 0.45: version 1.0 is a release candidate.
+
+**Specified, but not installed yet.** React Hook Form, Tiptap, MathLive, KaTeX, the R2 client and the
+Python worker arrive with the first feature that uses them.
+
+## API conventions
+
+- Endpoints are under `/api/v1`. Request and response bodies have a Zod schema.
+- `GET /api/v1/health` returns 200, or 503 when the database does not answer within three seconds.
+  It never says why; the reason is in the server log.
+
+## Tests
+
+| Kind        | Files                   | Runs against                                                   |
+| ----------- | ----------------------- | -------------------------------------------------------------- |
+| Unit        | `*.test.ts`             | Nothing external                                               |
+| Integration | `*.integration.test.ts` | Local Supabase. Refuses a database that is not on this machine |
+| End-to-end  | `apps/web/e2e`          | The production build and local Supabase, desktop and mobile    |
+
+Integration tests fail, rather than skip, when the database is not running. GitHub Actions runs all
+three on every pull request.

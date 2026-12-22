@@ -1,0 +1,27 @@
+{
+  // Local development stack only (`pnpm supabase:start`). Settings that are not listed use the
+  // Supabase CLI defaults: https://supabase.com/docs/guides/local-development/cli/config
+  // Hosted projects are configured in the Supabase dashboard.
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "studyflow",
+
+  "db": {
+    // Must match the hosted project's major version.
+    "major_version": 17,
+    // The schema is owned by packages/database, so there is one migration history.
+    "migrations": { "enabled": false },
+    "seed": { "enabled": false },
+  },
+
+  "auth": {
+    "site_url": "http://localhost:3000",
+    "additional_redirect_urls": [],
+    "minimum_password_length": 8,
+  },
+
+  // Not used by the MVP so far. Files go to Cloudflare R2 rather than Supabase Storage.
+  "storage": { "enabled": false },
+  "realtime": { "enabled": false },
+  "edge_runtime": { "enabled": false },
+  "analytics": { "enabled": false },
+}
