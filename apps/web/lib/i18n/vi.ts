@@ -1,16 +1,15 @@
 export const vi = {
   app: {
     name: "StudyFlow",
-    description: "Nền tảng thi và học tập trực tuyến dành cho gia đình, giáo viên và học sinh.",
+    description: "Nền tảng thi và học tập trực tuyến để phụ huynh cho con học tập và ôn luyện.",
   },
   home: {
-    status: "Soạn câu hỏi, tạo đề thi, giao bài cho học sinh và xem kết quả được chấm tự động.",
+    status: "Soạn câu hỏi, tạo đề thi, giao bài cho con và xem kết quả được chấm tự động.",
   },
   nav: {
     label: "Điều hướng chính",
     dashboard: "Tổng quan",
     family: "Gia đình",
-    teaching: "Giảng dạy",
     questions: "Câu hỏi",
     exams: "Đề thi",
     learn: "Trang học",
@@ -74,10 +73,8 @@ export const vi = {
   },
   roles: {
     parent: "Phụ huynh",
-    teacher: "Giáo viên",
     student: "Học sinh",
     parentHint: "Quản lý hồ sơ và việc học của con",
-    teacherHint: "Soạn câu hỏi và đề thi",
     studentHint: "Làm bài với email của riêng mình",
   },
   fields: {
@@ -117,9 +114,6 @@ export const vi = {
       "Mỗi con có một hồ sơ riêng. Con không cần email: con học ngay từ tài khoản của bạn.",
     openLearn: "Mở trang học",
     edit: "Sửa hồ sơ",
-    teaching: "Giảng dạy",
-    openTeaching: "Mở trang giảng dạy",
-    teachingHint: "Mời học sinh, chia nhóm học và xem danh sách học sinh của bạn.",
   },
   students: {
     newTitle: "Thêm hồ sơ học sinh",
@@ -271,8 +265,7 @@ export const vi = {
     publishFirst: "Hãy xuất bản đề thi trước khi giao cho học sinh.",
     assign: "Giao bài",
     students: "Học sinh",
-    noStudents: "Bạn chưa có học sinh nào. Hãy thêm hồ sơ của con hoặc mời học sinh.",
-    group: (name: string) => `Chọn nhóm ${name}`,
+    noStudents: "Bạn chưa có học sinh nào. Hãy thêm hồ sơ của con.",
     dueAt: "Hạn nộp",
     dueHint: "Giờ Việt Nam. Để trống nếu không có hạn.",
     maxAttemptsHint: "Để trống để dùng số lần của đề thi.",
@@ -402,32 +395,6 @@ export const vi = {
     studentTitle: "Gia đình",
     studentNone: "Bạn chưa thuộc gia đình nào. Phụ huynh có thể gửi liên kết mời cho bạn.",
     studentLeaveHint: "Phụ huynh trong gia đình sẽ không còn xem được hồ sơ của bạn.",
-  },
-  teaching: {
-    title: "Giảng dạy",
-    students: "Học sinh của bạn",
-    noStudents: "Chưa có học sinh nào",
-    noStudentsHint:
-      "Gửi liên kết mời cho học sinh hoặc phụ huynh. Học sinh xuất hiện ở đây khi họ chấp nhận.",
-    invite: "Tạo liên kết mời học sinh",
-    inviteToGroup: "Tạo liên kết mời vào nhóm",
-    inviteHint: "Nhiều học sinh có thể dùng chung liên kết này trong 7 ngày.",
-    end: "Ngừng dạy",
-    endTitle: (name: string) => `Ngừng dạy ${name}?`,
-    endHint:
-      "Học sinh sẽ ra khỏi mọi nhóm của bạn, và bạn không còn xem được hồ sơ cùng bài làm của học sinh này.",
-    groups: "Nhóm học",
-    groupName: "Tên nhóm mới",
-    createGroup: "Tạo nhóm",
-    emptyGroup: "Nhóm chưa có học sinh.",
-    addStudent: "Thêm học sinh vào nhóm",
-    add: "Thêm",
-    removeFromGroup: "Bỏ khỏi nhóm",
-    removeFromGroupTitle: (name: string) => `Bỏ ${name} khỏi nhóm?`,
-    removeFromGroupHint: "Bạn vẫn là giáo viên của học sinh này.",
-    deleteGroup: "Xóa nhóm",
-    deleteGroupTitle: (name: string) => `Xóa nhóm ${name}?`,
-    deleteGroupHint: "Học sinh trong nhóm vẫn là học sinh của bạn.",
   },
   questions: {
     title: "Ngân hàng câu hỏi",
@@ -713,13 +680,6 @@ export const vi = {
     exists: "Tên này đã có rồi.",
     inUse: "Không xóa được vì đang có câu hỏi hoặc chương trình dùng mục này.",
   },
-  teachers: {
-    title: "Giáo viên",
-    none: "Chưa có giáo viên nào xem được hồ sơ này.",
-    end: "Ngừng liên kết",
-    endTitle: (name: string) => `Ngừng liên kết với ${name}?`,
-    endHint: "Giáo viên này sẽ không còn xem được hồ sơ học sinh.",
-  },
   invite: {
     title: "Lời mời",
     copy: "Sao chép",
@@ -729,9 +689,7 @@ export const vi = {
     kinds: {
       family_parent: "Mời phụ huynh",
       family_student: "Mời học sinh",
-      teacher: "Mời học sinh",
     },
-    forGroup: (name: string) => `Mời vào nhóm ${name}`,
     revoke: "Hủy liên kết",
     revokeTitle: "Hủy liên kết mời này?",
     revokeHint: "Người nhận sẽ không dùng được liên kết nữa.",
@@ -740,17 +698,10 @@ export const vi = {
         `${inviter} mời bạn làm phụ huynh trong ${target}. Bạn sẽ xem và quản lý được hồ sơ của các con.`,
       family_student: (inviter: string, target: string) =>
         `${inviter} mời bạn vào ${target}. Phụ huynh trong gia đình sẽ xem và sửa được hồ sơ của bạn.`,
-      teacher: (inviter: string, target: string) =>
-        `${inviter} mời học sinh vào ${target}. Giáo viên này sẽ xem được tên và lớp của học sinh.`,
     },
-    group: (name: string) => `nhóm ${name}`,
-    noGroup: "danh sách học sinh của mình",
-    chooseStudent: "Chọn học sinh",
     accept: "Chấp nhận lời mời",
-    acceptFor: (name: string) => `Chấp nhận cho ${name}`,
     logIn: "Đăng nhập để xem và chấp nhận lời mời này.",
     registerHint: "Nếu chưa có tài khoản, hãy tạo tài khoản rồi mở lại liên kết này.",
-    addChildFirst: "Hãy thêm hồ sơ học sinh trước, rồi mở lại liên kết này.",
     failures: {
       invalid: "Liên kết mời này đã hết hạn, đã được dùng hoặc đã bị hủy. Hãy xin liên kết mới.",
       wrong_account: "Loại tài khoản của bạn không dùng được lời mời này.",
@@ -763,11 +714,10 @@ export const vi = {
     deleteTitle: "Xóa tài khoản của bạn?",
     deleteConfirm: "Không thể khôi phục sau khi xóa. Nhập mật khẩu để xác nhận.",
     deleteAdultHint:
-      "Nếu gia đình không còn phụ huynh nào khác, hồ sơ của các con không có tài khoản riêng cũng bị xóa. Nhóm học, câu hỏi, đề thi của bạn và mọi bài làm của các đề đó cũng bị xóa.",
+      "Nếu gia đình không còn phụ huynh nào khác, hồ sơ của các con không có tài khoản riêng cũng bị xóa. Câu hỏi, đề thi của bạn và mọi bài làm của các đề đó cũng bị xóa.",
     deleteStudentHint:
       "Tài khoản của bạn bị xóa. Nếu bạn thuộc một gia đình, phụ huynh vẫn giữ hồ sơ của bạn.",
     title: "Tài khoản",
-    roles: "Vai trò",
     password: "Mật khẩu",
     changePassword: "Đổi mật khẩu",
   },

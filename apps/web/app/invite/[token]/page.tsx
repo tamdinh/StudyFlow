@@ -10,9 +10,8 @@ import { getDatabase } from "@/lib/db";
 import { getMessages } from "@/lib/i18n";
 import { invitePath, isInviteToken } from "@/lib/invite-path";
 import { findInvitation } from "@/services/invitations";
-import { listManagedStudents } from "@/services/students";
 
-const { auth, dashboard, invite, nav } = getMessages();
+const { auth, invite, nav } = getMessages();
 
 // The address is a secret, so it must not reach other sites or search engines.
 export const metadata: Metadata = {
@@ -47,31 +46,12 @@ async function Offer({ token, claims }: { token: string; claims: UserClaims }) {
   const offer = await findInvitation(db, claims, token);
   if (!offer) return <Unusable />;
 
-  const isTeacher = offer.kind === "teacher";
-  const target = isTeacher
-    ? offer.targetName
-      ? invite.group(offer.targetName)
-      : invite.noGroup
-    : (offer.targetName ?? "");
-  const students = isTeacher ? await listManagedStudents(db, claims) : [];
   return (
     <PageMessage
       title={invite.title}
-      description={invite.offers[offer.kind](offer.inviterName, target)}
+      description={invite.offers[offer.kind](offer.inviterName, offer.familyName)}
     >
-      {isTeacher && students.length === 0 ? (
-        <>
-          <p>{invite.addChildFirst}</p>
-          <Link href="/students/new" className={buttonVariants({ className: "self-start" })}>
-            {dashboard.addChild}
-          </Link>
-        </>
-      ) : (
-        <AcceptInvitation
-          token={token}
-          students={students.map(({ id, displayName }) => ({ id, displayName }))}
-        />
-      )}
+      <AcceptInvitation token={token} />
     </PageMessage>
   );
 }

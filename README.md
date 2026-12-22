@@ -1,6 +1,6 @@
 # StudyFlow
 
-Online exam and learning platform for families, teachers and students.
+Online exam and learning platform for parents who help their own children study and revise.
 
 **Status:** Phase 3 (exams). People can register, manage student profiles, build a question bank, put
 exams together and assign them. Students take them with autosave, and most answers are graded at once. See the [implementation plan](docs/IMPLEMENTATION_PLAN.md).

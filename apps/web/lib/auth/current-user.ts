@@ -49,7 +49,7 @@ export async function requireUser(): Promise<CurrentUser> {
 
 export const isStudentAccount = ({ profile }: CurrentUser) => profile.roles.includes("student");
 
-/** For pages of parents and teachers. A student is sent to their own page. */
+/** For pages of parents. A student is sent to their own page. */
 export async function requireAdult(): Promise<CurrentUser> {
   const user = await requireUser();
   if (isStudentAccount(user)) redirect("/learn");

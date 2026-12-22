@@ -23,7 +23,7 @@ export const registerSchema = z.object({
   displayName: displayNameSchema,
   email: emailSchema,
   password: newPasswordSchema,
-  accountRole: z.enum(["parent", "teacher", "student"], validation.role),
+  accountRole: z.enum(["parent", "student"], validation.role),
 });
 
 export const forgotPasswordSchema = z.object({ email: emailSchema });

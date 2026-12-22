@@ -4,7 +4,6 @@ import { useState, useTransition } from "react";
 import { FormField } from "@/components/form-field";
 import { SubmitButton } from "@/components/submit-button";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fromLocalInput } from "@/lib/dates";
 import { assignmentInputSchema } from "@/lib/exam-schemas";
@@ -14,11 +13,10 @@ import { assignExamAction } from "./actions";
 type AssignFormProps = {
   examId: string;
   students: { id: string; displayName: string }[];
-  groups: { id: string; name: string; studentIds: string[] }[];
 };
 
 /** Gives an exam to the chosen students, with one deadline. */
-export function AssignForm({ examId, students, groups }: AssignFormProps) {
+export function AssignForm({ examId, students }: AssignFormProps) {
   const { assignments: text, exams, form } = getMessages();
   const [chosen, setChosen] = useState<string[]>([]);
   const [dueAt, setDueAt] = useState("");
@@ -57,20 +55,6 @@ export function AssignForm({ examId, students, groups }: AssignFormProps) {
     >
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-1 text-sm font-medium">{text.students}</legend>
-        {groups.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {groups.map(({ id, name, studentIds }) => (
-              <Button
-                key={id}
-                size="sm"
-                variant="outline"
-                onClick={() => setChosen((current) => [...new Set([...current, ...studentIds])])}
-              >
-                {text.group(name)}
-              </Button>
-            ))}
-          </div>
-        )}
         <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
           {students.map(({ id, displayName }) => (
             <label key={id} className="flex items-start gap-3 py-1">

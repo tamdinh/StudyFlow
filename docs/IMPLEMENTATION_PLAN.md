@@ -3,6 +3,10 @@
 The phases come from section 12 of the [specification](IMPLEMENTATION_SPEC.md). Each one is reviewed
 before the next starts.
 
+Decided on 2026-12-22: the platform is for parents who help their own children study and revise. The
+teacher role, teacher-student links, teachers' invitations and learning groups, all from Phase 1, were
+removed. The next priority is importing exams from PDF files and pictures accurately.
+
 | Phase                              | Status      |
 | ---------------------------------- | ----------- |
 | 0. Foundation                      | Done        |
@@ -29,12 +33,11 @@ Part 1:
 - `profiles`, created together with the Auth user, and the audit log.
 - Registration with email confirmation, login, logout and password reset.
 - Families, and student profiles with or without a login.
-- First dashboards for parents, teachers and students, and an account page.
+- First dashboards for parents and students, and an account page.
 
 Part 2:
 
-- Invitation links: for another parent, for a student with a login, and for a teacher's students.
-- Learning groups and teacher-student relationships.
+- Invitation links: for another parent, and for a student with a login.
 - Deleting one's own account and data.
 
 Not built:
@@ -52,7 +55,7 @@ Not built:
 
 Not built:
 
-- Sharing a question bank with another parent or teacher.
+- Sharing a question bank with another parent.
 - Audio. Listening exercises are in Phase 6.
 - Grades beyond 1 to 12, and shared curricula for grades other than 5, which need a migration.
 - Reading passages and pictures in the spreadsheet import.
@@ -76,5 +79,5 @@ Not built:
 - A different random selection of questions for each student. Random picking happens while writing the
   exam.
 - One page with the assignments of all exams. Each exam shows its own.
-- Sharing an exam with another parent or teacher.
+- Sharing an exam with another parent.
 - Listening exercises, which are in Phase 6.

@@ -17,7 +17,7 @@ import { ResendConfirmation } from "./resend-confirmation";
 import { registerSchema } from "./schemas";
 import { useEnter } from "./use-enter";
 
-const roleOptions = ["parent", "teacher", "student"] as const;
+const roleOptions = ["parent", "student"] as const;
 
 export function RegisterForm() {
   const { auth, fields, roles } = getMessages();

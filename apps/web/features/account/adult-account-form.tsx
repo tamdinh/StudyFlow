@@ -12,7 +12,7 @@ import { getMessages } from "@/lib/i18n";
 import { updateAdultAccountAction } from "./actions";
 
 export function AdultAccountForm({ defaultValues }: { defaultValues: AdultAccountInput }) {
-  const { account, fields, form, roles } = getMessages();
+  const { fields, form } = getMessages();
   const [saved, setSaved] = useState(false);
   const { register, handleSubmit, setError, formState } = useForm({
     resolver: zodResolver(adultAccountSchema),
@@ -36,21 +36,6 @@ export function AdultAccountForm({ defaultValues }: { defaultValues: AdultAccoun
       <FormField label={fields.displayName} error={errors.displayName?.message}>
         {(control) => <Input autoComplete="name" {...control} {...register("displayName")} />}
       </FormField>
-      <fieldset>
-        <legend className="text-sm font-medium">{account.roles}</legend>
-        {(["parent", "teacher"] as const).map((role) => (
-          <label key={role} className="flex cursor-pointer items-center gap-3 py-2">
-            <input
-              type="checkbox"
-              value={role}
-              className="size-5 accent-primary"
-              {...register("roles")}
-            />
-            {roles[role]}
-          </label>
-        ))}
-        {errors.roles && <p className="text-sm text-destructive">{errors.roles.message}</p>}
-      </fieldset>
       <SubmitButton pending={isSubmitting}>{form.save}</SubmitButton>
     </form>
   );

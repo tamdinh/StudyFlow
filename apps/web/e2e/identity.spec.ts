@@ -81,17 +81,18 @@ test("a student has their own page and cannot open the parents' pages", async ({
   await expect(page.getByText("Lớp 7")).toBeVisible();
 });
 
-test("a teacher can also become a parent", async ({ page }) => {
-  await register(page, "Giáo viên", "Hoa");
-  await expect(page.getByRole("heading", { name: "Giảng dạy" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Hồ sơ của các con" })).toHaveCount(0);
-
+test("only parents and students can register, and a parent changes their name", async ({
+  page,
+}) => {
+  await page.goto("/register");
+  await expect(page.getByRole("radio")).toHaveCount(2);
+  await register(page, "Phụ huynh", "Hoa");
   await page.getByRole("link", { name: "Tài khoản" }).click();
-  await page.getByRole("checkbox", { name: "Phụ huynh" }).check();
+  await page.getByLabel("Họ và tên").fill("Hoa Lê");
   await page.getByRole("button", { name: "Lưu thay đổi" }).click();
   await expect(page.getByText("Đã lưu thay đổi.")).toBeVisible();
   await page.getByRole("link", { name: "Tổng quan" }).click();
-  await expect(page.getByRole("heading", { name: "Hồ sơ của các con" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Xin chào, Hoa Lê");
 });
 
 test("login needs a confirmed email and the right password", async ({ page, browser }) => {

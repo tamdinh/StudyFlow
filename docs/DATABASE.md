@@ -10,8 +10,8 @@ PostgreSQL 17 on Supabase, accessed with Drizzle ORM.
 | `families`                                               | The ownership boundary for children                                            |
 | `family_members`                                         | The adults of a family. A user owns at most one                                |
 | `student_profiles`                                       | A learner, managed by a family, linked to a login, or both                     |
-| `teacher_student_relationships`                          | Lets a teacher see a student                                                   |
-| `learning_groups`, `group_members`                       | A teacher's groups, and which of their students are in them                    |
+| `teacher_student_relationships`                          | Not used. Teachers' links from before the platform was for families only       |
+| `learning_groups`, `group_members`                       | Not used. Teachers' groups, from the same time                                 |
 | `invitations`                                            | Open invitation links. Holds a hash of the token, never the token              |
 | `subjects`, `grades`, `curricula`, `topics`, `subtopics` | The curriculum. Rows without an owner are shared and read-only                 |
 | `questions`                                              | What a question is about, and its state. Belongs to one person                 |
@@ -34,7 +34,6 @@ Triggers do what must happen whoever writes:
 - Deleting a user deletes a family that has no adults left, with the children it manages. If other
   adults remain, the longest-standing one becomes the owner. A student who has a login keeps their
   profile.
-- Ending a teacher's link to a student also takes the student out of that teacher's groups.
 - Every change to an account, a family, a student, a question, an exam, an assignment or a grade is written to the audit log, without the
   values.
 - A published question version cannot be changed by anyone, and is deleted only with its question.
@@ -52,7 +51,13 @@ Three foreign keys are checked at the end of the transaction, not at once: `exam
 `exam_attempts` to `exam_assignments`, and `exams` to `subjects`. Deleting an account reaches those rows in
 no particular order. The migration `0004_exams` sets this by hand, because Drizzle cannot express it.
 
-Deleting a teacher's account deletes their exams, with the attempts and results of their students.
+Deleting an account deletes its exams, with their attempts and results.
+
+Teachers were removed from the application on 2026-12-22, but not from the database, because that would
+delete data. The migration `0005_close_teacher_access` ends the access that `teacher_student_relationships`
+gave, and stops teachers' invitation links. The three unused tables, the `teacher` values of `account_role`
+and `invitation_kind`, and `invitations.group_id` can be dropped by a later migration.
+`grading_method` also has a value `teacher`: it means that a person gave the score, and is in use.
 
 The migration `0003_question_bank` also adds the shared subjects, grades 1 to 12, and one example
 curriculum for grade 5 of each subject. More shared content is added by migrations.
@@ -90,7 +95,7 @@ Default privileges apply only to objects that the migration role creates.
 - Grants each role only the operations that its policies cover, for example
   `GRANT SELECT, INSERT ON my_table TO authenticated;`. A policy without a grant gives no access.
 - Indexes its foreign keys, and has unique constraints for membership and idempotency.
-- Has an explicit owner, such as a family or a learning group, if its data belongs to one.
+- Has an explicit owner, such as a family, if its data belongs to one.
 
 ## Hosted projects
 

@@ -49,10 +49,14 @@ in a service through Drizzle, where they can use transactions. See [SECURITY.md]
 **Auth calls go from the browser to Supabase.** Its rate limits count attempts per IP address. Sent
 through our server, everyone would share one address, and one attacker could lock everybody out.
 
-**A role is not a permission.** People choose parent, teacher or student when they register, which
+**A role is not a permission.** People choose parent or student when they register, which
 anyone can do. The role decides which pages they see. Access to data comes only from relationships,
-such as belonging to a family, or an invitation that the student's side accepted. The specification's platform admin will be separate from these roles,
+such as belonging to a family. The specification's platform admin will be separate from these roles,
 and is not built.
+
+**Only families, no teachers.** Decided on 2026-12-22, to keep the MVP small. An account that registered as
+a teacher before that works like a parent's; its stored role is left as it is. Teachers' data stays in the
+database without giving access, see [DATABASE.md](DATABASE.md).
 
 **A child without an email address uses a parent's account.** The parent opens the child's page,
 `/learn/<student>`, from their own login. The same page serves a student who has a login. While a
@@ -78,7 +82,7 @@ cannot be erased, such as `enum`, is a type error.
 **One `.env` at the root.** Node.js loads it for every script. Variables that are already set win, so
 hosted environments need no file.
 
-**A question bank belongs to one person.** Not to a family or a group, because nothing asks for sharing
+**A question bank belongs to one person.** Not to a family, because nothing asks for sharing
 yet. The policies on `questions` are the only place that would change.
 
 **Published versions never change.** Editing a published question starts a new draft beside it. An exam
