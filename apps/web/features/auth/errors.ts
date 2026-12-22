@@ -1,7 +1,11 @@
 import { getMessages } from "@/lib/i18n";
 
 /** Explains an error of Supabase Auth, whose own messages are in English. */
-export function authErrorMessage(error: { code?: string }): string {
+export function authErrorMessage(error: {
+  code?: string;
+  status?: number;
+  message?: string;
+}): string {
   const { auth, form } = getMessages();
   switch (error.code) {
     case "invalid_credentials":
@@ -25,6 +29,8 @@ export function authErrorMessage(error: { code?: string }): string {
     case "email_provider_disabled":
       return auth.errors.signupDisabled;
     default:
-      return form.requestFailed;
+      // Supabase gives every internal failure the same code, so only the message tells them apart.
+      if (/^error sending .*email/i.test(error.message ?? "")) return auth.errors.emailNotSent;
+      return (error.status ?? 0) >= 500 ? auth.errors.serverError : form.requestFailed;
   }
 }

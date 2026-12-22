@@ -65,6 +65,9 @@ export const vi = {
       weakPassword: "Mật khẩu này quá dễ đoán. Hãy chọn mật khẩu khác.",
       samePassword: "Mật khẩu mới phải khác mật khẩu hiện tại.",
       tooManyAttempts: "Bạn đã thử quá nhiều lần. Vui lòng đợi ít phút rồi thử lại.",
+      emailNotSent:
+        "Hệ thống chưa gửi được email nên yêu cầu chưa hoàn tất. Vui lòng báo cho người quản trị ứng dụng.",
+      serverError: "Máy chủ gặp lỗi. Vui lòng thử lại sau hoặc báo cho người quản trị ứng dụng.",
       signupDisabled: "Hiện chưa thể tạo tài khoản mới.",
     },
   },
