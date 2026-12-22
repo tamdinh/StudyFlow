@@ -4,21 +4,26 @@ PostgreSQL 17 on Supabase, accessed with Drizzle ORM.
 
 ## Current state
 
-| Table              | Holds                                                                    |
-| ------------------ | ------------------------------------------------------------------------ |
-| `profiles`         | One row for each Supabase Auth user: name and roles                      |
-| `families`         | The ownership boundary for children                                      |
-| `family_members`   | The adults of a family. A user owns at most one                          |
-| `student_profiles` | A learner, managed by a family, linked to a login, or both               |
-| `audit_log`        | Who changed which columns of the tables above. Nobody can read it by API |
+| Table                              | Holds                                                                    |
+| ---------------------------------- | ------------------------------------------------------------------------ |
+| `profiles`                         | One row for each Supabase Auth user: name and roles                      |
+| `families`                         | The ownership boundary for children                                      |
+| `family_members`                   | The adults of a family. A user owns at most one                          |
+| `student_profiles`                 | A learner, managed by a family, linked to a login, or both               |
+| `teacher_student_relationships`    | Lets a teacher see a student                                             |
+| `learning_groups`, `group_members` | A teacher's groups, and which of their students are in them              |
+| `invitations`                      | Open invitation links. Holds a hash of the token, never the token        |
+| `audit_log`                        | Who changed which columns of the tables above. Nobody can read it by API |
 
 Triggers do what must happen whoever writes:
 
 - Registering creates the profile, and for a student the student profile. The registration form's
   values arrive as untrusted metadata, so bad ones get a default.
-- Creating a family makes the user its owner. Users cannot add members in any other way yet.
-- Deleting a user deletes a family that has no adults left, with the children it manages. A student
-  who has a login keeps their profile.
+- Creating a family makes the user its owner. Everyone else joins through `accept_invitation()`.
+- Deleting a user deletes a family that has no adults left, with the children it manages. If other
+  adults remain, the longest-standing one becomes the owner. A student who has a login keeps their
+  profile.
+- Ending a teacher's link to a student also takes the student out of that teacher's groups.
 - Every change is written to the audit log, without the values.
 
 The migration `0000_foundation` prepares the ground:

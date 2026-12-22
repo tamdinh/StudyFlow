@@ -27,5 +27,8 @@ export const adultAccountSchema = z.object({
 });
 export type AdultAccountInput = z.infer<typeof adultAccountSchema>;
 
+export const groupSchema = z.object({ name: displayNameSchema });
+export type GroupInput = z.infer<typeof groupSchema>;
+
 /** What a Server Action reports back to its form. */
 export type ActionResult = { ok: true } | { ok: false; error: string };

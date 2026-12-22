@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
-import { updateStudentAction } from "@/features/students/actions";
-import { DeleteStudent } from "@/features/students/delete-student";
+import { ConfirmAction } from "@/components/confirm-action";
+import { removeStudentAction } from "@/features/family/actions";
+import { deleteStudentAction, updateStudentAction } from "@/features/students/actions";
 import { findStudent } from "@/features/students/find-student";
 import { StudentForm } from "@/features/students/student-form";
+import { StudentTeachers } from "@/features/teaching/student-teachers";
 import { requireAdult } from "@/lib/auth/current-user";
 import { getMessages } from "@/lib/i18n";
 
@@ -23,12 +25,27 @@ export default async function EditStudentPage({ params }: PageProps<"/students/[
         defaultValues={{ displayName: student.displayName, gradeLevel: student.gradeLevel }}
         returnTo="/dashboard"
       />
-      {/* A student with a login owns their profile, so the family cannot delete it. */}
-      {!student.userId && (
-        <div className="border-t pt-6">
-          <DeleteStudent studentId={student.id} name={student.displayName} />
-        </div>
-      )}
+      <StudentTeachers claims={claims} studentId={student.id} />
+      <div className="flex flex-col border-t pt-6">
+        {/* A student with a login owns their profile, so the family can only let them go. */}
+        {student.userId ? (
+          <ConfirmAction
+            label={students.remove}
+            title={students.removeTitle(student.displayName)}
+            hint={students.removeHint}
+            action={removeStudentAction.bind(null, student.id)}
+            returnTo="/dashboard"
+          />
+        ) : (
+          <ConfirmAction
+            label={students.delete}
+            title={students.deleteTitle(student.displayName)}
+            hint={students.deleteHint}
+            action={deleteStudentAction.bind(null, student.id)}
+            returnTo="/dashboard"
+          />
+        )}
+      </div>
     </div>
   );
 }

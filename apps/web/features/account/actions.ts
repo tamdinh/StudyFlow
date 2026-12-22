@@ -11,7 +11,13 @@ import {
   type StudentInput,
 } from "@/lib/form-schemas";
 import { getMessages } from "@/lib/i18n";
-import { updateAdultAccount, updateStudentAccount } from "@/services/identity";
+import { createClient } from "@/lib/supabase/server";
+import {
+  deleteAccount,
+  hasRecentPassword,
+  updateAdultAccount,
+  updateStudentAccount,
+} from "@/services/identity";
 
 const failed = (): ActionResult => ({ ok: false, error: getMessages().form.failed });
 
@@ -30,5 +36,15 @@ export async function updateStudentAccountAction(input: StudentInput): Promise<A
   if (!isStudentAccount(user) || !student.success) return failed();
   await updateStudentAccount(getDatabase(), user.claims, student.data);
   revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+export async function deleteAccountAction(): Promise<ActionResult> {
+  const { claims } = await requireUser();
+  if (!hasRecentPassword(claims)) return failed();
+  await deleteAccount(getDatabase(), claims);
+  // The session ended with the account, so this only clears the cookies.
+  const supabase = await createClient();
+  await supabase.auth.signOut({ scope: "local" });
   return { ok: true };
 }

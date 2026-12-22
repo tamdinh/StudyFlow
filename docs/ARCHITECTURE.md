@@ -48,7 +48,7 @@ through our server, everyone would share one address, and one attacker could loc
 
 **A role is not a permission.** People choose parent, teacher or student when they register, which
 anyone can do. The role decides which pages they see. Access to data comes only from relationships,
-such as belonging to a family. The specification's platform admin will be separate from these roles,
+such as belonging to a family, or an invitation that the student's side accepted. The specification's platform admin will be separate from these roles,
 and is not built.
 
 **A child without an email address uses a parent's account.** The parent opens the child's page,

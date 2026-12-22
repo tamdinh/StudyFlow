@@ -18,9 +18,9 @@ import { useEnter } from "./use-enter";
  * The auth forms call Supabase from the browser, not through our server: Supabase limits attempts
  * per IP address, and behind our server everyone would share one.
  */
-export function LoginForm() {
+export function LoginForm({ next }: { next: string }) {
   const { auth, fields } = getMessages();
-  const enter = useEnter();
+  const enter = useEnter(next);
   const [unconfirmedEmail, setUnconfirmedEmail] = useState<string>();
   const { register, handleSubmit, setError, formState } = useForm({
     resolver: zodResolver(loginSchema),

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { createDatabase } from "@studyflow/database";
 import { families } from "@studyflow/database/schema";
 import type { UserClaims } from "@studyflow/validation/user-claims";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getProfile, updateStudentAccount } from "@/services/identity";
 import { localDatabaseUrl } from "../../../../packages/database/test/local-database.ts";
@@ -26,12 +26,14 @@ async function register(role: string, name: string): Promise<UserClaims> {
   return { sub: id, role: "authenticated" };
 }
 
+// Unique, because other tests leave families behind in the local database.
+const parentName = randomUUID();
 let parent: UserClaims;
 let stranger: UserClaims;
 let student: UserClaims;
 
 beforeAll(async () => {
-  parent = await register("parent", "Lan");
+  parent = await register("parent", parentName);
   stranger = await register("parent", "Hùng");
   student = await register("student", "Minh");
 });
@@ -56,7 +58,7 @@ describe("a family's students", () => {
     const named = await db
       .select()
       .from(families)
-      .where(sql`${families.name} = 'Gia đình Lan'`);
+      .where(eq(families.name, familyName(parentName)));
     expect(named).toHaveLength(1);
   });
 
