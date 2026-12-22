@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { primaryId, timestamps } from "../schema/index.ts";
 import { createDatabase, withUserContext } from "../src/index.ts";
 import { runMigrations } from "../src/migrate.ts";
+import { errorCode, INSUFFICIENT_PRIVILEGE } from "./error-code.ts";
 import { localDatabaseUrl } from "./local-database.ts";
 
 const url = localDatabaseUrl();
@@ -33,14 +34,6 @@ const tablesWithoutRls = async (connection: Pick<typeof db, "execute">) => {
     order by 1`);
   return rows.map((row) => row.name);
 };
-
-/** PostgreSQL's own error code; Drizzle wraps the driver error as the cause. */
-const errorCode = (promise: Promise<unknown>) =>
-  promise.then(
-    () => "no error",
-    (error: { code?: string; cause?: { code?: string } }) => error.cause?.code ?? error.code,
-  );
-const INSUFFICIENT_PRIVILEGE = "42501";
 
 beforeAll(async () => {
   await dropNotes();

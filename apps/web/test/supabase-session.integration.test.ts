@@ -52,9 +52,12 @@ describe("Supabase Auth", () => {
   let userId: string;
 
   beforeAll(async () => {
-    const { data, error } = await supabase.auth.signUp({ email, password: randomUUID() });
+    const password = randomUUID();
+    await supabase.auth.signUp({ email, password });
+    await db.execute(sql`update auth.users set email_confirmed_at = now() where email = ${email}`);
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throw error;
-    userId = data.user!.id;
+    userId = data.user.id;
   });
 
   afterAll(async () => {

@@ -11,6 +11,11 @@ allows it.
 - **Acting as the user.** `withUserContext(db, claims, work)` runs a transaction under the user's role
   and claims, so RLS applies to Drizzle queries too. Tests cover isolation between two users, forged
   ownership, and that nothing leaks to the next user of a pooled connection.
+- **Access to children's data.** Only adults of the family, and the student if they have a login, can
+  read or change a student profile. Tests cover other parents, teachers, students and visitors.
+- **Audit log.** Database triggers record changes to accounts, families and students.
+- **Login.** Registration is open to anyone. A new password needs 8 characters, and an email address is
+  confirmed first when the Supabase project requires it, as it should.
 - **Verified identity.** Server code uses `auth.getClaims()`, which verifies the token. Do not use
   `auth.getSession()` for authorization.
 - **Key safety.** A build stops if a secret or service-role key is set as the publishable key.
@@ -24,18 +29,21 @@ allows it.
   needs the owner connection, check authorization in the service first, and test that check.
 - `proxy.ts` only refreshes sessions. It is not an access check: every page, action and handler makes
   its own.
+- Every new page and Server Action starts with `requireUser()` or `requireAdult()`.
+- Never grant access because of a role: anyone can register as a teacher.
 - Nothing a client sends is trusted for scores, times, ownership or roles.
 - Answer keys never leave the server before results are released, including inside page data.
 - Secrets never get a `NEXT_PUBLIC_` name.
 
 ## Not in place yet
 
-| Gap                                             | When                                   |
-| ----------------------------------------------- | -------------------------------------- |
-| Login, roles and access policies                | Phase 1                                |
-| Audit log, account and data deletion            | Phase 1                                |
-| Email confirmation and Auth rate-limit settings | Phase 1, in each hosted project        |
-| Rate limits on exam submission                  | Phase 3                                |
-| Upload validation, prompt-injection defences    | Phase 4                                |
-| Content-Security-Policy                         | Before launch; needs the editors first |
-| Database backups and a restore test             | Before real student data               |
+| Gap                                                      | When                                   |
+| -------------------------------------------------------- | -------------------------------------- |
+| Teacher access, invitations                              | Phase 1, part 2                        |
+| Account and data deletion by the user                    | Phase 1, part 2                        |
+| A child on a parent's account can leave the student page | Phase 3, before answer keys            |
+| Email service, see DEPLOYMENT.md                         | Before others register                 |
+| Rate limits on exam submission                           | Phase 3                                |
+| Upload validation, prompt-injection defences             | Phase 4                                |
+| Content-Security-Policy                                  | Before launch; needs the editors first |
+| Database backups and a restore test                      | Before real student data               |

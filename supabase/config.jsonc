@@ -15,8 +15,16 @@
 
   "auth": {
     "site_url": "http://localhost:3000",
-    "additional_redirect_urls": [],
+    // 3100 is where the browser tests run the production build.
+    "additional_redirect_urls": [
+      "http://localhost:3000/auth/callback/*",
+      "http://localhost:3100/auth/callback/*",
+    ],
     "minimum_password_length": 8,
+    // As on a hosted project. Mailpit catches the emails: http://localhost:54324
+    "email": { "enable_confirmations": true },
+    // Per IP address and five minutes. The tests register many users from one address.
+    "rate_limit": { "sign_in_sign_ups": 1000, "token_verifications": 1000 },
   },
 
   // Not used by the MVP so far. Files go to Cloudflare R2 rather than Supabase Storage.

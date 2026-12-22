@@ -5,8 +5,8 @@ before the next starts.
 
 | Phase                              | Status      |
 | ---------------------------------- | ----------- |
-| 0. Foundation                      | In review   |
-| 1. Identity and student management | Not started |
+| 0. Foundation                      | Done        |
+| 1. Identity and student management | In progress |
 | 2. Question bank                   | Not started |
 | 3. Exam engine                     | Not started |
 | 4. Document import                 | Not started |
@@ -19,25 +19,20 @@ Done: monorepo, Next.js and TypeScript, Supabase clients and local stack, Drizzl
 migration, environment validation, shared Zod schemas, shadcn/ui theme and first component, unit,
 integration and browser tests, CI, documentation.
 
-Open:
+## Phase 1
 
-- Connect a hosted Supabase project. Everything so far ran against the local stack.
-- Deploy to Dokploy. The images and the [guide](DEPLOYMENT.md) are ready, but no real deployment has been made.
+Decided on 2026-12-22: registration is open to anyone, and a student without an email address uses a
+parent's account.
 
-## Phase 1, proposed order
+Part 1, in review:
 
-Each step is one reviewable pull request that includes its RLS policies and tests.
+- `profiles`, created together with the Auth user, and the audit log.
+- Registration with email confirmation, login, logout and password reset.
+- Families, and student profiles with or without a login.
+- First dashboards for parents, teachers and students, and an account page.
 
-1. `profiles`, created together with the Auth user, and the audit log.
-2. Registration, login, logout and password reset.
-3. Families and members, then student profiles with or without a login.
-4. Learning groups, teacher-student relationships and invitations.
-5. Dashboard shells for parents and teachers, and for students.
-6. Account management and data deletion.
+Part 2, next:
 
-Decisions needed first:
-
-- How does a student without an email address sign in? For example: a parent opens the student's
-  profile from their own account, or the student gets a username and PIN.
-- Can anyone register, or only people with an invitation?
-- Is email confirmation required? If so, which service sends the email?
+- Invitations to join a family, for a second parent or a student with a login.
+- Learning groups and teacher-student relationships.
+- Deleting one's own account and data.

@@ -48,7 +48,14 @@ passwords and Dokploy services.
 3. In both, replace the password placeholder and add `?sslmode=require` at the end. Percent-encode
    special characters in the password: `#` becomes `%23`, for example.
 4. Copy the project URL and the **publishable** key. Never use the secret key here.
-5. Under Authentication, set the Site URL to the address the application will have.
+5. Under **Authentication**:
+   - In URL Configuration, set the **Site URL** to `https://<domain>`, and add
+     `https://<domain>/auth/callback/*` to the **Redirect URLs**. Without them, links in emails lead to
+     the wrong place.
+   - In the Email provider's settings, keep **Confirm email** on and set the minimum password length to 8.
+   - Set up **custom SMTP** with an email service. Supabase's built-in one sends only to members of your
+     Supabase organization, two emails an hour, so nobody else can register or reset a password. See
+     [Supabase's guide](https://supabase.com/docs/guides/auth/auth-smtp).
 
 ### 2. Server and domain
 
@@ -125,5 +132,7 @@ before real students use the platform, and repeat that from time to time.
 | Compose says a variable is required                      | It is not in the service's environment settings                                |
 | `migrate` cannot connect: `ENETUNREACH`                  | Direct connection from a server without IPv6. Use the session pooler           |
 | `migrate` cannot connect: password authentication failed | Wrong password, or special characters that are not percent-encoded             |
+| Registering says the email cannot be sent to the address | No custom SMTP, so Supabase only emails members of your organization           |
+| A link in an email opens the wrong address               | Site URL or Redirect URLs are not set                                          |
 | Health check answers 503                                 | The database is unreachable or paused. The `web` log has the reason            |
 | Domain answers 404 or 502                                | Wrong service or port in Domains, or not redeployed after adding it            |
