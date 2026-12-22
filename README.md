@@ -2,8 +2,8 @@
 
 Online exam and learning platform for families, teachers and students.
 
-**Status:** Phase 1 (identity and student management) in progress. People can register, log in and
-manage student profiles. There are no questions or exams yet. See the [implementation plan](docs/IMPLEMENTATION_PLAN.md).
+**Status:** Phase 2 (question bank). People can register, manage student profiles and build a question
+bank. There are no exams yet. See the [implementation plan](docs/IMPLEMENTATION_PLAN.md).
 
 ## Run it locally
 
@@ -16,6 +16,9 @@ pnpm supabase:start      # PostgreSQL, Auth, API, Studio; the first start downlo
 pnpm db:migrate
 pnpm dev                 # http://localhost:3000
 ```
+
+If you set the project up before Phase 2, copy the `R2_` lines from `.env.example` to your `.env`, then run
+`pnpm supabase:stop`, `pnpm supabase:start`, `pnpm exec supabase seed buckets` and `pnpm db:migrate`.
 
 `http://localhost:3000/api/v1/health` answers `"status":"ok"` when the database is reachable.
 Supabase Studio is at `http://localhost:54323`. Emails, such as the one that confirms a new account,
@@ -45,12 +48,14 @@ Before the first `test:e2e`, install the browser:
 They are validated at build and start, and the error names every variable that is missing or wrong.
 Locally they live in `.env` at the root; when hosted, set them in Dokploy.
 
-| Variable                               | Needed           | Purpose                                                               |
-| -------------------------------------- | ---------------- | --------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`             | Build            | Supabase project URL                                                  |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Build            | Publishable (or legacy anon) key. A secret key is refused             |
-| `DATABASE_URL`                         | Runtime (secret) | PostgreSQL. On Supabase Cloud, the transaction pooler, port 6543      |
-| `MIGRATION_DATABASE_URL`               | Optional, secret | For `db:migrate` only: session pooler or direct connection, port 5432 |
+| Variable                                   | Needed           | Purpose                                                                |
+| ------------------------------------------ | ---------------- | ---------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`                 | Build            | Supabase project URL                                                   |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`     | Build            | Publishable (or legacy anon) key. A secret key is refused              |
+| `DATABASE_URL`                             | Runtime (secret) | PostgreSQL. On Supabase Cloud, the transaction pooler, port 6543       |
+| `MIGRATION_DATABASE_URL`                   | Optional, secret | For `db:migrate` only: session pooler or direct connection, port 5432  |
+| `R2_ENDPOINT`, `R2_BUCKET`                 | Optional         | File storage for pictures in questions. All four `R2_` values, or none |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Optional, secret | See [DEPLOYMENT.md](docs/DEPLOYMENT.md)                                |
 
 The `NEXT_PUBLIC_` values are compiled into the bundle, so each environment needs its own build.
 
@@ -59,6 +64,7 @@ The `NEXT_PUBLIC_` values are compiled into the bundle, so each environment need
 - [Implementation specification](docs/IMPLEMENTATION_SPEC.md): the source of truth
 - [Architecture](docs/ARCHITECTURE.md)
 - [Database](docs/DATABASE.md)
+- [Question schema](docs/QUESTION_SCHEMA.md)
 - [Security](docs/SECURITY.md)
 - [Deployment](docs/DEPLOYMENT.md): Docker, Dokploy and Supabase Cloud
 - [Implementation plan](docs/IMPLEMENTATION_PLAN.md)

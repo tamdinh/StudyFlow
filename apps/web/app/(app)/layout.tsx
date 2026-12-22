@@ -15,6 +15,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         { href: "/dashboard", label: nav.dashboard },
         ...(roles.includes("parent") ? [{ href: "/family", label: nav.family }] : []),
         ...(roles.includes("teacher") ? [{ href: "/teaching", label: nav.teaching }] : []),
+        { href: "/questions", label: nav.questions },
       ];
   return (
     <>

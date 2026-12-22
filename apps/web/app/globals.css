@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "katex/dist/katex.min.css";
 
 /* shadcn/ui theme tokens (neutral, with a blue accent). Components use these names, never raw colours. */
 :root {
@@ -18,6 +19,7 @@
   --accent: oklch(0.955 0.02 240);
   --accent-foreground: oklch(0.3 0.07 245);
   --destructive: oklch(0.52 0.2 27.325);
+  --success: oklch(0.48 0.12 150);
   --border: oklch(0.922 0 0);
   --input: oklch(0.8 0.01 240);
   --ring: oklch(0.55 0.11 245);
@@ -43,6 +45,7 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-success: var(--success);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -54,5 +57,69 @@
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;
+  }
+}
+
+/* Structured content of questions, both in the editor and where it is shown. */
+@layer components {
+  .rich-text {
+    @apply min-w-0 leading-relaxed wrap-anywhere;
+    counter-reset: blank;
+  }
+  .rich-text > * + *,
+  .rich-text li > * + *,
+  .rich-text :is(td, th) > * + * {
+    @apply mt-2;
+  }
+  /* Shown one level lower than in the editor, because the page has its own headings. */
+  .rich-text :is(h2, .level-2) {
+    @apply text-lg font-semibold;
+  }
+  .rich-text :is(h3:not(.level-2), .level-3) {
+    @apply font-semibold;
+  }
+  .rich-text ul {
+    @apply list-disc pl-6;
+  }
+  .rich-text ol {
+    @apply list-decimal pl-6;
+  }
+  .rich-text pre {
+    @apply overflow-x-auto rounded-md bg-muted p-3 font-mono text-sm;
+  }
+  .rich-text :not(pre) > code {
+    @apply rounded-sm bg-muted px-1 font-mono text-sm;
+  }
+  .rich-text table {
+    @apply border-collapse;
+  }
+  .rich-text :is(td, th) {
+    @apply min-w-16 border border-input px-3 py-1.5 text-left align-top;
+  }
+  .rich-text th {
+    @apply bg-muted font-medium;
+  }
+  .rich-text img {
+    @apply max-h-96 max-w-full rounded-md;
+  }
+  .rich-text .katex-display {
+    @apply my-2 overflow-x-auto overflow-y-hidden;
+  }
+  /* A gap to fill in, numbered in reading order. */
+  .rich-text .blank {
+    @apply mx-1 inline-block min-w-20 rounded-sm border-b-2 border-primary bg-accent px-2 text-center text-sm text-accent-foreground;
+    counter-increment: blank;
+  }
+  .rich-text .blank::after {
+    content: "(" counter(blank) ")";
+  }
+  .ProseMirror {
+    @apply outline-none;
+  }
+  .ProseMirror .ProseMirror-selectednode {
+    @apply rounded-sm ring-3 ring-ring/50;
+  }
+  .ProseMirror .selectedCell {
+    @apply bg-accent;
   }
 }

@@ -12,6 +12,8 @@ import {
 } from "@/lib/form-schemas";
 import { getMessages } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
+import { listStoredFiles } from "@/services/files";
+import { getStorage } from "@/services/files/storage";
 import {
   deleteAccount,
   hasRecentPassword,
@@ -42,7 +44,14 @@ export async function updateStudentAccountAction(input: StudentInput): Promise<A
 export async function deleteAccountAction(): Promise<ActionResult> {
   const { claims } = await requireUser();
   if (!hasRecentPassword(claims)) return failed();
-  await deleteAccount(getDatabase(), claims);
+  const db = getDatabase();
+  const storage = getStorage();
+  const files = storage ? await listStoredFiles(db, claims) : [];
+  await deleteAccount(db, claims);
+  // The account is gone either way, so a file that could not be deleted is only reported.
+  const deleted = await Promise.allSettled(files.map((key) => storage?.delete(key)));
+  const left = files.filter((_, index) => deleted[index]?.status === "rejected");
+  if (left.length > 0) console.error("Files of a deleted account remain in storage:", left);
   // The session ended with the account, so this only clears the cookies.
   const supabase = await createClient();
   await supabase.auth.signOut({ scope: "local" });
