@@ -30,18 +30,19 @@ const boxStyle = ({ x, y, width, height }: PageRegion) => ({
   height: `calc(${percent(height)} + 8px)`,
 });
 
+// Scrolls the document's own box only. `scrollIntoView` would move the whole page as well.
+function scrollToFrame(frame: HTMLElement | null) {
+  const box = frame?.closest<HTMLElement>("[data-scroll-box]");
+  if (!frame || !box) return;
+  box.scrollTop += frame.getBoundingClientRect().top - box.getBoundingClientRect().top - 24;
+}
+
 /** A page of the original document, with a frame around one question. */
 export function SourcePage({ importId, page, region, spots = [], onPick }: SourcePageProps) {
   const text = getMessages().imports;
   const frame = useRef<HTMLDivElement>(null);
 
-  // Scrolls the document's own box only. `scrollIntoView` would move the whole page as well.
-  useEffect(() => {
-    const box = frame.current?.closest<HTMLElement>("[data-scroll-box]");
-    if (!frame.current || !box) return;
-    const distance = frame.current.getBoundingClientRect().top - box.getBoundingClientRect().top;
-    box.scrollTop += distance - 24;
-  }, [region, page.number]);
+  useEffect(() => scrollToFrame(frame.current), [region, page.number]);
 
   if (!page.hasImage) {
     return (
@@ -61,6 +62,8 @@ export function SourcePage({ importId, page, region, spots = [], onPick }: Sourc
           key={page.number}
           src={importPagePath(importId, page.number)}
           alt={text.pageImage(page.number)}
+          // The frame has no place until the picture of a newly opened page has its height.
+          onLoad={() => scrollToFrame(frame.current)}
           className="w-full rounded-sm border"
         />
         {spots.map((spot) => (

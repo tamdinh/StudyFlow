@@ -38,7 +38,11 @@ async function open(page: Page, number: number) {
 const chips = (page: Page) =>
   page.getByRole("list", { name: "Chọn câu để xem" }).getByRole("button");
 
-test("a parent imports an exam and decides on every question", async ({ page, browser }) => {
+test("a parent imports an exam and decides on every question", async ({
+  page,
+  browser,
+  isMobile,
+}) => {
   test.setTimeout(120_000);
   await register(page, "Phụ huynh", "Chị Hoa");
   await page.goto("/questions");
@@ -60,6 +64,8 @@ test("a parent imports an exam and decides on every question", async ({ page, br
 
   // The source of a question is on the page where it was found.
   await open(page, 5);
+  // On a phone the document is above the questions, and has to be asked for.
+  if (isMobile) await card(page, 5).getByRole("button", { name: "Xem trong tài liệu" }).click();
   await expect(page.getByRole("img", { name: "Ảnh trang 2 của tài liệu" })).toBeVisible();
   await expect(page.getByTestId("source-region")).toBeInViewport();
 
