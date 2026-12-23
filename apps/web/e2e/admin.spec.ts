@@ -29,6 +29,7 @@ test("an administrator locks, unlocks and deletes an account", async ({ browser 
   const email = await register(parent, "Phụ huynh", name);
   await expect(parent.getByRole("link", { name: "Quản trị" })).toHaveCount(0);
   expect((await parent.goto("/admin"))?.status()).toBe(404);
+  expect((await parent.goto("/admin/ai"))?.status()).toBe(404);
   await parent.goto("/account");
 
   const admin = await (await browser.newContext()).newPage();
@@ -63,4 +64,19 @@ test("an administrator locks, unlocks and deletes an account", async ({ browser 
   await dialog.getByRole("textbox").fill(email);
   await dialog.getByRole("button", { name: "Xoá tài khoản" }).click();
   await expect(admin.getByText("Không có người dùng nào khớp.")).toBeVisible();
+});
+
+// Nothing is saved: the choice would reach the document worker of the import test, which runs meanwhile.
+test("an administrator finds where the AI is set up", async ({ page }, testInfo) => {
+  await signInAsAdmin(page, testInfo.project.name);
+  await page.getByRole("link", { name: "Quản trị" }).click();
+  await page.getByRole("link", { name: "AI đọc đề" }).click();
+  await expect(page.getByRole("heading", { name: "AI đọc đề" })).toBeVisible();
+
+  await page.getByRole("heading", { name: "Anthropic (Claude)" }).click();
+  const form = page.getByRole("form", { name: "Anthropic (Claude)" });
+  await expect(form.getByLabel("Tên mô hình")).toHaveValue("claude-opus-5-6");
+  await form.getByRole("button", { name: "Kiểm tra kết nối" }).click();
+  await expect(form.getByRole("alert")).toHaveText("Vui lòng nhập khoá API.");
+  await expectNoSidewaysScroll(page);
 });

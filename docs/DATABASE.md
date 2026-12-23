@@ -27,7 +27,8 @@ PostgreSQL 17 on Supabase, accessed with Drizzle ORM.
 | `document_import_pages`                                  | The text of each page, and where its picture is stored                         |
 | `extracted_questions`                                    | What was found in a document, what its owner made of it, and the decision      |
 | `student_sessions`                                       | Logins that a parent handed to a child. Never changed or deleted by users      |
-| `app_settings`                                           | One row: whether new accounts may register. Server only                        |
+| `app_settings`                                           | One row: registration and the AI choice. Server only                           |
+| `ai_providers`                                           | Model, address and Vault id of the key, for each AI provider. Server only      |
 | `audit_log`                                              | Who changed which columns of the tables above. Nobody can read it by API       |
 
 Triggers do what must happen whoever writes:

@@ -23,6 +23,10 @@ allows it.
   everyone else the admin page does not exist. It cannot lock or delete an administrator. A locked account
   cannot log in, and every table refuses the token it already has. Deleting asks for the account's email.
   Locking, unlocking, deleting and switching registration are written to the audit log.
+- **AI keys.** A key entered on the admin page is stored encrypted in Supabase Vault and is never sent to a
+  browser again. Only the server and the worker read it. A stored key is not sent to a new address: changing
+  the address of a compatible service asks for the key again. That address is not restricted, so the
+  administrator can name a server inside the network. Changes are written to the audit log, without the key.
 - **Questions and answer keys.** Only the person who wrote a question can read or change it, in the
   database too. Tests cover other parents and students, and references to other people's
   subjects, curricula and pictures.
@@ -54,12 +58,12 @@ allows it.
 - **Text in a document that addresses the AI.** The model has no tools and no access to anything: all it can do
   is return questions, in a fixed structure. An answer that the document does not state is dropped, and a
   person has to approve each question. Pictures are accepted only if they come from that document.
-- **The AI provider.** Used only if the server's owner sets one up. Then the text and page pictures of
+- **The AI provider.** Used only if the administrator or the server's owner sets one up. Then the text and page pictures of
   imported documents go to that company. The upload page says so. Names, email addresses and file names of our
   users are not sent. What a company may do with them depends on its terms: OpenAI is asked not to store them,
   OpenRouter is limited to companies that neither keep nor train with them, and for the others the terms of the
-  owner's account apply ([DEPLOYMENT.md](DEPLOYMENT.md#6-ai-optional)). The key is only in the worker, and not
-  in the process that opens files.
+  owner's account apply ([DEPLOYMENT.md](DEPLOYMENT.md#6-ai-optional)). The process that opens files never
+  has the key.
 - **Question content.** Stored as structured data, never as HTML. KaTeX draws formulas without `trust`,
   so a formula cannot add links or scripts.
 - **Audit log.** Database triggers record changes to accounts, families, students, questions, exams,

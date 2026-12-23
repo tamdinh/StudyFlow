@@ -7,15 +7,19 @@ import time
 
 import psycopg
 
-from .jobs import claim, connect
+from .jobs import claim, connect, fail, read_ai_choice
 from .pipeline import process
 from .providers import create_model
-from .settings import read_settings
+from .settings import AiSettings, choose_ai, read_settings
 from .storage import Storage
 
 POLL_SECONDS = 3
 RETRY_SECONDS = 20
 log = logging.getLogger("document_worker")
+
+
+def _describe(ai: AiSettings | None) -> str:
+    return f"with {ai.model} of {ai.provider}" if ai else "by rules"
 
 
 def main() -> None:
@@ -33,20 +37,30 @@ def main() -> None:
             signal.pause()
         return
     storage = Storage(settings.storage)
-    model = create_model(settings.ai) if settings.ai else None
-    how = f"with {settings.ai.model} of {settings.ai.provider}" if settings.ai else "by rules"
-    log.info("Ready, finding questions %s", how)
+    log.info("Ready. Unless the admin page says otherwise, finding questions %s", _describe(settings.ai))
 
     while True:
         try:
             with connect(settings.database_url) as connection:
                 while True:
+                    # Read anew each time, so that a change on the admin page needs no restart, and
+                    # before a document is taken, in case the database is not migrated yet.
+                    choice = read_ai_choice(connection)
                     job = claim(connection)
                     if job is None:
                         if is_once:
                             return
                         time.sleep(POLL_SECONDS)
-                    elif not process(connection, storage, model, job) and not is_once:
+                        continue
+                    try:
+                        ai = choose_ai(choice, settings.ai)
+                    except ValueError as problem:
+                        log.error("Import %s: the admin page's AI settings: %s", job.id, problem)
+                        fail(connection, job, "aiSetup")
+                        continue
+                    log.info("Import %s: finding questions %s", job.id, _describe(ai))
+                    model = create_model(ai) if ai else None
+                    if not process(connection, storage, model, job) and not is_once:
                         time.sleep(RETRY_SECONDS)
         except psycopg.OperationalError as error:
             if is_once:

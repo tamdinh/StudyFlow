@@ -92,7 +92,8 @@ Decided on 2026-12-22: Tesseract reads scanned pages, not PaddleOCR. See
 - Photos: the sheet is cut out, turned upright, straightened and evenly lit before it is read. Several photos
   chosen together become one document. Pages with two columns, drawings in scans, and options that are drawings.
 - Finding questions, options, answers, points and explanations with AI (OpenAI, Anthropic, Gemini,
-  OpenRouter or a compatible service), or with rules when none is set up.
+  OpenRouter or a compatible service), or with rules when none is set up. The administrator sets the
+  provider, key and model on the admin page, and can test the key.
 - Checks against the document: answers that it does not state are dropped, and doubts are shown.
 - Review beside the original: a frame around the source of each question, editing, another type, approving
   and rejecting. One button approves all questions that are complete, after asking. Only

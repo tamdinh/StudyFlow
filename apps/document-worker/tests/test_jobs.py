@@ -10,6 +10,7 @@ import pytest
 
 from document_worker import jobs
 from document_worker.model import ExtractedExam, ExtractedQuestion, FoundQuestion, Line, Page
+from document_worker.settings import AiChoice
 
 pytestmark = pytest.mark.database
 
@@ -205,3 +206,22 @@ def test_what_the_owner_typed_wins_over_the_document(database, owner):
     assert jobs.finish(database, jobs.claim(database), replace(RESULT, exam=stated))
     title, _, mode, minutes, *_ = exam_of(database, import_id)
     assert (title, mode, minutes) == ("Ôn cuối tuần", "timed", 25)
+
+
+def test_reads_the_ai_that_the_administrator_chose(database):
+    # Rolled back, so that the database keeps what it had.
+    with database.transaction(force_rollback=True):
+        database.execute("update app_settings set ai_provider = null")
+        assert jobs.read_ai_choice(database) is None
+        secret = database.execute("select vault.create_secret('sk-test')").fetchone()[0]
+        database.execute(
+            """
+            insert into ai_providers (provider, model, secret_id) values ('anthropic', 'a-model', %s)
+            on conflict (provider) do update set model = excluded.model, secret_id = excluded.secret_id
+            """,
+            (secret,),
+        )
+        database.execute("update app_settings set ai_provider = 'anthropic'")
+        assert jobs.read_ai_choice(database) == AiChoice("anthropic", "a-model", None, "sk-test")
+        database.execute("update app_settings set ai_provider = 'none'")
+        assert jobs.read_ai_choice(database) == AiChoice("none")

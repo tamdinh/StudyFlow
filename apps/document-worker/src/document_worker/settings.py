@@ -1,4 +1,7 @@
-"""Environment variables. The same names as in the web application."""
+"""
+Environment variables, with the same names as in the web application. Which AI reads documents can also
+be chosen on the admin page, which the database holds and which then wins.
+"""
 
 import os
 from dataclasses import dataclass
@@ -61,6 +64,35 @@ def _read_ai(env: dict[str, str]) -> AiSettings | None:
         raise SystemExit(f"AI_MODEL is missing, which AI_PROVIDER={provider} needs")
     # A server of one's own may ask for no key, but the client library wants some text.
     return AiSettings(provider, env.get(key_name, "none"), model, base_url)
+
+
+@dataclass(frozen=True)
+class AiChoice:
+    """What the administrator entered. A part that is not stored is None."""
+
+    provider: str
+    """One of `PROVIDERS`, or "none"."""
+    model: str | None = None
+    base_url: str | None = None
+    api_key: str | None = None
+
+
+def choose_ai(choice: AiChoice | None, from_environment: AiSettings | None) -> AiSettings | None:
+    """Raises `ValueError` when the stored choice cannot work, such as a key that is gone."""
+    if choice is None:
+        return from_environment
+    if choice.provider == "none":
+        return None
+    env = {
+        "AI_PROVIDER": choice.provider,
+        "AI_MODEL": choice.model,
+        "AI_BASE_URL": choice.base_url,
+        PROVIDERS[choice.provider][0]: choice.api_key,
+    }
+    try:
+        return _read_ai({name: value for name, value in env.items() if value})
+    except SystemExit as problem:
+        raise ValueError(str(problem)) from problem
 
 
 def read_settings() -> Settings:

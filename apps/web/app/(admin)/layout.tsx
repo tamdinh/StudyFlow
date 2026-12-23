@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "@/components/brand/logo";
+import { AdminNav } from "@/features/admin/admin-nav";
 import { signOut } from "@/features/auth/actions";
 import { requireAdmin } from "@/lib/auth/current-user";
 import { getMessages } from "@/lib/i18n";
@@ -31,6 +32,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         </div>
       </header>
       <main className="flex w-full flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+        <AdminNav />
         {children}
       </main>
     </>
