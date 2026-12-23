@@ -150,9 +150,10 @@ What to know about each:
 - **Gemini:** use a key of a project with billing. In the unpaid tier, Google may use what is sent to improve
   its products, and people may read it
   ([terms](https://ai.google.dev/gemini-api/terms)).
-- **OpenRouter:** `AI_MODEL` is written `company/model`. The worker only allows the companies behind a model
-  that neither keep what is sent nor train with it, and that can answer in a JSON schema. A model that no such
-  company runs, which includes most free ones, fails with "Cài đặt AI trên máy chủ chưa đúng".
+- **OpenRouter:** `AI_MODEL` is written `company/model`, such as `google/gemini-4-hydrogen` or
+  `anthropic/claude-sonnet-5.6`. The worker only allows the companies behind a model that neither keep what is
+  sent nor train with it, and that can answer in a JSON schema. A model that no such company runs, which is
+  often so for free ones, fails with "Cài đặt AI trên máy chủ chưa đúng".
 - **compatible:** any service with OpenAI's Chat Completions API, for example one that you run yourself.
   `AI_BASE_URL` usually ends in `/v1`. From a container, `localhost` is the container itself.
 
