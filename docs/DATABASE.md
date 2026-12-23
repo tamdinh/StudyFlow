@@ -114,6 +114,8 @@ Default privileges apply only to objects that the migration role creates.
     USING (NOT (SELECT app_private.is_locked()));
   ```
 
+- If a signed-in user can write it, refuses that in student mode, with a helper from
+  `schema/student-mode-policies.ts`. An integration test fails if a table does not.
 - Indexes its foreign keys, and has unique constraints for membership and idempotency.
 - Has an explicit owner, such as a family, if its data belongs to one.
 

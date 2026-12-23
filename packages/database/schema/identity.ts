@@ -16,6 +16,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { authenticatedRole, authUid, authUsers } from "drizzle-orm/supabase";
 import { isTrimmed, primaryId, timestamps } from "./columns.ts";
+import { hiddenInStudentMode, unchangeableInStudentMode } from "./student-mode-policies.ts";
 
 /**
  * What people say they are when they register. It decides which pages they see and never gives
@@ -62,6 +63,7 @@ export const profiles = pgTable(
       using: sql`${table.id} = ${authUid}`,
       withCheck: sql`${table.id} = ${authUid}`,
     }),
+    ...unchangeableInStudentMode("profiles"),
   ],
 );
 
@@ -86,6 +88,7 @@ export const families = pgTable(
       to: authenticatedRole,
       withCheck: sql`${authUid} is not null`,
     }),
+    ...unchangeableInStudentMode("families"),
   ],
 );
 
@@ -122,6 +125,7 @@ export const familyMembers = pgTable(
       to: authenticatedRole,
       using: sql`${table.role} = 'parent' and (${table.userId} = ${authUid} or ${table.familyId} = (select app_private.owned_family_id()))`,
     }),
+    ...unchangeableInStudentMode("family_members"),
   ],
 );
 
@@ -171,6 +175,7 @@ export const studentProfiles = pgTable(
       to: authenticatedRole,
       using: sql`${table.userId} is null and ${table.familyId} in ${currentFamilyIds}`,
     }),
+    ...unchangeableInStudentMode("student_profiles"),
   ],
 );
 
@@ -207,6 +212,7 @@ export const teacherStudentRelationships = pgTable(
       to: authenticatedRole,
       using: sql`${table.teacherId} = ${authUid} or ${table.studentId} in ${managedStudentIds}`,
     }),
+    ...unchangeableInStudentMode("teacher_student_relationships"),
   ],
 );
 
@@ -231,6 +237,7 @@ export const learningGroups = pgTable(
       using: sql`${table.teacherId} = ${authUid}`,
       withCheck: sql`${table.teacherId} = ${authUid}`,
     }),
+    ...unchangeableInStudentMode("learning_groups"),
   ],
 );
 
@@ -269,6 +276,7 @@ export const groupMembers = pgTable(
       using: sql`${table.teacherId} = ${authUid}`,
       withCheck: sql`${table.teacherId} = ${authUid}`,
     }),
+    ...unchangeableInStudentMode("group_members"),
   ],
 );
 
@@ -325,6 +333,7 @@ export const invitations = pgTable(
       to: authenticatedRole,
       using: sql`${table.createdBy} = ${authUid} or ${table.familyId} in ${currentFamilyIds}`,
     }),
+    hiddenInStudentMode("invitations"),
   ],
 );
 

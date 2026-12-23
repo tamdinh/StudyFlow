@@ -24,7 +24,7 @@ import { isTrimmed, primaryId, timestamps } from "./columns.ts";
 import { grades, subjects } from "./curriculum.ts";
 import { managedStudentIds, profiles, studentProfiles, taughtStudentIds } from "./identity.ts";
 import { questions } from "./questions.ts";
-import { hiddenInStudentMode, inStudentMode } from "./student-mode.ts";
+import { hiddenInStudentMode, inStudentMode } from "./student-mode-policies.ts";
 
 export const examMode = pgEnum("exam_mode", ["practice", "timed", "homework"]);
 export const examStatus = pgEnum("exam_status", ["draft", "published", "archived"]);

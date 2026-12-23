@@ -22,7 +22,7 @@ import { isTrimmed, primaryId, timestamps } from "./columns.ts";
 import { exams } from "./exams.ts";
 import { profiles } from "./identity.ts";
 import { questions } from "./questions.ts";
-import { hiddenInStudentMode } from "./student-mode.ts";
+import { hiddenInStudentMode } from "./student-mode-policies.ts";
 
 export const importStatus = pgEnum("import_status", ["queued", "processing", "ready", "failed"]);
 export const importFileType = pgEnum("import_file_type", ["pdf", "docx", "png", "jpeg"]);

@@ -21,7 +21,7 @@ import { authenticatedRole, authUid } from "drizzle-orm/supabase";
 import { isTrimmed, primaryId, timestamps } from "./columns.ts";
 import { curricula, grades, subjects, subtopics, topics } from "./curriculum.ts";
 import { profiles } from "./identity.ts";
-import { hiddenInStudentMode } from "./student-mode.ts";
+import { hiddenInStudentMode } from "./student-mode-policies.ts";
 
 export const questionType = pgEnum("question_type", [
   "single_choice",
@@ -222,6 +222,7 @@ export const questionTags = pgTable(
       using: sql`${table.ownerId} = ${authUid}`,
       withCheck: sql`${table.ownerId} = ${authUid}`,
     }),
+    hiddenInStudentMode("question_tags"),
   ],
 );
 
@@ -254,6 +255,7 @@ export const questionTagRelations = pgTable(
       using: sql`${table.ownerId} = ${authUid}`,
       withCheck: sql`${table.ownerId} = ${authUid}`,
     }),
+    hiddenInStudentMode("question_tag_relations"),
   ],
 );
 

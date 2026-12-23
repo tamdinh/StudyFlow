@@ -24,6 +24,9 @@ export function authErrorMessage(error: {
       return auth.errors.weakPassword;
     case "same_password":
       return auth.errors.samePassword;
+    // "Secure password change": a login older than a day has to be renewed first.
+    case "reauthentication_needed":
+      return auth.errors.loginAgain;
     case "over_email_send_rate_limit":
     case "over_request_rate_limit":
       return auth.errors.tooManyAttempts;

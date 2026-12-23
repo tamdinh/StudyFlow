@@ -1,0 +1,36 @@
+CREATE POLICY "curricula_no_insert_in_student_mode" ON "curricula" AS RESTRICTIVE FOR INSERT TO "authenticated" WITH CHECK (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "curricula_no_update_in_student_mode" ON "curricula" AS RESTRICTIVE FOR UPDATE TO "authenticated" USING (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "curricula_no_delete_in_student_mode" ON "curricula" AS RESTRICTIVE FOR DELETE TO "authenticated" USING (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "subjects_no_insert_in_student_mode" ON "subjects" AS RESTRICTIVE FOR INSERT TO "authenticated" WITH CHECK (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "subjects_no_update_in_student_mode" ON "subjects" AS RESTRICTIVE FOR UPDATE TO "authenticated" USING (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "subjects_no_delete_in_student_mode" ON "subjects" AS RESTRICTIVE FOR DELETE TO "authenticated" USING (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "subtopics_no_insert_in_student_mode" ON "subtopics" AS RESTRICTIVE FOR INSERT TO "authenticated" WITH CHECK (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "subtopics_no_update_in_student_mode" ON "subtopics" AS RESTRICTIVE FOR UPDATE TO "authenticated" USING (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "subtopics_no_delete_in_student_mode" ON "subtopics" AS RESTRICTIVE FOR DELETE TO "authenticated" USING (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "topics_no_insert_in_student_mode" ON "topics" AS RESTRICTIVE FOR INSERT TO "authenticated" WITH CHECK (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "topics_no_update_in_student_mode" ON "topics" AS RESTRICTIVE FOR UPDATE TO "authenticated" USING (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "topics_no_delete_in_student_mode" ON "topics" AS RESTRICTIVE FOR DELETE TO "authenticated" USING (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "families_no_insert_in_student_mode" ON "families" AS RESTRICTIVE FOR INSERT TO "authenticated" WITH CHECK (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "families_no_update_in_student_mode" ON "families" AS RESTRICTIVE FOR UPDATE TO "authenticated" USING (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "families_no_delete_in_student_mode" ON "families" AS RESTRICTIVE FOR DELETE TO "authenticated" USING (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "family_members_no_insert_in_student_mode" ON "family_members" AS RESTRICTIVE FOR INSERT TO "authenticated" WITH CHECK (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "family_members_no_update_in_student_mode" ON "family_members" AS RESTRICTIVE FOR UPDATE TO "authenticated" USING (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "family_members_no_delete_in_student_mode" ON "family_members" AS RESTRICTIVE FOR DELETE TO "authenticated" USING (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "group_members_no_insert_in_student_mode" ON "group_members" AS RESTRICTIVE FOR INSERT TO "authenticated" WITH CHECK (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "group_members_no_update_in_student_mode" ON "group_members" AS RESTRICTIVE FOR UPDATE TO "authenticated" USING (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "group_members_no_delete_in_student_mode" ON "group_members" AS RESTRICTIVE FOR DELETE TO "authenticated" USING (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "invitations_not_in_student_mode" ON "invitations" AS RESTRICTIVE FOR ALL TO "authenticated" USING (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "learning_groups_no_insert_in_student_mode" ON "learning_groups" AS RESTRICTIVE FOR INSERT TO "authenticated" WITH CHECK (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "learning_groups_no_update_in_student_mode" ON "learning_groups" AS RESTRICTIVE FOR UPDATE TO "authenticated" USING (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "learning_groups_no_delete_in_student_mode" ON "learning_groups" AS RESTRICTIVE FOR DELETE TO "authenticated" USING (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "profiles_no_insert_in_student_mode" ON "profiles" AS RESTRICTIVE FOR INSERT TO "authenticated" WITH CHECK (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "profiles_no_update_in_student_mode" ON "profiles" AS RESTRICTIVE FOR UPDATE TO "authenticated" USING (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "profiles_no_delete_in_student_mode" ON "profiles" AS RESTRICTIVE FOR DELETE TO "authenticated" USING (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "student_profiles_no_insert_in_student_mode" ON "student_profiles" AS RESTRICTIVE FOR INSERT TO "authenticated" WITH CHECK (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "student_profiles_no_update_in_student_mode" ON "student_profiles" AS RESTRICTIVE FOR UPDATE TO "authenticated" USING (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "student_profiles_no_delete_in_student_mode" ON "student_profiles" AS RESTRICTIVE FOR DELETE TO "authenticated" USING (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "teacher_student_relationships_no_insert_in_student_mode" ON "teacher_student_relationships" AS RESTRICTIVE FOR INSERT TO "authenticated" WITH CHECK (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "teacher_student_relationships_no_update_in_student_mode" ON "teacher_student_relationships" AS RESTRICTIVE FOR UPDATE TO "authenticated" USING (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "teacher_student_relationships_no_delete_in_student_mode" ON "teacher_student_relationships" AS RESTRICTIVE FOR DELETE TO "authenticated" USING (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "question_tag_relations_not_in_student_mode" ON "question_tag_relations" AS RESTRICTIVE FOR ALL TO "authenticated" USING (not (select app_private.in_student_mode()));--> statement-breakpoint
+CREATE POLICY "question_tags_not_in_student_mode" ON "question_tags" AS RESTRICTIVE FOR ALL TO "authenticated" USING (not (select app_private.in_student_mode()));

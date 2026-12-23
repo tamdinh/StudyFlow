@@ -8,11 +8,16 @@ import {
   examQuestions,
   examResults,
   exams,
+  familyMembers,
   gradingRecords,
+  invitations,
+  profiles,
   questionAssets,
   questions,
   questionVersions,
+  studentProfiles,
   studentSessions,
+  subjects,
   teacherStudentRelationships,
 } from "@studyflow/database/schema";
 import { emptyBody, richTextFromPlain, type QuestionBody } from "@studyflow/question-schema";
@@ -235,6 +240,99 @@ describe("student mode", () => {
     const stranger = await register("parent");
     expect(await enterStudentMode(db, stranger, studentId)).toBe(false);
     expect(await enterStudentMode(db, { ...parent, session_id: undefined }, studentId)).toBe(false);
+  });
+});
+
+describe("student mode and the family", () => {
+  it("lets that login change nothing about the family or the account", async () => {
+    const { parent, child, studentId } = await assigned();
+    const sibling = await addChild(parent, "Bình");
+    const [family] = await withUserContext(db, parent, (tx) => tx.select().from(familyMembers));
+    const invitation = {
+      kind: "family_parent" as const,
+      createdBy: parent.sub,
+      familyId: family!.familyId,
+      expiresAt: minutes(60),
+    };
+    await withUserContext(db, parent, async (tx) => {
+      await tx.insert(invitations).values({ ...invitation, tokenHash: randomUUID() });
+      await tx.insert(subjects).values({ ownerId: parent.sub, name: "Cờ vua" });
+    });
+
+    // Rows that a policy hides are not changed, and no error says so.
+    const changed = await withUserContext(db, child, async (tx) => [
+      await tx.delete(studentProfiles).where(eq(studentProfiles.id, sibling)).returning(),
+      await tx
+        .update(studentProfiles)
+        .set({ displayName: "Khác" })
+        .where(eq(studentProfiles.id, studentId))
+        .returning(),
+      await tx
+        .update(profiles)
+        .set({ roles: ["student"] })
+        .where(eq(profiles.id, parent.sub))
+        .returning(),
+      await tx.delete(familyMembers).returning(),
+      await tx.delete(invitations).returning(),
+      await tx.delete(subjects).returning(),
+      await tx.select().from(invitations),
+    ]);
+    expect(changed.flat()).toEqual([]);
+    for (const work of [
+      () =>
+        withUserContext(db, child, (tx) =>
+          tx.insert(invitations).values({ ...invitation, tokenHash: randomUUID() }),
+        ),
+      () =>
+        withUserContext(db, child, (tx) =>
+          tx.insert(studentProfiles).values({ familyId: family!.familyId, displayName: "Lạ" }),
+        ),
+      () =>
+        withUserContext(db, child, (tx) =>
+          tx.insert(subjects).values({ ownerId: parent.sub, name: "Cờ tướng" }),
+        ),
+    ]) {
+      expect(await isRefused(work())).toBe(true);
+    }
+
+    // The parent's own login is as free as before.
+    const renamed = await withUserContext(db, newLogin(parent), (tx) =>
+      tx
+        .update(studentProfiles)
+        .set({ displayName: "Bin" })
+        .where(eq(studentProfiles.id, sibling))
+        .returning(),
+    );
+    expect(renamed).toHaveLength(1);
+  });
+
+  it("is refused by every table that a signed-in user can write", async () => {
+    const open = await db.execute(sql`
+      with writable as (
+        select c.relname::text as name, command
+        from pg_class c, unnest(array['INSERT', 'UPDATE', 'DELETE']) as command
+        where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
+          -- Entering student mode is a write of its own, and tables of tests are not ours.
+          and c.relname <> 'student_sessions' and c.relname not like 'test\_%'
+          and case command
+            when 'DELETE' then has_table_privilege('authenticated', c.oid, command)
+            else has_any_column_privilege('authenticated', c.oid, command)
+          end
+      ), policy as (
+        select tablename::text as name, permissive, cmd,
+          coalesce(qual, '') || coalesce(with_check, '') like '%in_student_mode%' as refuses
+        from pg_policies where schemaname = 'public'
+      )
+      select name, command from writable w
+      where not exists (
+          select from policy p where p.name = w.name and p.cmd in ('ALL', w.command)
+            and p.permissive = 'RESTRICTIVE' and p.refuses)
+        and exists (
+          select from policy p where p.name = w.name and p.cmd in ('ALL', w.command)
+            and p.permissive = 'PERMISSIVE' and not p.refuses)
+      order by 1, 2`);
+    // A new table needs a policy of `student-mode-policies.ts`.
+    expect([...open]).toEqual([]);
   });
 });
 
