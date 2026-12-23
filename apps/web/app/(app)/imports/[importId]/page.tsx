@@ -29,24 +29,27 @@ export default async function ImportPage({ params }: PageProps<"/imports/[import
     questions.filter((question) => question.status === wanted).length;
   return (
     <>
-      <div className="flex flex-col gap-3">
-        <Link href="/exams" className="self-start font-semibold text-primary underline">
-          {text.toLibrary}
-        </Link>
-        <h1 className="text-3xl font-extrabold wrap-anywhere">{document.fileName}</h1>
-        {status === "ready" && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <p
-              role="status"
-              className={cn("font-bold", count("pending") > 0 ? "text-pen" : "text-success")}
-            >
-              {count("pending") > 0 ? text.left(count("pending")) : text.allSeen}
-            </p>
-            <p className="text-muted-foreground">
-              {text.counts(count("pending"), count("approved"), count("rejected"))}
-            </p>
-          </div>
-        )}
+      {/* Kept low, so that the document starts high up on the screen. */}
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <Link href="/exams" className="self-start font-semibold text-primary underline">
+            {text.toLibrary}
+          </Link>
+          <h1 className="text-3xl font-extrabold wrap-anywhere">{document.fileName}</h1>
+          {status === "ready" && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <p
+                role="status"
+                className={cn("font-bold", count("pending") > 0 ? "text-pen" : "text-success")}
+              >
+                {count("pending") > 0 ? text.left(count("pending")) : text.allSeen}
+              </p>
+              <p className="text-muted-foreground">
+                {text.counts(count("pending"), count("approved"), count("rejected"))}
+              </p>
+            </div>
+          )}
+        </div>
         <div className="flex flex-wrap gap-3">
           {document.exam && count("approved") > 0 && (
             <Link

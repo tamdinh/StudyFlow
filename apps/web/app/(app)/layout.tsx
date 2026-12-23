@@ -37,7 +37,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       </SiteHeader>
       <main
         className={cn(
-          "mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10",
+          "flex w-full flex-col gap-8 px-4 py-6 sm:px-6 sm:py-8 lg:px-8",
           isParent && "max-md:pb-28",
         )}
       >
