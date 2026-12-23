@@ -100,6 +100,7 @@ export const vi = {
   form: {
     failed: "Không lưu được. Vui lòng thử lại.",
     requestFailed: "Không thực hiện được. Hãy kiểm tra kết nối mạng rồi thử lại.",
+    serverError: "Máy chủ gặp lỗi. Vui lòng thử lại sau ít phút.",
     save: "Lưu thay đổi",
     saved: "Đã lưu thay đổi.",
     cancel: "Hủy",

@@ -20,8 +20,18 @@ export function getStorage(): Storage | null {
   const client = new AwsClient({ accessKeyId, secretAccessKey, service: "s3", region: "auto" });
   const address = (key: string) => `${endpoint.replace(/\/$/, "")}/${bucket}/${key}`;
   const send = async (key: string, init: RequestInit) => {
-    const response = await client.fetch(address(key), init);
-    if (!response.ok) throw new Error(`File storage answered ${response.status}`);
+    // Not `client.fetch`: it passes fetch a `Request`, whose body Next.js turns into a stream. A
+    // stream is sent without Content-Length, and R2 refuses the upload with 411.
+    for (let attempt = 1; ; attempt += 1) {
+      const { url, method, headers } = await client.sign(address(key), init);
+      const response = await fetch(url, { method, headers, body: init.body });
+      if (response.ok) return;
+      const isTemporary = response.status === 429 || response.status >= 500;
+      if (!isTemporary || attempt === 3) {
+        throw new Error(`File storage answered ${response.status}`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, attempt * 500));
+    }
   };
   return {
     put: (key, body, mimeType) =>
