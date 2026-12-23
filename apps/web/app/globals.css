@@ -156,6 +156,27 @@
   .rich-text img {
     @apply max-h-96 max-w-full rounded-md;
   }
+  /* A picture with a chosen width keeps its shape, however tall it gets. */
+  .rich-text img[data-width] {
+    @apply max-h-none;
+  }
+  .rich-text [data-align="center"] {
+    text-align: center;
+  }
+  .rich-text [data-align="right"] {
+    text-align: right;
+  }
+  .rich-text img[data-align="center"] {
+    margin-inline: auto;
+  }
+  .rich-text img[data-align="right"] {
+    margin-left: auto;
+  }
+  /* Bilingual text, of which the reader chose one language. See `LanguageView`. */
+  [data-show-language="vi"] .rich-text > [data-lang="en"],
+  [data-show-language="en"] .rich-text > [data-lang="vi"] {
+    display: none;
+  }
   .rich-text .katex-display {
     @apply my-2 overflow-x-auto overflow-y-hidden;
   }

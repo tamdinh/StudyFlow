@@ -1,4 +1,10 @@
-import type { BlockNode, InlineNode, RichText } from "@studyflow/question-schema";
+import {
+  isBilingual,
+  languageOf,
+  type BlockNode,
+  type InlineNode,
+  type RichText,
+} from "@studyflow/question-schema";
 import type { ReactNode } from "react";
 import { renderFormula } from "@/lib/katex";
 import { questionImagePath } from "@/lib/question-image";
@@ -43,19 +49,31 @@ function Formula({ latex, block = false }: { latex: string; block?: boolean }) {
 // The content never changes while it is shown, so positions are good keys.
 const inlines = (nodes: InlineNode[] = []) =>
   nodes.map((node, index) => <Inline key={index} node={node} />);
-const blocks = (nodes: BlockNode[]) =>
-  nodes.map((node, index) => <Block key={index} node={node} />);
+const blocks = (nodes: BlockNode[], isTranslated = false) =>
+  nodes.map((node, index) => <Block key={index} node={node} isTranslated={isTranslated} />);
 
-function Block({ node }: { node: BlockNode }): ReactNode {
+/** Only in a document with two languages is one of them marked to be left out. */
+function textProps(node: BlockNode & { type: "paragraph" | "heading" }, isTranslated: boolean) {
+  const language = isTranslated ? (languageOf(node) ?? undefined) : undefined;
+  return { "data-align": node.attrs?.align ?? undefined, "data-lang": language, lang: language };
+}
+
+function Block({ node, isTranslated }: { node: BlockNode; isTranslated: boolean }): ReactNode {
   switch (node.type) {
     case "paragraph":
-      return <p>{node.content?.length ? inlines(node.content) : <br />}</p>;
-    case "heading":
-      return node.attrs.level === 2 ? (
-        <h3 className="level-2">{inlines(node.content)}</h3>
-      ) : (
-        <h4 className="level-3">{inlines(node.content)}</h4>
+      return (
+        <p {...textProps(node, isTranslated)}>
+          {node.content?.length ? inlines(node.content) : <br />}
+        </p>
       );
+    case "heading": {
+      const Heading = node.attrs.level === 2 ? "h3" : "h4";
+      return (
+        <Heading className={`level-${node.attrs.level}`} {...textProps(node, isTranslated)}>
+          {inlines(node.content)}
+        </Heading>
+      );
+    }
     case "bulletList":
       return (
         <ul>
@@ -84,7 +102,14 @@ function Block({ node }: { node: BlockNode }): ReactNode {
       return (
         // The address redirects to private storage, which Next.js cannot optimize.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={questionImagePath(node.attrs.assetId)} alt={node.attrs.alt} loading="lazy" />
+        <img
+          src={questionImagePath(node.attrs.assetId)}
+          alt={node.attrs.alt}
+          loading="lazy"
+          data-align={node.attrs.align ?? undefined}
+          data-width={node.attrs.width ?? undefined}
+          style={node.attrs.width ? { width: `${node.attrs.width}%` } : undefined}
+        />
       );
     case "table":
       return (
@@ -116,5 +141,5 @@ function Block({ node }: { node: BlockNode }): ReactNode {
 
 /** Shows structured content. Knows nothing about where it is stored. */
 export function RichContent({ doc, className }: { doc: RichText; className?: string }) {
-  return <div className={cn("rich-text", className)}>{blocks(doc.content)}</div>;
+  return <div className={cn("rich-text", className)}>{blocks(doc.content, isBilingual(doc))}</div>;
 }

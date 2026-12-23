@@ -1,9 +1,15 @@
 "use client";
 
-import { isAnswered, type QuestionContent, type StudentAnswer } from "@studyflow/question-schema";
+import {
+  hasTranslations,
+  isAnswered,
+  type QuestionContent,
+  type StudentAnswer,
+} from "@studyflow/question-schema";
 import { Flag } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Mascot } from "@/components/brand/mascot";
+import { LanguageView } from "@/components/question/language-view";
 import { Button } from "@/components/ui/button";
 import { getMessages } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -116,13 +122,15 @@ export function ExamView({
                     {text.mark}
                   </label>
                 </div>
-                <QuestionInput
-                  key={question.id}
-                  name={question.id}
-                  content={question.content}
-                  answer={state.answer}
-                  onChange={(answer) => onChange(question.id, { ...state, answer })}
-                />
+                <LanguageView translated={hasTranslations(question.content)}>
+                  <QuestionInput
+                    key={question.id}
+                    name={question.id}
+                    content={question.content}
+                    answer={state.answer}
+                    onChange={(answer) => onChange(question.id, { ...state, answer })}
+                  />
+                </LanguageView>
               </section>
             </fieldset>
             <div className="mt-auto flex flex-wrap items-start justify-between gap-3 pt-2">

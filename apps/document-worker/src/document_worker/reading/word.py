@@ -13,6 +13,7 @@ from docx.text.paragraph import Paragraph
 
 from ..errors import ImportFailure
 from ..model import Document, Line, Page
+from ..words import tidy_tags
 from .omml import to_latex
 from .pictures import open_picture, save_picture
 from .tables import table_text
@@ -77,7 +78,7 @@ class _Reader:
         label = self.numbering.label(paragraph)
         text = "".join(self.pieces(paragraph._p))
         # The same style on both sides of a border between two runs.
-        text = re.sub(r"</(u|sup|sub|mark)><\1>", "", text)
+        text = tidy_tags(text)
         return f"{label} {text}" if label and text.strip() else text
 
     def pieces(self, node: Any) -> Iterator[str]:
@@ -115,8 +116,12 @@ class _Reader:
             else:
                 parts.extend(self.graphics(child))
         text = "".join(parts)
-        style = _style(run)
-        return f"<{style}>{text}</{style}>" if style and text.strip() else text
+        if not text.strip() or text.startswith("!["):
+            return text
+        opened = "".join(f"<{style}>" for style in _styles(run))
+        closed = "".join(f"</{style}>" for style in reversed(_styles(run)))
+        # A line break ends every style, and they begin again after it.
+        return "\n".join(f"{opened}{line}{closed}" if line.strip() else line for line in text.split("\n"))
 
     def graphics(self, node: Any) -> Iterator[str]:
         relations = [
@@ -152,23 +157,29 @@ def _cells(row: Any) -> list[Any]:
     return cells
 
 
-def _style(run: Any) -> str | None:
+def _styles(run: Any) -> list[str]:
+    """In the order in which their tags are opened."""
     properties = run.find(f"{_W}rPr")
     if properties is None:
-        return None
+        return []
 
     def value(name: str) -> str | None:
         found = properties.find(f"{_W}{name}")
         return None if found is None else str(found.get(f"{_W}val", ""))
 
+    styles = [
+        tag for name, tag in (("b", "b"), ("i", "i")) if value(name) not in (None, "0", "false", "none")
+    ]
     raised = {"superscript": "sup", "subscript": "sub"}.get(value("vertAlign") or "")
-    if raised:
-        return raised
     color = value("color") or ""
     is_red = re.fullmatch(r"(?i)[c-f][0-9a-f][0-4][0-9a-f][0-4][0-9a-f]", color) is not None
-    if is_red or value("highlight") not in (None, "none", "white"):
-        return "mark"
-    return "u" if value("u") not in (None, "none") else None
+    if raised:
+        styles.append(raised)
+    elif is_red or value("highlight") not in (None, "none", "white"):
+        styles.append("mark")
+    elif value("u") not in (None, "none"):
+        styles.append("u")
+    return styles
 
 
 class _Numbering:

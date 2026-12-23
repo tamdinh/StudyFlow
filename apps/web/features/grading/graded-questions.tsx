@@ -4,10 +4,12 @@ import type {
   SimpleAnswer,
   SimpleContent,
 } from "@studyflow/question-schema";
+import { hasTranslations } from "@studyflow/question-schema";
 import type { Outcome } from "@studyflow/scoring-engine";
 import { Check, Clock, Minus, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { QuestionView } from "@/components/question/question-view";
+import { LanguageView } from "@/components/question/language-view";
 import { RichContent } from "@/components/question/rich-content";
 import { getMessages } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -30,64 +32,67 @@ export function GradedQuestions({ questions, renderForm }: GradedQuestionsProps)
       <h2 id="answers" className="text-xl font-bold">
         {results.questions}
       </h2>
-      <ol className="flex flex-col">
-        {questions.map((question, index) => {
-          const { id, sectionTitle, content, answerKey, answer } = question;
-          return (
-            <li key={id} className="flex min-w-0 gap-3 border-t border-line py-5 sm:gap-4">
-              <Mark grades={question.grades} />
-              <div className="flex min-w-0 flex-1 flex-col gap-4">
-                <h3 className="font-bold">
-                  {attempt.goTo(index + 1)}
-                  {sectionTitle && (
-                    <span className="font-normal text-muted-foreground"> · {sectionTitle}</span>
+      <LanguageView translated={hasTranslations(questions.map(({ content }) => content))}>
+        <ol className="flex flex-col">
+          {questions.map((question, index) => {
+            const { id, sectionTitle, content, answerKey, answer } = question;
+            return (
+              <li key={id} className="flex min-w-0 gap-3 border-t border-line py-5 sm:gap-4">
+                <Mark grades={question.grades} />
+                <div className="flex min-w-0 flex-1 flex-col gap-4">
+                  <h3 className="font-bold">
+                    {attempt.goTo(index + 1)}
+                    {sectionTitle && (
+                      <span className="font-normal text-muted-foreground"> · {sectionTitle}</span>
+                    )}
+                  </h3>
+                  {content.type !== "reading" ? (
+                    <GradedAnswer
+                      content={content}
+                      answerKey={answerKey}
+                      answer={answer?.type === "reading" ? null : answer}
+                      grade={gradeOf(question, null)}
+                      renderForm={renderForm}
+                    />
+                  ) : (
+                    <>
+                      <RichContent doc={content.prompt} />
+                      {content.questions.map((child, position) => (
+                        <section
+                          key={child.id}
+                          aria-label={questionText.subquestion(position + 1)}
+                          className="flex flex-col gap-4 border-t border-line pt-4"
+                        >
+                          <h4 className="font-semibold text-muted-foreground">
+                            {questionText.subquestion(position + 1)}
+                          </h4>
+                          <GradedAnswer
+                            content={child.content}
+                            answerKey={
+                              answerKey.type === "reading"
+                                ? answerKey.answers.find((own) => own.id === child.id)?.key
+                                : undefined
+                            }
+                            answer={
+                              answer?.type === "reading"
+                                ? (answer.answers.find((own) => own.id === child.id)?.answer ??
+                                  null)
+                                : null
+                            }
+                            grade={gradeOf(question, child.id)}
+                            renderForm={renderForm}
+                          />
+                        </section>
+                      ))}
+                      {answerKey.explanation && <RichContent doc={answerKey.explanation} />}
+                    </>
                   )}
-                </h3>
-                {content.type !== "reading" ? (
-                  <GradedAnswer
-                    content={content}
-                    answerKey={answerKey}
-                    answer={answer?.type === "reading" ? null : answer}
-                    grade={gradeOf(question, null)}
-                    renderForm={renderForm}
-                  />
-                ) : (
-                  <>
-                    <RichContent doc={content.prompt} />
-                    {content.questions.map((child, position) => (
-                      <section
-                        key={child.id}
-                        aria-label={questionText.subquestion(position + 1)}
-                        className="flex flex-col gap-4 border-t border-line pt-4"
-                      >
-                        <h4 className="font-semibold text-muted-foreground">
-                          {questionText.subquestion(position + 1)}
-                        </h4>
-                        <GradedAnswer
-                          content={child.content}
-                          answerKey={
-                            answerKey.type === "reading"
-                              ? answerKey.answers.find((own) => own.id === child.id)?.key
-                              : undefined
-                          }
-                          answer={
-                            answer?.type === "reading"
-                              ? (answer.answers.find((own) => own.id === child.id)?.answer ?? null)
-                              : null
-                          }
-                          grade={gradeOf(question, child.id)}
-                          renderForm={renderForm}
-                        />
-                      </section>
-                    ))}
-                    {answerKey.explanation && <RichContent doc={answerKey.explanation} />}
-                  </>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </LanguageView>
     </section>
   );
 }

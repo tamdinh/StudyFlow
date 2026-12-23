@@ -7,7 +7,7 @@ import re
 
 from .ai import Quoted
 from .model import Document, ExtractedFields, FoundQuestion, Line, Region
-from .words import contains, has_formula, words_of
+from .words import contains, has_formula, without_tags, words_of
 
 _mentions_picture = re.compile(
     r"(?i)hình (vẽ|bên|dưới|sau|trên|minh họa)|(biểu|sơ) đồ (bên|dưới|sau|trên)|bức tranh|"
@@ -28,7 +28,7 @@ def locate(texts: list[str], lines: list[Line]) -> tuple[Region | None, float]:
     best = total = 0.0
     start = best_start = best_end = 0
     for index, line in enumerate(lines):
-        words = words_of(_OPTION_LETTER.sub(" ", line.text))
+        words = words_of(_OPTION_LETTER.sub(" ", without_tags(line.text)))
         if total <= 0:
             start, total = index, 0.0
         total += sum(1.0 if word in known else -1.5 for word in words)

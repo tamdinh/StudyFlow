@@ -16,7 +16,9 @@ from PIL import Image
 
 from ..errors import ImportFailure
 from ..model import Document, Line, Page, Region
+from ..words import tidy_tags, without_tags
 from .columns import Word, find_columns
+from .paragraphs import Row, arrange
 from .pictures import PAGE_MAX_SIDE, save_picture
 from .scan import read_scan
 from .symbols import meaning
@@ -27,6 +29,8 @@ DPI = 200
 """Enough for text recognition, and for a sharp picture of the page."""
 SMALL = 0.88
 """Raised and lowered figures are smaller than this share of the usual size."""
+_ITALIC = re.compile(r"(?i)italic|oblique|cmti|cmmi|cmsl|cmbxti|[-,]it$")
+_BOLD = re.compile(r"(?i)bold|black|heavy|cmbx|demi|[-,]bd$")
 SMALLEST_PICTURE = 30
 """Points. Anything smaller is a bullet, an underline or a logo."""
 
@@ -122,11 +126,20 @@ def _read_page(page: Any, folder: Path, pictures: dict[str, str]) -> Page:
     parts: dict[int, list[dict[str, Any]]] = {}
     for char in elsewhere:
         parts.setdefault(part_of((char["x0"], char["top"], char["x1"], char["bottom"])), []).append(char)
-    pieces = [
-        (part, row.top, row.text(rules), row.box) for part, chars in parts.items() for row in _rows(chars)
-    ]
+    height = float(page.height)
+
+    def is_edge(box: Box) -> bool:
+        return box[1] < height * 0.08 or box[3] > height * 0.9
+
+    pieces: list[tuple[int, float, str, Box, Row | None]] = []
+    for part, chars in parts.items():
+        for row in _rows(chars):
+            text, box = row.text(rules), row.box
+            pieces.append(
+                (part, row.top, text, box, Row(text, box, part, row.first_word, row.style, is_edge(box)))
+            )
     for table, box in zip(tables, table_boxes, strict=True):
-        pieces.append((part_of(box), (box[1] + box[3]) / 2, "\n".join(_table_lines(table)), box))
+        pieces.append((part_of(box), (box[1] + box[3]) / 2, "\n".join(_table_lines(table)), box, None))
     places: list[tuple[float, float]] = []
     for box in sorted(picture_boxes):
         # By its middle: beside a question, it often starts a little higher than the text.
@@ -139,20 +152,23 @@ def _read_page(page: Any, folder: Path, pictures: dict[str, str]) -> Page:
         text = picture(box)
         if letters := _options_inside(box, words):
             text += "\n" + "   ".join(f"{letter}. {letter}" for letter in letters)
-        pieces.append((part_of(box), place, text, box))
+        pieces.append((part_of(box), place, text, box, None))
 
-    width, height = float(page.width), float(page.height)
-    for *_, text, (left, top, right, bottom) in sorted(pieces, key=lambda piece: piece[:2]):
-        is_at_edge = top < height * 0.08 or bottom > height * 0.92
-        if not text.strip() or (is_at_edge and _is_page_number(text)):
-            continue
+    width = float(page.width)
+    kept = []
+    for *_, text, box, line in sorted(pieces, key=lambda piece: piece[:2]):
+        is_at_edge = box[1] < height * 0.08 or box[3] > height * 0.92
+        if text.strip() and not (is_at_edge and _is_page_number(without_tags(text))):
+            kept.append((text, box, line))
+    order, wraps = arrange([line for *_, line in kept], [*table_boxes, *picture_boxes, *grids])
+    for (text, (left, top, right, bottom), _), goes_on in zip((kept[i] for i in order), wraps, strict=True):
         region = Region(
             x=max(0, left / width),
             y=max(0, top / height),
             width=min(1, (right - left) / width),
             height=min(1, (bottom - top) / height),
         )
-        result.lines.append(Line(text=text, region=region))
+        result.lines.append(Line(text=text, region=region, wraps=goes_on))
     return result
 
 
@@ -562,7 +578,7 @@ class _Row:
     def text(self, rules: list[Box]) -> str:
         middle = (self.top + self.bottom) / 2
         parts: list[str] = []
-        style = ""
+        opened: list[str] = []
         end: float | None = None
         has_space = False
         for char in sorted([*self.chars, *self.small], key=lambda char: char["x0"]):
@@ -570,30 +586,66 @@ class _Row:
             if not value.strip():
                 has_space = has_space or char["x1"] - char["x0"] > char["size"] * 0.1
                 continue
+            styles = [name for name, has in (("b", _is_bold(char)), ("i", _is_italic(char))) if has]
             if any(char is other for other in self.small):
-                is_raised = (char["top"] + char["bottom"]) / 2 < middle
-                new_style = "sup" if is_raised else "sub"
+                styles.append("sup" if (char["top"] + char["bottom"]) / 2 < middle else "sub")
             elif _is_red(char):
-                new_style = "mark"
+                styles.append("mark")
             elif any(_underlines(rule, char) for rule in rules):
-                new_style = "u"
-            else:
-                new_style = ""
+                styles.append("u")
             # Files may have gaps without a space, and spaces that are hardly wider than nothing.
             gap = char["x0"] - end if end is not None else 0
             has_gap = gap > char["size"] * 0.18 or (has_space and gap > char["size"] * 0.05)
             has_space = False
-            if new_style != style:
-                parts.append(f"</{style}>" if style else "")
-                parts.append(" " if has_gap else "")
-                parts.append(f"<{new_style}>" if new_style else "")
-                style = new_style
-            elif has_gap:
-                parts.append(" ")
+            # Tags are closed in the reverse order of their opening, and only as far as needed.
+            same = 0
+            while same < min(len(opened), len(styles)) and opened[same] == styles[same]:
+                same += 1
+            parts.extend(f"</{style}>" for style in reversed(opened[same:]))
+            parts.append(" " if has_gap else "")
+            parts.extend(f"<{style}>" for style in styles[same:])
+            opened = styles
             parts.append(value)
             end = char["x1"]
-        parts.append(f"</{style}>" if style else "")
-        return unicodedata.normalize("NFC", "".join(parts))
+        parts.extend(f"</{style}>" for style in reversed(opened))
+        return unicodedata.normalize("NFC", tidy_tags("".join(parts)))
+
+    @property
+    def first_word(self) -> float:
+        chars = sorted((char for char in self.chars if char["text"].strip()), key=lambda char: char["x0"])
+        end = chars[0]["x1"]
+        for char in chars[1:]:
+            if char["x0"] - end > char["size"] * 0.18:
+                break
+            end = char["x1"]
+        return float(end - chars[0]["x0"])
+
+    @property
+    def style(self) -> tuple[object, ...]:
+        """Whether most letters are italic, and the colour of most of them."""
+        letters = [char for char in self.chars if char["text"].isalpha()]
+        if not letters:
+            return (False, None)
+        italic = sum(_is_italic(char) for char in letters) * 2 > len(letters)
+        colours = [str(char.get("non_stroking_color")) for char in letters]
+        return (italic, max(set(colours), key=colours.count))
+
+
+def _font(char: dict[str, Any]) -> str:
+    """Without the letters that mark a font of which the file has only a part."""
+    return re.sub(r"^[A-Z]{6}\+", "", str(char.get("fontname") or ""))
+
+
+def _is_bold(char: dict[str, Any]) -> bool:
+    return _BOLD.search(_font(char)) is not None
+
+
+def _is_italic(char: dict[str, Any]) -> bool:
+    if _ITALIC.search(_font(char)):
+        return True
+    # Some programs slant an upright font themselves.
+    a, b, c, d = char.get("matrix", (1, 0, 0, 1))[:4]
+    return bool(abs(b) < 0.01 * abs(a) and d > 0 and 0.15 < c / d < 0.6)
 
 
 def _rows(chars: list[dict[str, Any]]) -> list[_Row]:

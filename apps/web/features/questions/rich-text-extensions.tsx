@@ -1,12 +1,13 @@
 "use client";
 
-import { mergeAttributes, Node } from "@tiptap/core";
+import { Extension, mergeAttributes, Node } from "@tiptap/core";
 import { Subscript } from "@tiptap/extension-subscript";
 import { Superscript } from "@tiptap/extension-superscript";
 import { TableKit } from "@tiptap/extension-table";
 import { StarterKit } from "@tiptap/starter-kit";
 import { renderFormula } from "@/lib/katex";
 import { questionImagePath } from "@/lib/question-image";
+import { setAlign } from "./rich-text-commands";
 
 /** Formulas are kept as LaTeX and only shown as mathematics. */
 const formula = (name: "inlineMath" | "blockMath") => {
@@ -56,6 +57,42 @@ const Blank = Node.create({
   renderHTML: () => ["span", { class: "blank" }],
 });
 
+const alignAttribute = {
+  default: null,
+  parseHTML: (element: HTMLElement) => {
+    const value = element.getAttribute("data-align") ?? element.style.textAlign;
+    return value === "center" || value === "right" ? value : null;
+  },
+  renderHTML: ({ align }: { align?: string | null }) => (align ? { "data-align": align } : {}),
+};
+
+/** How a paragraph or a heading is shown, and the language someone said it is in. */
+const TextLayout = Extension.create({
+  name: "textLayout",
+  addGlobalAttributes: () => [
+    {
+      types: ["paragraph", "heading"],
+      attributes: {
+        align: alignAttribute,
+        lang: {
+          default: null,
+          // Not the page's own `lang`, which pasted HTML often has on everything.
+          parseHTML: (element: HTMLElement) => element.getAttribute("data-language"),
+          renderHTML: ({ lang }: { lang?: string | null }) =>
+            lang ? { "data-language": lang } : {},
+        },
+      },
+    },
+  ],
+  addKeyboardShortcuts() {
+    return {
+      "Mod-Shift-l": () => setAlign(this.editor, "left"),
+      "Mod-Shift-e": () => setAlign(this.editor, "center"),
+      "Mod-Shift-r": () => setAlign(this.editor, "right"),
+    };
+  },
+});
+
 const Picture = Node.create({
   name: "image",
   group: "block",
@@ -71,6 +108,13 @@ const Picture = Node.create({
       }),
     },
     alt: { default: "" },
+    align: alignAttribute,
+    width: {
+      default: null,
+      parseHTML: (element: HTMLElement) => Number(element.getAttribute("data-width")) || null,
+      renderHTML: ({ width }: { width?: number | null }) =>
+        width ? { "data-width": width, style: `width: ${width}%` } : {},
+    },
   }),
   // Only pictures that were uploaded here. Others would load from another site.
   parseHTML: () => [{ tag: "img[data-asset-id]" }],
@@ -92,4 +136,5 @@ export const richTextExtensions = [
   formula("blockMath"),
   Blank,
   Picture,
+  TextLayout,
 ];

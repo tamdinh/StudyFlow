@@ -18,6 +18,7 @@ from PIL import Image
 
 from ..model import Line, Region
 from .columns import Word, find_columns
+from .paragraphs import Row, arrange
 from .photo import Pixels, black_on_white
 from .tables import table_text
 
@@ -120,6 +121,8 @@ def recognise(image: Image.Image, first_picture: int = 1) -> Scan:
             by_line.append([fraction])
     if underlines:
         by_line = [[_underline(page, word, underlines) for word in line] for line in by_line]
+    # What each line of text is made of, by its box, to join the lines of a paragraph.
+    measured: dict[Box, tuple[float, str]] = {}
     for line in filter(None, by_line):
         line = _add_gaps(page, sorted(line, key=lambda word: word.left), size)
         box = (
@@ -128,7 +131,9 @@ def recognise(image: Image.Image, first_picture: int = 1) -> Scan:
             round(max(word.right for word in line)),
             round(max(word.bottom for word in line)),
         )
-        pieces.append((box, _tidy(" ".join(word.text for word in line))))
+        text = _tidy(" ".join(word.text for word in line))
+        measured[box] = (line[0].right - line[0].left, text)
+        pieces.append((box, text))
         sure.extend(word.sure for word in line)
 
     def place(piece: tuple[Box, str]) -> tuple[int, float]:
@@ -144,8 +149,25 @@ def recognise(image: Image.Image, first_picture: int = 1) -> Scan:
             height=(box[3] - box[1]) / height,
         )
 
+    pieces.sort(key=place)
+
+    def row(box: Box) -> Row | None:
+        if box not in measured:
+            return None
+        first_word, text = measured[box]
+        is_edge = box[1] < height * 0.08 or box[3] > height * 0.9
+        return Row(text, box, place((box, text))[0], first_word, is_edge=is_edge)
+
+    figures = [
+        (float(a), float(b), float(c), float(d))
+        for a, b, c, d in [*(g for g, _ in grids), *drawings.values()]
+    ]
+    order, wraps = arrange([row(box) for box, _ in pieces], figures)
     return Scan(
-        lines=[Line(text=text, region=region(box)) for box, text in sorted(pieces, key=place)],
+        lines=[
+            Line(text=pieces[index][1], region=region(pieces[index][0]), wraps=goes_on)
+            for index, goes_on in zip(order, wraps, strict=True)
+        ],
         accuracy=statistics.fmean(sure) if sure else 0.0,
         drawings={name: region(box) for name, box in drawings.items()},
     )
