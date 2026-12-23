@@ -12,6 +12,7 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# The jobs run side by side, so a pull request waits only for the slowest one.
 # No dependency cache: restoring 270 MB takes as long as downloading the packages again, and every
 # pull request would store its own copy.
 jobs:
@@ -21,13 +22,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-      - run: pnpm install --frozen-lockfile
-      # Public local defaults; no job uses real credentials.
-      - run: cp .env.example .env
+      - uses: ./.github/actions/setup
       - run: pnpm verify
       - run: pnpm db:check
       - name: Every schema change has a migration
@@ -35,41 +30,47 @@ jobs:
           pnpm db:generate
           test -z "$(git status --porcelain -- packages/database/migrations)"
 
-  integration:
-    name: Database, Auth and browser tests
+  server:
+    name: Database and document worker
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup
         with:
-          node-version-file: .nvmrc
-      - run: pnpm install --frozen-lockfile
-      - run: cp .env.example .env
+          python: apps/document-worker/requirements-dev.txt
       - run: pnpm supabase:start -x studio,postgres-meta
       - run: pnpm db:migrate
       - run: pnpm test:integration
-      # The document worker. Ubuntu is what its image is made from.
-      - name: Install Python packages and Tesseract
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-vie
-          python3 -m venv .venv
-          .venv/bin/pip install -r apps/document-worker/requirements-dev.txt
-          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
       - working-directory: apps/document-worker
         run: ruff check . && ruff format --check . && mypy
       - working-directory: apps/document-worker
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: pytest -m "database or not database"
+
+  browser:
+    name: Browser tests (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [desktop, mobile]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          # The import test runs the document worker.
+          python: apps/document-worker/requirements.txt
+      - run: pnpm supabase:start -x studio,postgres-meta
+      - run: pnpm db:migrate
       - run: pnpm --filter @studyflow/web exec playwright install --with-deps --only-shell chromium
       - run: pnpm build
-      - run: pnpm test:e2e
+      - run: pnpm test:e2e --project=${{ matrix.project }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.project }}
           path: apps/web/playwright-report
           retention-days: 3

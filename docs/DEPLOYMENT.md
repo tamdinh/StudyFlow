@@ -204,8 +204,13 @@ After changing the domain, change the Site URL and Redirect URLs in Supabase too
 
 ## Later deployments
 
-With auto deploy on, a push to the selected branch deploys it. Protect that branch on GitHub so that
-CI must pass first: Dokploy itself does not wait for CI.
+The whole way from a change to production:
+
+1. Push a branch and open one pull request. CI takes a few minutes.
+2. When every check is green, merge. Auto deploy builds and replaces the containers.
+
+There is nothing else to run: migrations are applied by the new version as it starts. Dokploy does not wait
+for CI, so do not merge or push to the deployed branch while a check is red or still running.
 
 CI does not build the Docker images, to save GitHub Actions minutes, so a Docker problem shows up first in
 Dokploy's build log. Before merging a change to the Dockerfile, the compose files or the workspace

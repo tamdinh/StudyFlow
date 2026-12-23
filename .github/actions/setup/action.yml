@@ -1,0 +1,30 @@
+name: Set up
+description: Node, pnpm, dependencies and the local .env; optionally the document worker's Python and Tesseract.
+inputs:
+  python:
+    description: Path of a requirements file of the document worker. Empty installs no Python.
+    default: ""
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v6
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .nvmrc
+    - run: pnpm install --frozen-lockfile
+      shell: bash
+    # Public local defaults; no job uses real credentials.
+    - run: cp .env.example .env
+      shell: bash
+    # Ubuntu is what the worker's image is made from.
+    - name: Install Python packages and Tesseract
+      if: inputs.python != ''
+      shell: bash
+      env:
+        REQUIREMENTS: ${{ inputs.python }}
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-vie
+        python3 -m venv .venv
+        .venv/bin/pip install -r "$REQUIREMENTS"
+        echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
