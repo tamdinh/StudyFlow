@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { PhoneBar, SiteHeader, type SiteLink } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/features/auth/actions";
-import { isStudentAccount, requireLogin } from "@/lib/auth/current-user";
+import { isAdmin, isStudentAccount, requireLogin } from "@/lib/auth/current-user";
 import { getMessages } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +26,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           { href: "/family", label: nav.family },
           account,
         ];
+  if (await isAdmin(user)) links.push({ href: "/admin", label: nav.admin });
   return (
     <>
       <SiteHeader links={links} phoneBar={isParent}>

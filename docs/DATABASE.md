@@ -27,6 +27,7 @@ PostgreSQL 17 on Supabase, accessed with Drizzle ORM.
 | `document_import_pages`                                  | The text of each page, and where its picture is stored                         |
 | `extracted_questions`                                    | What was found in a document, what its owner made of it, and the decision      |
 | `student_sessions`                                       | Logins that a parent handed to a child. Never changed or deleted by users      |
+| `app_settings`                                           | One row: whether new accounts may register. Server only                        |
 | `audit_log`                                              | Who changed which columns of the tables above. Nobody can read it by API       |
 
 Triggers do what must happen whoever writes:
@@ -39,6 +40,7 @@ Triggers do what must happen whoever writes:
   profile.
 - Every change to an account, a family, a student, a question, an exam, an assignment, a grade or an
   import is written to the audit log, without the values.
+- While registration is switched off, no user can be added to `auth.users`.
 - A published question version cannot be changed by anyone, and is deleted only with its question.
 - The questions of an attempt, and the settings it started with, cannot be changed by anyone.
 
@@ -103,6 +105,14 @@ Default privileges apply only to objects that the migration role creates.
   table in `public` has RLS off.
 - Grants each role only the operations that its policies cover, for example
   `GRANT SELECT, INSERT ON my_table TO authenticated;`. A policy without a grant gives no access.
+- Hides everything from a locked account, in a restrictive policy. Drizzle does not know about these, so
+  write it in the migration. An integration test fails if a table has none:
+
+  ```sql
+  CREATE POLICY "my_table_not_locked" ON "my_table" AS RESTRICTIVE FOR ALL TO authenticated
+    USING (NOT (SELECT app_private.is_locked()));
+  ```
+
 - Indexes its foreign keys, and has unique constraints for membership and idempotency.
 - Has an explicit owner, such as a family, if its data belongs to one.
 

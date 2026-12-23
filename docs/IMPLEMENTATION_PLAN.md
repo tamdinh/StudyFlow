@@ -42,7 +42,7 @@ Part 2:
 
 Not built:
 
-- The platform admin.
+- Parts of the platform admin beyond accounts. The page at `/admin` came later, see below.
 - Linking a child's existing profile to a login that they get later.
 
 ## Phase 2
@@ -131,4 +131,16 @@ In the design but not built, because each needs data or behaviour that the appli
 - Children who sign in with a user name that a parent chose.
 - A third choice "I will type the answers" at upload. It would do nothing that reviewing does not.
 - Adding a question by hand while checking a document.
-- An administrator's page that approves and locks accounts.
+
+## Administrator's page
+
+Built from the design, with the changes the product owner agreed to on 2026-12-23. `/admin` lists the accounts
+that log in, locks, unlocks and deletes them, and switches registration off and on. See
+[ARCHITECTURE.md](ARCHITECTURE.md).
+
+Changed from the design:
+
+- No approval of new accounts: registration stays open.
+- Roles are shown, not changed. Who is an administrator is set on the server (`ADMIN_EMAILS`).
+- Deleting asks for the account's email and cannot be undone.
+- Children without a login are counted under their parent, not listed.

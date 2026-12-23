@@ -84,12 +84,21 @@ passwords and Dokploy services.
 
    Pictures in questions and document import also need [step 5](#5-files-pictures-and-document-import).
 
+   To have an [admin page](#the-administrator), also set `ADMIN_EMAILS`.
+
 4. In **Domains**, add the domain with service `web`, container port `3000`, HTTPS on and Let's Encrypt
    as the certificate provider.
 5. Deploy.
 
 Instead of one Compose service you can use [two Applications](#applications-instead-of-compose), which can have
 preview deployments.
+
+### The administrator
+
+`ADMIN_EMAILS=you@example.com` in the web application's environment makes that login the administrator, who
+finds **Quản trị** in the menu: the list of accounts, locking and deleting them, and switching registration
+off. Separate several addresses with commas. Register the account and confirm its email first: whoever
+confirms that address is the administrator.
 
 ### 4. Check
 
