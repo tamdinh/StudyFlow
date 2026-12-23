@@ -56,7 +56,7 @@ async function assignTo(page: Page, student: string) {
 
 /** From the exam's page to the assignment, as the child finds it. */
 async function openAssignment(page: Page, title: string) {
-  await page.goto("/dashboard");
+  await page.goto("/family");
   await page.getByRole("link", { name: "Mở trang học" }).click();
   await page
     .getByRole("link", { name: new RegExp(`^(Bắt đầu làm|Làm tiếp|Xem bài): ${title}$`) })

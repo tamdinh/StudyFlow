@@ -14,7 +14,7 @@ test("a parent registers, manages a child's profile and opens the child's page",
   page,
 }) => {
   await register(page, "Phụ huynh", "Lan");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Xin chào, Lan");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Gia đình");
 
   // The empty state, then the form's own validation.
   await expect(page.getByText("Chưa có hồ sơ nào")).toBeVisible();
@@ -66,7 +66,7 @@ test("a student has their own page and cannot open the parents' pages", async ({
   await register(page, "Học sinh", "Minh");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Chào Minh!");
   const ownUrl = page.url();
-  for (const url of ["/dashboard", "/students/new"]) {
+  for (const url of ["/dashboard", "/family", "/students/new"]) {
     await page.goto(url);
     await expect(page).toHaveURL(ownUrl);
   }
@@ -91,8 +91,8 @@ test("only parents and students can register, and a parent changes their name", 
   await page.getByLabel("Họ và tên").fill("Hoa Lê");
   await page.getByRole("button", { name: "Lưu thay đổi" }).click();
   await expect(page.getByText("Đã lưu thay đổi.")).toBeVisible();
-  await page.getByRole("link", { name: "Con của bạn" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Xin chào, Hoa Lê");
+  await page.getByRole("link", { name: "Gia đình", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Gia đình");
 });
 
 test("login needs a confirmed email and the right password", async ({ page, browser }) => {
@@ -112,14 +112,14 @@ test("login needs a confirmed email and the right password", async ({ page, brow
   await logIn(page, email, "sai-mat-khau");
   await expect(page.getByText("Email hoặc mật khẩu không đúng.")).toBeVisible();
   await logIn(page, email);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Xin chào, Lan");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Gia đình");
 });
 
 test("signing out closes every page that needs a login", async ({ page }) => {
   await register(page, "Phụ huynh", "Lan");
   await page.getByRole("button", { name: "Đăng xuất" }).click();
   await expect(page).toHaveURL("/login");
-  for (const url of ["/dashboard", "/account", "/students/new", "/learn", "/reset-password"]) {
+  for (const url of ["/family", "/account", "/students/new", "/learn", "/reset-password"]) {
     await page.goto(url);
     await expect(page).toHaveURL("/login");
   }
@@ -139,12 +139,12 @@ test("a forgotten password can be replaced", async ({ page }) => {
 
   await page.getByLabel("Mật khẩu mới").fill("mat-khau-moi-hon");
   await page.getByRole("button", { name: "Lưu mật khẩu mới" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Xin chào, Lan");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Gia đình");
 
   await page.getByRole("button", { name: "Đăng xuất" }).click();
   await expect(page).toHaveURL("/login");
   await logIn(page, email, password);
   await expect(page.getByText("Email hoặc mật khẩu không đúng.")).toBeVisible();
   await logIn(page, email, "mat-khau-moi-hon");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Xin chào, Lan");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Gia đình");
 });

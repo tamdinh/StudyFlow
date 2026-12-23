@@ -84,8 +84,15 @@ through our server, everyone would share one address, and one attacker could loc
 
 **A role is not a permission.** People choose parent or student when they register, which
 anyone can do. The role decides which pages they see. Access to data comes only from relationships,
-such as belonging to a family. The specification's platform admin will be separate from these roles,
-and is not built.
+such as belonging to a family. The platform admin is separate from these roles.
+
+**The administrator is named by the server.** `ADMIN_EMAILS` lists login emails; only a confirmed one
+counts. It is not a column or a role, so nothing in the application can grant it. The administrator manages
+accounts at `/admin` and does not see what is in them. Locking is Supabase Auth's ban
+(`auth.users.banned_until`), which stops logging in and renewing a token; a token from before still passes
+for up to an hour, so a restrictive policy on every table hides everything from a banned login. Closing
+registration is a trigger on `auth.users`, because browsers register with Supabase directly. It also refuses
+accounts created in the Supabase dashboard.
 
 **Only families, no teachers.** Decided on 2026-12-22, to keep the MVP small. An account that registered as
 a teacher before that works like a parent's; its stored role is left as it is. Teachers' data stays in the

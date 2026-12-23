@@ -18,7 +18,7 @@ export function AcceptInvitation({ token }: { token: string }) {
       const result = await acceptInvitationAction(token).catch(
         () => ({ ok: false, error: form.failed }) as const,
       );
-      if (result.ok) router.push("/dashboard");
+      if (result.ok) router.push("/family");
       else setError(result.error);
     });
 

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { PhoneBar, SiteHeader, type SiteLink } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/features/auth/actions";
-import { isStudentAccount, requireLogin } from "@/lib/auth/current-user";
+import { isAdmin, isStudentAccount, requireLogin } from "@/lib/auth/current-user";
 import { getMessages } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -19,13 +19,17 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     : !isParent
       ? [{ href: "/learn", label: nav.learn }, account]
       : [
-          { href: "/exams", label: nav.exams, also: ["/imports"], main: true },
+          {
+            href: "/exams",
+            label: nav.exams,
+            also: ["/imports", "/questions", "/curriculum"],
+            main: true,
+          },
           { href: "/results", label: nav.results, main: true },
-          { href: "/dashboard", label: nav.dashboard, also: ["/students", "/learn"] },
-          { href: "/questions", label: nav.questions, also: ["/curriculum"] },
-          { href: "/family", label: nav.family },
+          { href: "/family", label: nav.family, also: ["/students", "/learn"] },
           account,
         ];
+  if (await isAdmin(user)) links.push({ href: "/admin", label: nav.admin });
   return (
     <>
       <SiteHeader links={links} phoneBar={isParent}>
@@ -37,7 +41,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       </SiteHeader>
       <main
         className={cn(
-          "mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10",
+          "flex w-full flex-col gap-8 px-4 py-6 sm:px-6 sm:py-8 lg:px-8",
           isParent && "max-md:pb-28",
         )}
       >

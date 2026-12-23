@@ -69,6 +69,30 @@ test("a parent imports an exam and decides on every question", async ({
   await expect(page.getByRole("img", { name: "Ảnh trang 2 của tài liệu" })).toBeVisible();
   await expect(page.getByTestId("source-region")).toBeInViewport();
 
+  // The page of the document can be made larger, and fill the screen.
+  const width = async () =>
+    (await page.getByRole("img", { name: /^Ảnh trang 2/ }).boundingBox())!.width;
+  const fitted = await width();
+  await page.getByRole("button", { name: "Phóng to" }).click();
+  await page.getByRole("button", { name: "Phóng to" }).click();
+  expect(await width()).toBeCloseTo(fitted * 1.5, -1);
+  await page.getByRole("button", { name: /^Đang xem 150%/ }).click();
+  await page.getByRole("button", { name: "Toàn màn hình" }).click();
+  await expect(page.getByRole("button", { name: "Thu lại" })).toBeInViewport();
+  await expectNoSidewaysScroll(page);
+  // Beside it, on a large screen, the question stays.
+  await expect(card(page, 5)).toBeVisible({ visible: !isMobile });
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Toàn màn hình" })).toBeVisible();
+  if (!isMobile) {
+    // The line between the two can be moved, and stays where it was put.
+    const line = page.getByRole("separator", { name: "Kéo để đổi độ rộng đề gốc" });
+    await line.press("ArrowRight");
+    await expect(line).toHaveAttribute("aria-valuenow", "60");
+    await page.reload();
+    await expect(line).toHaveAttribute("aria-valuenow", "60");
+  }
+
   // A picture can be cut out of the page and put below the question.
   const third = await open(page, 3);
   await third.getByRole("button", { name: "Cắt hình từ đề gốc" }).click();

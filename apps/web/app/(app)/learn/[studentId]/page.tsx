@@ -37,7 +37,7 @@ export default async function StudentPage({ params }: PageProps<"/learn/[student
   const path = (assignment: StudentAssignment) =>
     `/learn/${student.id}/assignments/${assignment.id}`;
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-9">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-9">
       {!isTheStudent && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-5 py-4">
           <p>{learn.managed}</p>
@@ -51,7 +51,7 @@ export default async function StudentPage({ params }: PageProps<"/learn/[student
               hint={modeText.handOverHint}
               action={handOverAction.bind(null, student.id)}
             />
-            <Link href="/dashboard" className={buttonVariants({ size: "sm", variant: "outline" })}>
+            <Link href="/family" className={buttonVariants({ size: "sm", variant: "outline" })}>
               {learn.back}
             </Link>
           </div>

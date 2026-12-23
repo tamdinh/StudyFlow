@@ -7,7 +7,7 @@ from PIL import Image
 from ..model import Page
 from .ocr import recognise
 from .photo import straighten
-from .pictures import save_picture
+from .pictures import PAGE_MAX_SIDE, save_picture
 
 
 def read_scan(image: Image.Image, number: int, folder: Path, pictures: dict[str, str]) -> Page:
@@ -22,6 +22,6 @@ def read_scan(image: Image.Image, number: int, folder: Path, pictures: dict[str,
     return Page(
         number=number,
         lines=scan.lines,
-        image=save_picture(image, folder, f"page-{number}", photo=True),
+        image=save_picture(image, folder, f"page-{number}", photo=True, max_side=PAGE_MAX_SIDE),
         scanned_accuracy=scan.accuracy,
     )

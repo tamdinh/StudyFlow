@@ -28,7 +28,7 @@ export function SiteHeader({ links, phoneBar = false, children }: SiteHeaderProp
   const { nav } = getMessages();
   return (
     <header className="border-b border-line bg-card">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 px-4 py-2 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-x-8 px-4 py-2 sm:px-6 lg:px-8">
         <Link href="/start" className="flex min-h-11 items-center">
           <Logo />
         </Link>
@@ -64,7 +64,7 @@ export function PhoneBar() {
       aria-label={nav.phoneLabel}
       className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 border-t bg-card px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden"
     >
-      <NavLink href="/exams" className={barClass}>
+      <NavLink href="/exams" also={["/questions", "/curriculum"]} className={barClass}>
         <Library aria-hidden />
         {nav.exams}
       </NavLink>

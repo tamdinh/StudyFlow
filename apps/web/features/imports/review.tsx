@@ -17,7 +17,8 @@ import {
   setRejectedAction,
 } from "./actions";
 import { CropPicture } from "./crop-picture";
-import { SourcePage, type SourcePageData } from "./source-page";
+import { DocumentWorkspace } from "./document-workspace";
+import type { SourcePageData } from "./source-page";
 
 type ReviewProps = { importId: string; pages: SourcePageData[]; questions: FoundQuestion[] };
 
@@ -41,7 +42,6 @@ export function Review({ importId, pages, questions }: ReviewProps) {
   const [picked, setPicked] = useState<string>();
   const [turnedTo, setTurnedTo] = useState<number>();
   const documentBox = useRef<HTMLElement>(null);
-  const documentId = useId();
   const foundId = useId();
 
   const current =
@@ -51,8 +51,6 @@ export function Review({ importId, pages, questions }: ReviewProps) {
   const index = current ? questions.indexOf(current) : 0;
   const labelOf = (question: FoundQuestion) =>
     question.number ?? `(${questions.indexOf(question) + 1})`;
-  const page = pages.find(({ number }) => number === (turnedTo ?? current?.pageNumber)) ?? pages[0];
-
   const complete = questions.filter(
     ({ status, problems }) => status === "pending" && problems.length === 0,
   );
@@ -77,64 +75,34 @@ export function Review({ importId, pages, questions }: ReviewProps) {
   };
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-      <section
-        ref={documentBox}
-        aria-labelledby={documentId}
-        className="flex max-h-[70dvh] min-w-0 flex-col gap-3 rounded-lg border bg-card p-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)]"
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id={documentId} className="text-lg font-bold">
-            {text.document}
-          </h2>
-          <p className="text-sm text-muted-foreground">{text.documentHint}</p>
-        </div>
-        {pages.length > 1 && (
-          <nav aria-label={getMessages().questions.pages} className="flex flex-wrap gap-2">
-            {pages.map(({ number }) => (
-              <Button
-                key={number}
-                size="sm"
-                variant={number === page?.number ? "default" : "outline"}
-                aria-label={text.page(number)}
-                aria-current={number === page?.number ? "page" : undefined}
-                onClick={() => setTurnedTo(number)}
-              >
-                {number}
-              </Button>
-            ))}
-          </nav>
-        )}
-        {current && (
+    <DocumentWorkspace
+      importId={importId}
+      pages={pages}
+      pageNumber={turnedTo ?? current?.pageNumber ?? null}
+      onTurn={setTurnedTo}
+      region={current?.region ?? null}
+      regionPage={current?.pageNumber ?? null}
+      spots={(page) =>
+        questions.flatMap((question) =>
+          question.pageNumber === page && question.region
+            ? [{ id: question.id, label: labelOf(question), region: question.region }]
+            : [],
+        )
+      }
+      onPick={pick}
+      hint={text.documentHint}
+      documentRef={documentBox}
+      back={
+        current && (
           <a
             href={`#${current.id}`}
             className="self-start text-sm font-semibold text-primary underline lg:hidden"
           >
             {text.backToQuestion}
           </a>
-        )}
-        <div
-          data-scroll-box
-          tabIndex={0}
-          role="group"
-          aria-labelledby={documentId}
-          className="min-h-0 overflow-y-auto"
-        >
-          {page && (
-            <SourcePage
-              importId={importId}
-              page={page}
-              region={current?.pageNumber === page.number ? current.region : null}
-              spots={questions.flatMap((question) =>
-                question.pageNumber === page.number && question.region
-                  ? [{ id: question.id, label: labelOf(question), region: question.region }]
-                  : [],
-              )}
-              onPick={pick}
-            />
-          )}
-        </div>
-      </section>
+        )
+      }
+    >
       <section aria-labelledby={foundId} className="flex min-w-0 flex-col gap-4">
         <h2 id={foundId} className="sr-only">
           {text.found}
@@ -212,7 +180,7 @@ export function Review({ importId, pages, questions }: ReviewProps) {
           </>
         )}
       </section>
-    </div>
+    </DocumentWorkspace>
   );
 }
 

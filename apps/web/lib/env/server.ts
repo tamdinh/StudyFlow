@@ -1,6 +1,7 @@
 import "server-only";
 import { httpUrlSchema, parseEnv, postgresUrlSchema } from "@studyflow/validation/env";
 import { z } from "zod";
+import { parseAdminEmails } from "@/lib/admin-emails";
 
 const storageNames = [
   "R2_ENDPOINT",
@@ -11,6 +12,8 @@ const storageNames = [
 
 const serverEnvSchema = z.object({
   DATABASE_URL: postgresUrlSchema,
+  // Who may open the admin page. Optional: without it nobody can.
+  ADMIN_EMAILS: z.string().optional(),
   // File storage. All four, or none: then questions cannot have pictures.
   R2_ENDPOINT: httpUrlSchema.optional(),
   R2_BUCKET: z.string().optional(),
@@ -35,6 +38,8 @@ export function getServerEnv() {
   cached = env;
   return cached;
 }
+
+export const getAdminEmails = () => parseAdminEmails(getServerEnv().ADMIN_EMAILS);
 
 /** Null when file storage is not set up. */
 export function getStorageEnv() {

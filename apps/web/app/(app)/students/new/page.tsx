@@ -12,13 +12,13 @@ export default async function NewStudentPage({ searchParams }: PageProps<"/stude
   await requireAdult();
   const { family } = await searchParams;
   return (
-    <div className="flex w-full max-w-md flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-md flex-col gap-6">
       <h1 className="text-3xl font-extrabold">{students.newTitle}</h1>
       <StudentForm
         save={createStudentAction.bind(null, typeof family === "string" ? family : undefined)}
         submitLabel={students.create}
         nameLabel={fields.studentName}
-        returnTo="/dashboard"
+        returnTo="/family"
       />
     </div>
   );

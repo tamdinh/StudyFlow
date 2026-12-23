@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { ExamLibrary, type LibraryRow, type LibraryState } from "@/features/exams/exam-library";
+import { LibraryHeader } from "@/features/exams/library-header";
 import { requireAdult } from "@/lib/auth/current-user";
 import { getDatabase } from "@/lib/db";
 import { getMessages } from "@/lib/i18n";
@@ -90,24 +91,21 @@ export default async function ExamsPage({ searchParams }: PageProps<"/exams">) {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-extrabold">{text.title}</h1>
-        <div className="flex flex-wrap gap-3">
-          <Link
-            href={archived ? "/exams" : "/exams?view=archived"}
-            className={buttonVariants({ variant: "ghost" })}
-          >
-            {archived ? text.showCurrent : text.showArchived}
-          </Link>
-          <Link href="/exams/new" className={buttonVariants({ variant: "outline" })}>
-            {text.create}
-          </Link>
-          <Link href="/imports" className={buttonVariants()}>
-            <Upload aria-hidden className="size-5" />
-            {text.library.upload}
-          </Link>
-        </div>
-      </div>
+      <LibraryHeader>
+        <Link
+          href={archived ? "/exams" : "/exams?view=archived"}
+          className={buttonVariants({ variant: "ghost" })}
+        >
+          {archived ? text.showCurrent : text.showArchived}
+        </Link>
+        <Link href="/exams/new" className={buttonVariants({ variant: "outline" })}>
+          {text.create}
+        </Link>
+        <Link href="/imports" className={buttonVariants()}>
+          <Upload aria-hidden className="size-5" />
+          {text.library.upload}
+        </Link>
+      </LibraryHeader>
       {!archived && students.length === 0 && rows.length > 0 && (
         <Link href="/students/new" className="self-start font-semibold text-primary underline">
           {text.library.noChild}

@@ -22,7 +22,7 @@ export default async function AccountPage() {
   const student = isStudentAccount(user) && (await getOwnStudent(getDatabase(), user.claims));
   const deleteHint = student ? account.deleteStudentHint : account.deleteAdultHint;
   return (
-    <div className="flex w-full max-w-md flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-md flex-col gap-6">
       <div>
         <h1 className="text-3xl font-extrabold">{account.title}</h1>
         {typeof email === "string" && (

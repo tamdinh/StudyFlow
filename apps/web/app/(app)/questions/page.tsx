@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Excerpt } from "@/components/question/excerpt";
 import { StatusBadge } from "@/components/question/status-badge";
 import { buttonVariants } from "@/components/ui/button";
+import { LibraryHeader } from "@/features/exams/library-header";
 import { QuestionFiltersForm } from "@/features/questions/question-filters";
 import { requireAdult } from "@/lib/auth/current-user";
 import { getDatabase } from "@/lib/db";
@@ -36,23 +37,20 @@ export default async function QuestionsPage({ searchParams }: PageProps<"/questi
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-extrabold">{text.title}</h1>
-        <div className="flex flex-wrap gap-3">
-          <Link href="/curriculum" className={buttonVariants({ variant: "outline" })}>
-            {text.curriculum}
-          </Link>
-          <Link href="/questions/import" className={buttonVariants({ variant: "outline" })}>
-            {text.import}
-          </Link>
-          <Link href="/imports" className={buttonVariants({ variant: "outline" })}>
-            {text.importDocument}
-          </Link>
-          <Link href="/questions/new" className={buttonVariants()}>
-            {text.create}
-          </Link>
-        </div>
-      </div>
+      <LibraryHeader>
+        <Link href="/curriculum" className={buttonVariants({ variant: "outline" })}>
+          {text.curriculum}
+        </Link>
+        <Link href="/questions/import" className={buttonVariants({ variant: "outline" })}>
+          {text.import}
+        </Link>
+        <Link href="/imports" className={buttonVariants({ variant: "outline" })}>
+          {text.importDocument}
+        </Link>
+        <Link href="/questions/new" className={buttonVariants()}>
+          {text.create}
+        </Link>
+      </LibraryHeader>
 
       {(total > 0 || isFiltered) && (
         <QuestionFiltersForm

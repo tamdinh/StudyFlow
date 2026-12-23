@@ -18,6 +18,8 @@ export function authErrorMessage(error: {
     case "email_address_invalid":
     case "email_address_not_authorized":
       return auth.errors.emailRejected;
+    case "user_banned":
+      return auth.errors.accountLocked;
     case "weak_password":
       return auth.errors.weakPassword;
     case "same_password":

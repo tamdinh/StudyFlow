@@ -84,12 +84,21 @@ passwords and Dokploy services.
 
    Pictures in questions and document import also need [step 5](#5-files-pictures-and-document-import).
 
+   To have an [admin page](#the-administrator), also set `ADMIN_EMAILS`.
+
 4. In **Domains**, add the domain with service `web`, container port `3000`, HTTPS on and Let's Encrypt
    as the certificate provider.
 5. Deploy.
 
 Instead of one Compose service you can use [two Applications](#applications-instead-of-compose), which can have
 preview deployments.
+
+### The administrator
+
+`ADMIN_EMAILS=you@example.com` in the web application's environment makes that login the administrator, who
+finds **Quản trị** in the menu: the list of accounts, locking and deleting them, and switching registration
+off. Separate several addresses with commas. Register the account and confirm its email first: whoever
+confirms that address is the administrator.
 
 ### 4. Check
 
@@ -195,8 +204,13 @@ After changing the domain, change the Site URL and Redirect URLs in Supabase too
 
 ## Later deployments
 
-With auto deploy on, a push to the selected branch deploys it. Protect that branch on GitHub so that
-CI must pass first: Dokploy itself does not wait for CI.
+The whole way from a change to production:
+
+1. Push a branch and open one pull request. CI takes a few minutes.
+2. When every check is green, merge. Auto deploy builds and replaces the containers.
+
+There is nothing else to run: migrations are applied by the new version as it starts. Dokploy does not wait
+for CI, so do not merge or push to the deployed branch while a check is red or still running.
 
 CI does not build the Docker images, to save GitHub Actions minutes, so a Docker problem shows up first in
 Dokploy's build log. Before merging a change to the Dockerfile, the compose files or the workspace

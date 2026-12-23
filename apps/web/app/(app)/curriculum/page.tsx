@@ -33,42 +33,44 @@ export default async function CurriculumPage({ searchParams }: PageProps<"/curri
         <p className="max-w-2xl text-muted-foreground">{text.hint}</p>
       </div>
 
-      <section aria-labelledby="curricula" className="flex max-w-2xl flex-col gap-4">
-        <h2 id="curricula" className="text-xl font-bold">
-          {text.curricula}
-        </h2>
-        <SubjectGradePicker
-          subjects={subjects}
-          grades={grades}
-          subjectId={subject.id}
-          gradeId={grade.id}
-        />
-        {shown.map((curriculum) => (
-          <CurriculumCard key={curriculum.id} curriculum={curriculum} />
-        ))}
-        <AddEntry
-          key={`${subject.id}-${grade.id}`}
-          entry={{ kind: "curriculum", subjectId: subject.id, gradeId: grade.id }}
-        />
-      </section>
-
-      <section aria-labelledby="subjects" className="flex max-w-2xl flex-col gap-4">
-        <h2 id="subjects" className="text-xl font-bold">
-          {text.subjects}
-        </h2>
-        <ul className="divide-y rounded-lg border bg-card">
-          {subjects.map(({ id, name, isOwn }) => (
-            <li
-              key={id}
-              className="flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-2"
-            >
-              <span className="wrap-anywhere">{name}</span>
-              {isOwn ? <EntryActions kind="subject" id={id} name={name} /> : <Shared />}
-            </li>
+      <div className="grid items-start gap-8 lg:grid-cols-2">
+        <section aria-labelledby="curricula" className="flex min-w-0 flex-col gap-4">
+          <h2 id="curricula" className="text-xl font-bold">
+            {text.curricula}
+          </h2>
+          <SubjectGradePicker
+            subjects={subjects}
+            grades={grades}
+            subjectId={subject.id}
+            gradeId={grade.id}
+          />
+          {shown.map((curriculum) => (
+            <CurriculumCard key={curriculum.id} curriculum={curriculum} />
           ))}
-        </ul>
-        <AddEntry entry={{ kind: "subject" }} />
-      </section>
+          <AddEntry
+            key={`${subject.id}-${grade.id}`}
+            entry={{ kind: "curriculum", subjectId: subject.id, gradeId: grade.id }}
+          />
+        </section>
+
+        <section aria-labelledby="subjects" className="flex min-w-0 flex-col gap-4">
+          <h2 id="subjects" className="text-xl font-bold">
+            {text.subjects}
+          </h2>
+          <ul className="divide-y rounded-lg border bg-card">
+            {subjects.map(({ id, name, isOwn }) => (
+              <li
+                key={id}
+                className="flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-2"
+              >
+                <span className="wrap-anywhere">{name}</span>
+                {isOwn ? <EntryActions kind="subject" id={id} name={name} /> : <Shared />}
+              </li>
+            ))}
+          </ul>
+          <AddEntry entry={{ kind: "subject" }} />
+        </section>
+      </div>
     </>
   );
 }

@@ -71,7 +71,7 @@ export function ExamView({
   return (
     <div className="min-h-dvh bg-grid-paper">
       <header className="sticky top-0 z-10 border-b bg-card">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
+        <div className="flex w-full flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 sm:px-6 lg:px-8">
           <h1 className="min-w-0 flex-1 truncate text-xl font-extrabold sm:text-2xl">{title}</h1>
           <div className="flex items-center gap-4">
             {status}
@@ -79,7 +79,7 @@ export function ExamView({
           </div>
         </div>
       </header>
-      <main className="mx-auto grid w-full max-w-6xl items-start gap-6 px-4 py-6 sm:px-6 sm:py-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <main className="grid w-full items-start gap-6 px-4 py-6 sm:px-6 sm:py-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:px-8">
         <div className="flex min-w-0 flex-col gap-4">
           {notice}
           <div className="flex flex-col gap-6 rounded-xl border bg-card p-5 sm:min-h-[35rem] sm:p-10">

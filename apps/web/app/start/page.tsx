@@ -8,5 +8,5 @@ export default async function StartPage() {
   const user = await requireUser();
   if (isStudentAccount(user)) redirect("/learn");
   const children = await listFamilyStudents(getDatabase(), user.claims);
-  redirect(children.length > 0 ? "/exams" : "/dashboard");
+  redirect(children.length > 0 ? "/exams" : "/family");
 }

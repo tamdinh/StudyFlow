@@ -1,6 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const port = 3100;
+// The administrators of the application under test: one for each project, so they do not collide.
+const adminEmails = "e2e-admin-desktop@example.com,e2e-admin-mobile@example.com";
 // Set to test an application that is already running, such as the Docker image.
 const runningUrl = process.env.E2E_BASE_URL;
 
@@ -20,5 +22,9 @@ export default defineConfig({
   // Tests the production build, so run `pnpm build` first.
   webServer: runningUrl
     ? undefined
-    : { command: `pnpm start --port ${port}`, url: `http://localhost:${port}` },
+    : {
+        command: `pnpm start --port ${port}`,
+        url: `http://localhost:${port}`,
+        env: { ADMIN_EMAILS: adminEmails },
+      },
 });

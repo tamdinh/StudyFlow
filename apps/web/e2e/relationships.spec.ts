@@ -24,7 +24,7 @@ test("a second parent joins the family through a link that works once", async ({
   const context = await browser.newContext();
   const other = await context.newPage();
   const email = await register(other, "Phụ huynh", "Hùng");
-  await expect(heading(other)).toHaveText("Xin chào, Hùng");
+  await expect(heading(other)).toHaveText("Gia đình");
   await other.getByRole("button", { name: "Đăng xuất" }).click();
   await expect(other).toHaveURL("/login");
 
@@ -46,7 +46,7 @@ test("a second parent joins the family through a link that works once", async ({
   await page.getByRole("button", { name: "Xóa khỏi gia đình" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Xóa khỏi gia đình" }).click();
   await expect(page.getByText("Hùng")).toHaveCount(0);
-  await other.goto("/dashboard");
+  await other.goto("/family");
   await expect(other.getByText("Chưa có hồ sơ nào")).toBeVisible();
   await context.close();
 });
@@ -64,7 +64,7 @@ test("a student with a login joins and leaves a family", async ({ page, browser 
   await student.getByRole("button", { name: "Chấp nhận lời mời" }).click();
   await expect(heading(student)).toHaveText("Chào Minh!");
 
-  await page.goto("/dashboard");
+  await page.goto("/family");
   await expect(page.getByRole("listitem", { name: "Minh" })).toContainText("Có tài khoản riêng");
 
   await student.getByRole("link", { name: "Tài khoản" }).click();

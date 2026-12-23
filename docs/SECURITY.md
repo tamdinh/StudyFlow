@@ -19,6 +19,10 @@ allows it.
   can be revoked, and stops working when its creator leaves the family. Either side can end the
   access later.
 - **Account deletion.** Users delete their own account and data after entering their password again.
+- **Administrator.** Named by `ADMIN_EMAILS` on the server, and only once that address is confirmed. To
+  everyone else the admin page does not exist. It cannot lock or delete an administrator. A locked account
+  cannot log in, and every table refuses the token it already has. Deleting asks for the account's email.
+  Locking, unlocking, deleting and switching registration are written to the audit log.
 - **Questions and answer keys.** Only the person who wrote a question can read or change it, in the
   database too. Tests cover other parents and students, and references to other people's
   subjects, curricula and pictures.
@@ -60,7 +64,7 @@ allows it.
   so a formula cannot add links or scripts.
 - **Audit log.** Database triggers record changes to accounts, families, students, questions, exams,
   assignments, attempts, grades and imports, and handing over a login.
-- **Login.** Registration is open to anyone. A new password needs 8 characters, and an email address is
+- **Login.** Registration is open to anyone, unless the administrator switches it off. A new password needs 8 characters, and an email address is
   confirmed first when the Supabase project requires it, as it should.
 - **Verified identity.** Server code uses `auth.getClaims()`, which verifies the token. Do not use
   `auth.getSession()` for authorization.
@@ -81,6 +85,7 @@ allows it.
   `getCurrentUser()` has to look at `studentMode` itself.
 - A table with something that a child must not see needs a restrictive policy with
   `app_private.in_student_mode()`.
+- Every table needs a restrictive policy with `app_private.is_locked()`. A test fails without it.
 - Never grant access because of a role: anyone can register as a parent.
 - Nothing a client sends is trusted for scores, times, ownership or roles.
 - Answer keys never leave the server before results are released, including inside page data.

@@ -9,6 +9,7 @@ import { getCurrentUser, studentModePath } from "@/lib/auth/current-user";
 import { getDatabase } from "@/lib/db";
 import { getMessages } from "@/lib/i18n";
 import { invitePath, isInviteToken } from "@/lib/invite-path";
+import { isRegistrationOpen } from "@/services/admin";
 import { findInvitation } from "@/services/invitations";
 
 const { auth, invite, nav } = getMessages();
@@ -26,16 +27,19 @@ export default async function InvitationPage({ params }: PageProps<"/invite/[tok
   if (user?.studentMode) redirect(studentModePath(user.studentMode));
   if (user) return <Offer token={token} claims={user.claims} />;
   if (!isInviteToken(token)) return <Unusable />;
+  const registrationOpen = await isRegistrationOpen(getDatabase());
   return (
     <PageMessage title={invite.title} description={invite.logIn}>
-      <p>{invite.registerHint}</p>
+      {registrationOpen && <p>{invite.registerHint}</p>}
       <div className="flex flex-wrap gap-3 pt-2">
         <Link href={`/login?next=${invitePath(token)}`} className={buttonVariants()}>
           {auth.login.title}
         </Link>
-        <Link href="/register" className={buttonVariants({ variant: "outline" })}>
-          {auth.register.title}
-        </Link>
+        {registrationOpen && (
+          <Link href="/register" className={buttonVariants({ variant: "outline" })}>
+            {auth.register.title}
+          </Link>
+        )}
       </div>
     </PageMessage>
   );
@@ -59,8 +63,8 @@ async function Offer({ token, claims }: { token: string; claims: UserClaims }) {
 function Unusable() {
   return (
     <PageMessage title={invite.title} description={invite.failures.invalid}>
-      <Link href="/dashboard" className={buttonVariants({ className: "self-start" })}>
-        {nav.dashboard}
+      <Link href="/family" className={buttonVariants({ className: "self-start" })}>
+        {nav.family}
       </Link>
     </PageMessage>
   );

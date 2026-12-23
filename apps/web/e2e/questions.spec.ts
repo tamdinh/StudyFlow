@@ -43,6 +43,8 @@ function png(): Buffer {
 
 test("a parent writes, publishes and revises a question with a formula", async ({ page }) => {
   await register(page, "Phụ huynh", "Cô Hoa");
+  // The questions are the second half of the library.
+  await page.getByRole("link", { name: "Kho đề", exact: true }).click();
   await page.getByRole("link", { name: "Câu hỏi", exact: true }).click();
   await expect(page.getByText("Chưa có câu hỏi nào")).toBeVisible();
   await startQuestion(page, "Một lựa chọn");

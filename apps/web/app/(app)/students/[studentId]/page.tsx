@@ -15,14 +15,14 @@ export default async function EditStudentPage({ params }: PageProps<"/students/[
   const { claims } = await requireAdult();
   const student = await findStudent(claims, (await params).studentId);
   return (
-    <div className="flex w-full max-w-md flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-md flex-col gap-6">
       <h1 className="text-3xl font-extrabold">{students.editTitle}</h1>
       <StudentForm
         save={updateStudentAction.bind(null, student.id)}
         submitLabel={form.save}
         nameLabel={fields.studentName}
         defaultValues={{ displayName: student.displayName, gradeLevel: student.gradeLevel }}
-        returnTo="/dashboard"
+        returnTo="/family"
       />
       <div className="flex flex-col border-t pt-6">
         {/* A student with a login owns their profile, so the family can only let them go. */}
@@ -32,7 +32,7 @@ export default async function EditStudentPage({ params }: PageProps<"/students/[
             title={students.removeTitle(student.displayName)}
             hint={students.removeHint}
             action={removeStudentAction.bind(null, student.id)}
-            returnTo="/dashboard"
+            returnTo="/family"
           />
         ) : (
           <ConfirmAction
@@ -40,7 +40,7 @@ export default async function EditStudentPage({ params }: PageProps<"/students/[
             title={students.deleteTitle(student.displayName)}
             hint={students.deleteHint}
             action={deleteStudentAction.bind(null, student.id)}
-            returnTo="/dashboard"
+            returnTo="/family"
           />
         )}
       </div>
