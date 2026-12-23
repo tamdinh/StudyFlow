@@ -8,7 +8,7 @@ from collections import Counter
 
 from .ai import Quoted
 from .model import Document, ExtractedFields, ExtractedQuestion, FoundQuestion, Line, Region
-from .rules import begins_answers, begins_part, is_heading, question_starts
+from .rules import begins_answers, begins_part, ends_paper, is_heading, question_starts
 from .words import contains, has_formula, without_tags, words_of
 
 _mentions_picture = re.compile(
@@ -82,7 +82,7 @@ def _numbered_block(data: ExtractedQuestion, page: int, document: Document) -> t
         for index in range(start + 1, len(lines)):
             on_page, line = lines[index]
             plain = without_tags(line.text).strip()
-            ends = begins_part(plain) or begins_answers(plain) or is_heading(line.text)
+            ends = begins_part(plain) or begins_answers(plain) or ends_paper(plain) or is_heading(line.text)
             if on_page != page or index in starts or ends:
                 break
             # The text goes on at the top of the next column, which one frame cannot show.

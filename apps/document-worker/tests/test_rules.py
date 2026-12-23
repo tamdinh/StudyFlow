@@ -1,3 +1,4 @@
+import pytest
 from conftest import FIXTURES
 
 from document_worker.check import judge
@@ -234,3 +235,14 @@ def test_answers_from_a_separate_file():
         # Nothing of that file becomes a question or part of one.
         assert [q.page for q in found] == [1, 1, 1, 1]
         assert found[3].data.options == ["a", "b", "c", "d"]
+
+
+@pytest.mark.parametrize("end", ["~ End of Paper ~", "--- HẾT ---", "<b>HẾT.</b>", "-- hết --"])
+def test_the_end_of_the_paper_is_part_of_no_question(end):
+    first, last = find(f"Câu 1. Số nào chẵn?\nCâu 2. Số nào lẻ?\n{end}\nGiám thị không giải thích gì thêm.")
+    assert (first.prompt, last.prompt) == ("Số nào chẵn?", "Số nào lẻ?")
+
+
+def test_a_word_that_only_looks_like_the_end_stays():
+    (question,) = find("Câu 1. Điền từ còn thiếu vào chỗ trống.\nHết")
+    assert question.prompt.endswith("Hết")
