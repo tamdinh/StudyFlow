@@ -6,7 +6,7 @@ import pytest
 from document_worker import __main__ as worker
 from document_worker.settings import Settings, StorageSettings
 
-SETTINGS = Settings("postgresql://unused", StorageSettings("http://unused", "b", "k", "s"), None, "model")
+SETTINGS = Settings("postgresql://unused", StorageSettings("http://unused", "b", "k", "s"), None)
 
 
 @pytest.fixture

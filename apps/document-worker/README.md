@@ -10,8 +10,9 @@ Reads the exams that people import, and finds the questions in them. How it fits
 | `sandbox.py`, `reading/`      | Opens the file in a process without secrets: text, tables, pictures, OCR |
 | `reading/photo.py`            | Makes a photo look like a scan, before `reading/ocr.py` reads it         |
 | `reading/pdf.py`              | Letters with their places: fractions, signs, columns, drawings           |
-| `ai.py`                       | Asks OpenAI for the questions                                            |
-| `rules.py`                    | Finds them without OpenAI, when there is no key                          |
+| `ai.py`                       | Asks a language model for the questions                                  |
+| `providers.py`                | OpenAI, Anthropic, Gemini, OpenRouter and compatible services            |
+| `rules.py`                    | Finds them without AI, when none is set up                               |
 | `exam.py`                     | Finds the title, subject, grade, time and instructions of the exam       |
 | `check.py`                    | Compares the result with the document: place, answers, warnings          |
 | `model.py`                    | The data, the same as `packages/question-schema/src/extracted.ts`        |
@@ -36,7 +37,7 @@ cd src && python -m document_worker      # --once stops when no document is wait
 
 ## Check it
 
-From this folder. None of the tests calls OpenAI or costs anything.
+From this folder. None of the tests calls an AI provider or costs anything.
 
 ```bash
 ruff check . && ruff format --check . && mypy

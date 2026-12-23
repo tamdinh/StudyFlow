@@ -11,12 +11,12 @@ const exam = join(worker, "tests/fixtures/exam.pdf");
 
 const confirmed = "Xác nhận câu này đã đúng";
 
-/** Reads all documents that are waiting, without OpenAI. The worker itself is tested in Python. */
+/** Reads all documents that are waiting, without AI. The worker itself is tested in Python. */
 async function runWorker() {
   if (existsSync(join(root, ".env"))) process.loadEnvFile(join(root, ".env"));
   await promisify(execFile)(process.env.PYTHON ?? "python3", ["-m", "document_worker", "--once"], {
     cwd: join(worker, "src"),
-    env: { ...process.env, OPENAI_API_KEY: "" },
+    env: { ...process.env, AI_PROVIDER: "", OPENAI_API_KEY: "" },
   });
 }
 

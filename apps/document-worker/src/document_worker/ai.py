@@ -1,18 +1,12 @@
-"""Finds questions with a language model of OpenAI."""
+"""Finds questions with a language model. Which one is in `providers.py`."""
 
-import base64
 import json
-import logging
 import re
 from pathlib import Path
 from typing import Any
 
-import openai
-from openai import OpenAI
-from openai.types.responses import ResponseInputMessageContentListParam
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
-from .errors import ImportFailure, TemporaryFailure
 from .model import (
     MAX_PARTS,
     Document,
@@ -23,10 +17,7 @@ from .model import (
     QuestionType,
     SimpleType,
 )
-
-SECONDS = 10 * 60
-MAX_OUTPUT_TOKENS = 64_000
-log = logging.getLogger(__name__)
+from .providers import Content, LanguageModel, Picture
 
 INSTRUCTIONS = r"""
 You transcribe exam papers into structured data. Most are Vietnamese; keep the language of the paper.
@@ -133,58 +124,25 @@ class Quoted(BaseModel):
     """For the question itself, then for each of its parts."""
 
 
-def _content(document: Document, folder: Path) -> ResponseInputMessageContentListParam:
-    content: ResponseInputMessageContentListParam = []
+def _content(document: Document, folder: Path) -> Content:
+    content: Content = []
     for page in document.pages:
         source = "read by text recognition, with mistakes" if page.scanned_accuracy else "from the file"
         if page.is_answers:
             source += ", of the separate file of answers"
         # JSON, so that nothing in the text can look like the end of the page.
         text = json.dumps("\n".join(line.text for line in page.lines), ensure_ascii=False)
-        content.append({"type": "input_text", "text": f"Page {page.number}, {source}: {text}"})
+        content.append(f"Page {page.number}, {source}: {text}")
         if page.image:
-            data = base64.b64encode((folder / page.image).read_bytes()).decode()
-            url = f"data:image/jpeg;base64,{data}"
-            content.append({"type": "input_image", "image_url": url, "detail": "high"})
+            content.append(Picture((folder / page.image).read_bytes()))
     return content
 
 
 def find_questions(
-    client: OpenAI, model: str, document: Document, folder: Path
+    model: LanguageModel, document: Document, folder: Path
 ) -> tuple[list[Quoted], ExtractedExam]:
-    try:
-        response = client.responses.parse(
-            model=model,
-            instructions=INSTRUCTIONS,
-            input=[{"role": "user", "content": _content(document, folder)}],
-            text_format=_Answer,
-            max_output_tokens=MAX_OUTPUT_TOKENS,
-            # OpenAI would otherwise keep the document for 30 days.
-            store=False,
-            timeout=SECONDS,
-        )
-    except ValidationError as error:
-        # The answer broke off in the middle, most likely because it reached the limit.
-        raise ImportFailure("tooLong") from error
-    except openai.RateLimitError as error:
-        if error.code == "insufficient_quota":
-            log.error("OpenAI: the account has no credit left")
-            raise ImportFailure("aiQuota") from error
-        raise TemporaryFailure from error
-    except (openai.APIConnectionError, openai.InternalServerError) as error:
-        raise TemporaryFailure from error
-    except openai.APIStatusError as error:
-        # A wrong key, a model that this account cannot use, or a request that it does not take.
-        log.error("OpenAI answered %s: %s", error.status_code, error.message)
-        raise ImportFailure("aiSetup") from error
-    if response.status == "incomplete":
-        raise ImportFailure("tooLong")
-    if response.output_parsed is None:
-        raise ImportFailure("aiRefused")
-    if response.usage:
-        log.info("OpenAI used %s + %s tokens", response.usage.input_tokens, response.usage.output_tokens)
+    answer = model.ask(INSTRUCTIONS, _content(document, folder), _Answer)
     last_page = document.pages[-1].number
-    answer = response.output_parsed
     return (
         [_to_quoted(question, last_page) for question in answer.questions],
         ExtractedExam(**answer.exam.model_dump()),

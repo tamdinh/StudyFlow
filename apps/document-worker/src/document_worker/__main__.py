@@ -6,10 +6,10 @@ import sys
 import time
 
 import psycopg
-from openai import OpenAI
 
 from .jobs import claim, connect
 from .pipeline import process
+from .providers import create_model
 from .settings import read_settings
 from .storage import Storage
 
@@ -20,7 +20,7 @@ log = logging.getLogger("document_worker")
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    # Each request to OpenAI would be a line of its own.
+    # Each request to a language model would be a line of its own.
     logging.getLogger("httpx2").setLevel(logging.WARNING)
     # Lets `process` put its document back before the container stops.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
@@ -33,8 +33,9 @@ def main() -> None:
             signal.pause()
         return
     storage = Storage(settings.storage)
-    client = OpenAI(api_key=settings.openai_api_key) if settings.openai_api_key else None
-    log.info("Ready, finding questions %s", f"with {settings.openai_model}" if client else "by rules")
+    model = create_model(settings.ai) if settings.ai else None
+    how = f"with {settings.ai.model} of {settings.ai.provider}" if settings.ai else "by rules"
+    log.info("Ready, finding questions %s", how)
 
     while True:
         try:
@@ -45,7 +46,7 @@ def main() -> None:
                         if is_once:
                             return
                         time.sleep(POLL_SECONDS)
-                    elif not process(connection, storage, settings, client, job) and not is_once:
+                    elif not process(connection, storage, model, job) and not is_once:
                         time.sleep(RETRY_SECONDS)
         except psycopg.OperationalError as error:
             if is_once:

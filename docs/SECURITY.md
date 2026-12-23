@@ -50,9 +50,12 @@ allows it.
 - **Text in a document that addresses the AI.** The model has no tools and no access to anything: all it can do
   is return questions, in a fixed structure. An answer that the document does not state is dropped, and a
   person has to approve each question. Pictures are accepted only if they come from that document.
-- **OpenAI.** Used only if the worker has a key. Then the text and page pictures of imported documents go to
-  OpenAI, with the setting that it does not store them for later use. The upload page says so. Names, email
-  addresses and file names of our users are not sent.
+- **The AI provider.** Used only if the server's owner sets one up. Then the text and page pictures of
+  imported documents go to that company. The upload page says so. Names, email addresses and file names of our
+  users are not sent. What a company may do with them depends on its terms: OpenAI is asked not to store them,
+  OpenRouter is limited to companies that neither keep nor train with them, and for the others the terms of the
+  owner's account apply ([DEPLOYMENT.md](DEPLOYMENT.md#6-ai-optional)). The key is only in the worker, and not
+  in the process that opens files.
 - **Question content.** Stored as structured data, never as HTML. KaTeX draws formulas without `trust`,
   so a formula cannot add links or scripts.
 - **Audit log.** Database triggers record changes to accounts, families, students, questions, exams,
@@ -85,14 +88,14 @@ allows it.
 
 ## Not in place yet
 
-| Gap                                                                                                                        | When                                           |
-| -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| In student mode, someone with developer tools can still reach a parent's other data and password through Supabase's API    | Before launch                                  |
-| A password saved in the browser opens the parent's pages                                                                   | Tell parents; the browser decides              |
-| Email service, see DEPLOYMENT.md                                                                                           | Before others register                         |
-| Pictures uploaded but never used in a question stay stored                                                                 | When storage use matters                       |
-| Rate limits on uploading pictures                                                                                          | Before many people use it                      |
-| A limit on the cost of OpenAI for all users together. Registration is open, and each account may import 20 documents a day | Set a budget at OpenAI when you create the key |
-| A virus scan of imported documents. Only their owner can download them                                                     | When documents are shared                      |
-| Content-Security-Policy                                                                                                    | Before launch; needs the editors first         |
-| Database backups and a restore test                                                                                        | Before real student data                       |
+| Gap                                                                                                                     | When                                      |
+| ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| In student mode, someone with developer tools can still reach a parent's other data and password through Supabase's API | Before launch                             |
+| A password saved in the browser opens the parent's pages                                                                | Tell parents; the browser decides         |
+| Email service, see DEPLOYMENT.md                                                                                        | Before others register                    |
+| Pictures uploaded but never used in a question stay stored                                                              | When storage use matters                  |
+| Rate limits on uploading pictures                                                                                       | Before many people use it                 |
+| A limit on the cost of AI for all users together. Registration is open, and each account may import 20 documents a day  | Set a budget at the provider with the key |
+| A virus scan of imported documents. Only their owner can download them                                                  | When documents are shared                 |
+| Content-Security-Policy                                                                                                 | Before launch; needs the editors first    |
+| Database backups and a restore test                                                                                     | Before real student data                  |

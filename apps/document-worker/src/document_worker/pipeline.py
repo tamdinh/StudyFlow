@@ -6,15 +6,13 @@ import tempfile
 import uuid
 from pathlib import Path
 
-from openai import OpenAI
-
 from . import ai, check, exam, rules
 from .errors import ImportFailure, TemporaryFailure
 from .jobs import MAX_ATTEMPTS, Connection, Job, Result, StoredFile, fail, finish, release
 from .model import Document, ExtractedExam, FoundQuestion
+from .providers import LanguageModel
 from .reading.pdf import MAX_PAGES
 from .sandbox import read_document
-from .settings import Settings
 from .storage import Storage
 from .words import words_of
 
@@ -60,16 +58,16 @@ def _read_answers(job: Job, storage: Storage, folder: Path) -> Document | None:
 
 
 def analyse(
-    document: Document, folder: Path, settings: Settings, client: OpenAI | None
+    document: Document, folder: Path, model: LanguageModel | None
 ) -> tuple[list[FoundQuestion], ExtractedExam]:
     exam_pages = [page for page in document.pages if not page.is_answers]
     has_pictures = any(page.image for page in exam_pages)
     if not any(words_of(line.text) for page in exam_pages for line in page.lines) and not (
-        client and has_pictures
+        model and has_pictures
     ):
         raise ImportFailure("noText")
-    if client:
-        quoted, stated = ai.find_questions(client, settings.openai_model, document, folder)
+    if model:
+        quoted, stated = ai.find_questions(model, document, folder)
         for each in quoted:
             check.verify_answers(each, document)
         found = [each.found for each in quoted]
@@ -85,7 +83,7 @@ def analyse(
     ):
         raise ImportFailure("tooLong")
     for question in found:
-        check.judge(question, document, by_model=client is not None)
+        check.judge(question, document, by_model=model is not None)
     return found, about
 
 
@@ -141,8 +139,7 @@ def _store(connection: Connection, storage: Storage, job: Job, result: Result) -
 def process(
     connection: Connection,
     storage: Storage,
-    settings: Settings,
-    client: OpenAI | None,
+    model: LanguageModel | None,
     job: Job,
 ) -> bool:
     """False when a service did not answer, so that the caller waits a little."""
@@ -155,10 +152,10 @@ def process(
             document = read_document(job.file_type, source, folder)
             if answers := _read_answers(job, storage, folder / "answers"):
                 document = add_answers(document, answers)
-            found, about = analyse(document, folder, settings, client)
+            found, about = analyse(document, folder, model)
             result = Result(
-                method="ai" if client else "rules",
-                model=settings.openai_model if client else None,
+                method="ai" if model else "rules",
+                model=model.name if model else None,
                 pages=document.pages,
                 questions=found,
                 exam=about,

@@ -3,7 +3,15 @@
 import os
 from dataclasses import dataclass
 
-DEFAULT_MODEL = "gpt-6.1-terra"
+# For each provider: the variable with its key, and the model to use when AI_MODEL does not name one.
+PROVIDERS: dict[str, tuple[str, str | None]] = {
+    "openai": ("OPENAI_API_KEY", "gpt-6.1-terra"),
+    "anthropic": ("ANTHROPIC_API_KEY", "claude-opus-5-6"),
+    "gemini": ("GEMINI_API_KEY", "gemini-4-hydrogen"),
+    "openrouter": ("OPENROUTER_API_KEY", None),
+    # Any other service with OpenAI's Chat Completions API, at AI_BASE_URL.
+    "compatible": ("AI_API_KEY", None),
+}
 
 
 @dataclass(frozen=True)
@@ -15,13 +23,44 @@ class StorageSettings:
 
 
 @dataclass(frozen=True)
+class AiSettings:
+    provider: str
+    api_key: str
+    model: str
+    base_url: str | None = None
+    """None: the provider's own address."""
+
+
+@dataclass(frozen=True)
 class Settings:
     database_url: str
     storage: StorageSettings | None
     """None when file storage is not set up. Then nobody can upload a document either."""
-    openai_api_key: str | None
+    ai: AiSettings | None
     """None: questions are found by rules."""
-    openai_model: str
+
+
+def _read_ai(env: dict[str, str]) -> AiSettings | None:
+    # A server that was set up before there was a choice has only OPENAI_API_KEY.
+    provider = env.get("AI_PROVIDER", "").lower() or ("openai" if "OPENAI_API_KEY" in env else "")
+    if not provider:
+        return None
+    if provider not in PROVIDERS:
+        raise SystemExit(f"AI_PROVIDER has to be one of: {', '.join(PROVIDERS)}")
+    key_name, default_model = PROVIDERS[provider]
+    base_url = None
+    if provider == "compatible":
+        base_url = env.get("AI_BASE_URL")
+        if not base_url:
+            raise SystemExit("AI_BASE_URL is missing, which AI_PROVIDER=compatible needs")
+    elif key_name not in env:
+        raise SystemExit(f"{key_name} is missing, which AI_PROVIDER={provider} needs")
+    old_name = env.get("OPENAI_MODEL") if provider == "openai" else None
+    model = env.get("AI_MODEL") or old_name or default_model
+    if not model:
+        raise SystemExit(f"AI_MODEL is missing, which AI_PROVIDER={provider} needs")
+    # A server of one's own may ask for no key, but the client library wants some text.
+    return AiSettings(provider, env.get(key_name, "none"), model, base_url)
 
 
 def read_settings() -> Settings:
@@ -36,6 +75,5 @@ def read_settings() -> Settings:
     return Settings(
         database_url=env["DATABASE_URL"],
         storage=None if missing else StorageSettings(*(env[name] for name in names)),
-        openai_api_key=env.get("OPENAI_API_KEY"),
-        openai_model=env.get("OPENAI_MODEL", DEFAULT_MODEL),
+        ai=_read_ai(env),
     )

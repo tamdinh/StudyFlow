@@ -91,7 +91,8 @@ Decided on 2026-12-22: Tesseract reads scanned pages, not PaddleOCR. See
 - Text, tables, pictures, fractions and Word formulas from the file; text recognition for scanned pages.
 - Photos: the sheet is cut out, turned upright, straightened and evenly lit before it is read. Several photos
   chosen together become one document. Pages with two columns, drawings in scans, and options that are drawings.
-- Finding questions, options, answers, points and explanations with OpenAI, or with rules when there is no key.
+- Finding questions, options, answers, points and explanations with AI (OpenAI, Anthropic, Gemini,
+  OpenRouter or a compatible service), or with rules when none is set up.
 - Checks against the document: answers that it does not state are dropped, and doubts are shown.
 - Review beside the original: a frame around the source of each question, editing, another type, approving
   and rejecting. One button approves all questions that are complete, after asking. Only
@@ -104,7 +105,7 @@ Decided on 2026-12-22: Tesseract reads scanned pages, not PaddleOCR. See
 - A draft exam of the document, if wanted, with the title, subject, grade, time and instructions that it
   prints. Approved questions join it in order.
 
-Tested with an imitation of OpenAI only. Downloads were tested with a server on the same machine; the real
+The AI providers are tested with imitations only. Downloads were tested with a server on the same machine; the real
 Google Drive and Dropbox still have to be tried. How well the real model reads real exams has to be tried
 with a key.
 
@@ -115,7 +116,7 @@ Not built:
   exams makes one draft.
 - Old Word files (.doc). Save them as DOCX.
 - Pictures of the pages of a Word file. Its text is shown instead.
-- Without OpenAI: reading passages as one question with parts, and in photos all formulas except simple
+- Without AI: reading passages as one question with parts, and in photos all formulas except simple
   fractions. "÷" is often read as "+" there. In PDF files, fractions, roots and lines above letters work.
 - Formulas made with MathType in Word files.
 

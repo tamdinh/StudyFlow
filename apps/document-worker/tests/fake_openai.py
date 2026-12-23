@@ -1,4 +1,4 @@
-"""A server on this machine that answers like OpenAI, so that the real client library is tested."""
+"""A server on this machine that answers like a language model, so that the real client libraries are tested."""
 
 import json
 import threading
@@ -37,16 +37,17 @@ def answer(
 
 
 @contextmanager
-def fake_openai(status: int, body: dict[str, Any]) -> Iterator[tuple[str, list[dict[str, Any]]]]:
-    """Gives its address, and the requests that it received."""
+def fake_openai(status: int, body: dict[str, Any] | str) -> Iterator[tuple[str, list[dict[str, Any]]]]:
+    """Gives its address, and the requests that it received. A text as `body` is a stream of events."""
     requests: list[dict[str, Any]] = []
 
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self) -> None:
             requests.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
-            content = json.dumps(body).encode()
+            is_stream = isinstance(body, str)
+            content = (body if is_stream else json.dumps(body)).encode()
             self.send_response(status)
-            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Type", "text/event-stream" if is_stream else "application/json")
             self.send_header("Content-Length", str(len(content)))
             self.end_headers()
             self.wfile.write(content)

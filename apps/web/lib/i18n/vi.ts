@@ -795,7 +795,7 @@ export const vi = {
     fileHint:
       "Tối đa 20 MB và 30 trang. Ảnh HEIC của iPhone cũng được. Đề nhiều trang: chọn tất cả ảnh cùng lúc. Chụp thẳng, đủ sáng và rõ cả trang để đọc chính xác hơn. Tệp .doc cũ: hãy lưu thành .docx.",
     privacy:
-      "Nếu máy chủ dùng OpenAI để đọc đề, nội dung tài liệu sẽ được gửi đến OpenAI. Đừng tải lên tài liệu có thông tin riêng của học sinh.",
+      "Nếu máy chủ dùng AI để đọc đề, nội dung tài liệu sẽ được gửi đến nhà cung cấp AI do người quản lý máy chủ chọn (ví dụ OpenAI, Anthropic, Google Gemini hoặc OpenRouter). Đừng tải lên tài liệu có thông tin riêng của học sinh.",
     pageOrder: "Thứ tự các trang, theo tên tệp:",
     onlyPhotosTogether: "Chỉ có thể chọn nhiều tệp cùng lúc khi tất cả đều là ảnh.",
     details: "Áp dụng cho mọi câu hỏi",
@@ -843,9 +843,10 @@ export const vi = {
       noQuestions: "Không tìm thấy câu hỏi nào trong tài liệu.",
       tooLong: "Tài liệu quá dài. Hãy tách thành nhiều tệp nhỏ hơn.",
       timeout: "Đọc tài liệu mất quá nhiều thời gian. Hãy tách thành nhiều tệp nhỏ hơn.",
-      aiSetup: "Cài đặt OpenAI trên máy chủ chưa đúng. Hãy kiểm tra khóa và tên mô hình.",
-      aiQuota: "Tài khoản OpenAI đã hết tiền.",
-      aiRefused: "OpenAI từ chối đọc tài liệu này.",
+      aiSetup: "Cài đặt AI trên máy chủ chưa đúng. Hãy kiểm tra nhà cung cấp, khóa và tên mô hình.",
+      aiQuota: "Tài khoản ở nhà cung cấp AI đã hết tiền.",
+      aiRefused: "Dịch vụ AI từ chối đọc tài liệu này.",
+      aiAnswer: "Mô hình AI trả lời không đúng định dạng. Hãy thử lại, hoặc chọn mô hình khác.",
       unavailable: "Dịch vụ cần thiết không trả lời. Hãy thử lại sau.",
     },
     retry: "Thử lại",

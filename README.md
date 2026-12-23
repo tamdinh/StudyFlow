@@ -63,8 +63,8 @@ Locally they live in `.env` at the root; when hosted, set them in Dokploy.
 | `MIGRATION_DATABASE_URL`                   | Optional, secret | For `db:migrate` only: session pooler or direct connection, port 5432            |
 | `R2_ENDPOINT`, `R2_BUCKET`                 | Optional         | File storage for pictures and imported documents. All four `R2_` values, or none |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Optional, secret | See [DEPLOYMENT.md](docs/DEPLOYMENT.md)                                          |
-| `OPENAI_API_KEY`                           | Optional, secret | Document worker only. Without it, simple rules find the questions                |
-| `OPENAI_MODEL`                             | Optional         | Document worker only. `gpt-6.1-terra` by default                                 |
+| `AI_PROVIDER`, `AI_MODEL`                  | Optional         | Document worker only. Which AI finds questions; without any, simple rules do     |
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, ... | Optional, secret | Document worker only. See [DEPLOYMENT.md](docs/DEPLOYMENT.md#6-ai-optional)      |
 
 The `NEXT_PUBLIC_` values are compiled into the bundle, so each environment needs its own build.
 
