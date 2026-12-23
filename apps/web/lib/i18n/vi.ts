@@ -9,9 +9,7 @@ export const vi = {
   nav: {
     label: "Điều hướng chính",
     phoneLabel: "Lối tắt",
-    dashboard: "Con của bạn",
     family: "Gia đình",
-    questions: "Câu hỏi",
     exams: "Kho đề",
     results: "Kết quả của con",
     capture: "Chụp đề",
@@ -120,17 +118,6 @@ export const vi = {
     saved: "Đã lưu thay đổi.",
     cancel: "Hủy",
   },
-  dashboard: {
-    title: "Tổng quan",
-    greeting: (name: string) => `Xin chào, ${name}`,
-    children: "Hồ sơ của các con",
-    addChild: "Thêm hồ sơ học sinh",
-    noChildren: "Chưa có hồ sơ nào",
-    noChildrenHint:
-      "Mỗi con có một hồ sơ riêng. Con không cần email: con học ngay từ tài khoản của bạn.",
-    openLearn: "Mở trang học",
-    edit: "Sửa hồ sơ",
-  },
   students: {
     newTitle: "Thêm hồ sơ học sinh",
     editTitle: "Sửa hồ sơ học sinh",
@@ -186,6 +173,7 @@ export const vi = {
   },
   exams: {
     title: "Kho đề",
+    tabs: { exams: "Đề thi", questions: "Câu hỏi" },
     library: {
       upload: "Tải đề lên",
       filter: "Lọc theo môn",
@@ -462,7 +450,13 @@ export const vi = {
   },
   family: {
     title: "Gia đình",
-    none: "Gia đình của bạn được tạo khi bạn thêm hồ sơ học sinh đầu tiên.",
+    children: "Các con",
+    addChild: "Thêm hồ sơ học sinh",
+    noChildren: "Chưa có hồ sơ nào",
+    noChildrenHint:
+      "Mỗi con có một hồ sơ riêng. Con không cần email: con học ngay từ tài khoản của bạn.",
+    openLearn: "Mở trang học",
+    edit: "Sửa hồ sơ",
     adults: "Phụ huynh",
     owner: "Chủ gia đình",
     you: "Bạn",

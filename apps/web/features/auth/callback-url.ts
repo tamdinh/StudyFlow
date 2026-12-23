@@ -1,5 +1,5 @@
 export const callbackFlows = {
-  confirm: { success: "/dashboard", failure: "/login?notice=confirm-failed" },
+  confirm: { success: "/family", failure: "/login?notice=confirm-failed" },
   reset: { success: "/reset-password", failure: "/forgot-password?notice=reset-failed" },
 } as const;
 

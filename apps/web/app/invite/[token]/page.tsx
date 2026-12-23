@@ -59,8 +59,8 @@ async function Offer({ token, claims }: { token: string; claims: UserClaims }) {
 function Unusable() {
   return (
     <PageMessage title={invite.title} description={invite.failures.invalid}>
-      <Link href="/dashboard" className={buttonVariants({ className: "self-start" })}>
-        {nav.dashboard}
+      <Link href="/family" className={buttonVariants({ className: "self-start" })}>
+        {nav.family}
       </Link>
     </PageMessage>
   );

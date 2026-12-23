@@ -18,7 +18,7 @@ export default async function NewStudentPage({ searchParams }: PageProps<"/stude
         save={createStudentAction.bind(null, typeof family === "string" ? family : undefined)}
         submitLabel={students.create}
         nameLabel={fields.studentName}
-        returnTo="/dashboard"
+        returnTo="/family"
       />
     </div>
   );

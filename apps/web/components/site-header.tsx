@@ -64,7 +64,7 @@ export function PhoneBar() {
       aria-label={nav.phoneLabel}
       className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 border-t bg-card px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden"
     >
-      <NavLink href="/exams" className={barClass}>
+      <NavLink href="/exams" also={["/questions", "/curriculum"]} className={barClass}>
         <Library aria-hidden />
         {nav.exams}
       </NavLink>

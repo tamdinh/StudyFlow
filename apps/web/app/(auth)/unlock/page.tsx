@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: text.unlock };
 /** The way out for a parent who handed their login to a child. */
 export default async function UnlockPage() {
   const { claims, studentMode } = await requireLogin();
-  if (!studentMode) redirect("/dashboard");
+  if (!studentMode) redirect("/family");
   return (
     <AuthCard title={text.unlockTitle} description={text.unlockHint}>
       <UnlockForm email={typeof claims.email === "string" ? claims.email : ""} />

@@ -51,7 +51,7 @@ export default async function StudentPage({ params }: PageProps<"/learn/[student
               hint={modeText.handOverHint}
               action={handOverAction.bind(null, student.id)}
             />
-            <Link href="/dashboard" className={buttonVariants({ size: "sm", variant: "outline" })}>
+            <Link href="/family" className={buttonVariants({ size: "sm", variant: "outline" })}>
               {learn.back}
             </Link>
           </div>

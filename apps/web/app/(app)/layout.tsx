@@ -19,11 +19,14 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     : !isParent
       ? [{ href: "/learn", label: nav.learn }, account]
       : [
-          { href: "/exams", label: nav.exams, also: ["/imports"], main: true },
+          {
+            href: "/exams",
+            label: nav.exams,
+            also: ["/imports", "/questions", "/curriculum"],
+            main: true,
+          },
           { href: "/results", label: nav.results, main: true },
-          { href: "/dashboard", label: nav.dashboard, also: ["/students", "/learn"] },
-          { href: "/questions", label: nav.questions, also: ["/curriculum"] },
-          { href: "/family", label: nav.family },
+          { href: "/family", label: nav.family, also: ["/students", "/learn"] },
           account,
         ];
   return (

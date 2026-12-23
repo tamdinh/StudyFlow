@@ -24,6 +24,9 @@ const nextConfig: NextConfig = {
   // With a proxy.ts, Next.js cuts every request body at 10 MB unless told otherwise. Documents may have
   // 20 MB: see MAX_DOCUMENT_BYTES.
   experimental: { proxyClientMaxBodySize: "21mb" },
+  // The children's profiles used to have their own page, which people may have saved.
+  redirects: () =>
+    Promise.resolve([{ source: "/dashboard", destination: "/family", permanent: false }]),
   headers: () => Promise.resolve([{ source: "/:path*", headers: securityHeaders }]),
 };
 
