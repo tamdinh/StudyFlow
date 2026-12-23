@@ -1,6 +1,10 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createDatabase, withUserContext } from "@studyflow/database";
-import { invitations, studentProfiles } from "@studyflow/database/schema";
+import {
+  invitations,
+  studentProfiles,
+  teacherStudentRelationships,
+} from "@studyflow/database/schema";
 import type { UserClaims } from "@studyflow/validation/user-claims";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
@@ -10,20 +14,13 @@ import {
   removeParent,
   removeStudentFromFamily,
 } from "@/services/families";
-import { deleteAccount, getProfile } from "@/services/identity";
+import { deleteAccount, getProfile, updateAdultAccount } from "@/services/identity";
 import {
   createFamilyStudent,
   getOwnStudent,
   getStudent,
   listFamilyStudents,
 } from "@/services/students";
-import {
-  addToGroup,
-  createGroup,
-  endTeaching,
-  getTeaching,
-  listTeachers,
-} from "@/services/teaching";
 import { localDatabaseUrl } from "../../../../packages/database/test/local-database.ts";
 import {
   acceptInvitation,
@@ -81,11 +78,11 @@ describe("inviting a parent", () => {
     expect(await findInvitation(db, second, token)).toEqual({
       kind: "family_parent",
       inviterName: "Lan",
-      targetName: "Gia đình Lan",
+      familyName: "Gia đình Lan",
     });
 
     const results = await Promise.all(
-      [second, third].map((user) => acceptInvitation(db, user, token, null)),
+      [second, third].map((user) => acceptInvitation(db, user, token)),
     );
     expect(results.sort()).toEqual(["accepted", "invalid"]);
     const [joined, refused] = (await getStudent(db, second, childId))
@@ -129,13 +126,13 @@ describe("inviting a parent", () => {
       .set({ expiresAt: new Date(Date.now() - 1000) })
       .where(eq(invitations.familyId, familyId));
 
-    await acceptInvitation(db, second, await createInvitation(db, parent, target), null);
+    await acceptInvitation(db, second, await createInvitation(db, parent, target));
     const orphaned = await createInvitation(db, second, target);
     await removeParent(db, second, familyId, second.sub);
 
     for (const token of [revoked, expired, orphaned, "unknown"]) {
       expect(await findInvitation(db, invitee, token)).toBeNull();
-      expect(await acceptInvitation(db, invitee, token, null)).toBe("invalid");
+      expect(await acceptInvitation(db, invitee, token)).toBe("invalid");
     }
   });
 
@@ -148,14 +145,14 @@ describe("inviting a parent", () => {
 
     const student = await register("student", "Minh");
     const token = await createInvitation(db, parent, target);
-    expect(await acceptInvitation(db, student, token, null)).toBe("wrong_account");
+    expect(await acceptInvitation(db, student, token)).toBe("wrong_account");
   });
 
   it("passes the family on when its owner deletes their account", async () => {
     const { parent, childId, familyId } = await familyOf("Lan");
     const second = await register("parent", "Hùng");
     const token = await createInvitation(db, parent, { kind: "family_parent", familyId });
-    await acceptInvitation(db, second, token, null);
+    await acceptInvitation(db, second, token);
     await deleteAccount(db, parent);
     expect(await getProfile(db, parent)).toBeNull();
     expect(await listFamilies(db, second)).toMatchObject([
@@ -174,21 +171,19 @@ describe("inviting a student who has a login", () => {
     const invite = (from: UserClaims, id: string) =>
       createInvitation(db, from, { kind: "family_student", familyId: id });
 
-    expect(await acceptInvitation(db, other.parent, await invite(parent, familyId), null)).toBe(
+    expect(await acceptInvitation(db, other.parent, await invite(parent, familyId))).toBe(
       "wrong_account",
     );
-    expect(await acceptInvitation(db, student, await invite(parent, familyId), null)).toBe(
-      "accepted",
-    );
+    expect(await acceptInvitation(db, student, await invite(parent, familyId))).toBe("accepted");
     expect(await getOwnStudentFamilyName(db, student)).toBe("Gia đình Lan");
     expect(await getStudent(db, parent, own.id)).not.toBeNull();
     // Being in the family does not show the student the other children.
     expect(
       await withUserContext(db, student, (tx) => tx.select().from(studentProfiles)),
     ).toHaveLength(1);
-    expect(
-      await acceptInvitation(db, student, await invite(other.parent, other.familyId), null),
-    ).toBe("has_family");
+    expect(await acceptInvitation(db, student, await invite(other.parent, other.familyId))).toBe(
+      "has_family",
+    );
 
     expect(await removeStudentFromFamily(db, other.parent, own.id)).toBe(false);
     expect(await removeStudentFromFamily(db, student, own.id)).toBe(true);
@@ -197,53 +192,44 @@ describe("inviting a student who has a login", () => {
   });
 });
 
-describe("inviting students as a teacher", () => {
-  it("shows the teacher only the students who accepted, and only to read", async () => {
+describe("a teacher from before the platform was for families only", () => {
+  it("sees no linked student, and their open link no longer works", async () => {
     const teacher = await register("teacher", "Hoa");
     const { parent, childId } = await familyOf("Lan");
-    const siblingId = await addChild(parent, "Bình");
-    const student = await register("student", "Minh");
-    const ownId = (await getOwnStudent(db, student))!.id;
-    await createGroup(db, teacher, "Toán 5");
-    const groupId = (await getTeaching(db, teacher)).groups[0]!.id;
-    const token = await createInvitation(db, teacher, { kind: "teacher", groupId });
-
-    // One link serves a whole class, but only for students the person answers for.
-    expect(await acceptInvitation(db, parent, token, childId)).toBe("accepted");
-    expect(await acceptInvitation(db, student, token, ownId)).toBe("accepted");
-    expect(await acceptInvitation(db, student, token, siblingId)).toBe("wrong_account");
-    expect(await acceptInvitation(db, parent, token, null)).toBe("wrong_account");
-
-    const teaching = await getTeaching(db, teacher);
-    expect(teaching.students.map(({ id }) => id).sort()).toEqual([childId, ownId].sort());
-    expect(teaching.groups[0]!.studentIds.sort()).toEqual([childId, ownId].sort());
-    expect(await listTeachers(db, parent, childId)).toEqual([
-      { id: teacher.sub, displayName: "Hoa" },
-    ]);
-
-    // A linked student is not one of the teacher's own children.
-    expect(await getStudent(db, teacher, childId)).toBeNull();
-    expect(await listFamilyStudents(db, teacher)).toEqual([]);
-    const changed = await withUserContext(db, teacher, (tx) =>
-      tx
-        .update(studentProfiles)
-        .set({ displayName: "forged" })
-        .where(eq(studentProfiles.id, childId))
-        .returning({ id: studentProfiles.id }),
+    await db
+      .insert(teacherStudentRelationships)
+      .values({ teacherId: teacher.sub, studentId: childId });
+    expect(await withUserContext(db, teacher, (tx) => tx.select().from(studentProfiles))).toEqual(
+      [],
     );
-    expect(changed).toEqual([]);
-    expect(await isRefused(addToGroup(db, teacher, groupId, siblingId))).toBe(true);
 
-    // Another teacher sees nothing and can touch nothing.
-    const other = await register("teacher", "Tuấn");
-    expect(await getTeaching(db, other)).toEqual({ students: [], groups: [] });
-    expect(await isRefused(addToGroup(db, other, groupId, siblingId))).toBe(true);
-    expect(await isRefused(createInvitation(db, other, { kind: "teacher", groupId }))).toBe(true);
-    expect(await endTeaching(db, other, teacher.sub, childId)).toBe(false);
+    const token = "teacher-link";
+    await db.insert(invitations).values({
+      kind: "teacher",
+      createdBy: teacher.sub,
+      tokenHash: createHash("sha256").update(token).digest("hex"),
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    expect(await listOpenInvitations(db, teacher)).toEqual([]);
+    expect(await findInvitation(db, parent, token)).toBeNull();
+    expect(await acceptInvitation(db, parent, token)).toBe("invalid");
+    // Not even for someone who calls the database function themselves.
+    const [row] = await withUserContext(db, parent, (tx) =>
+      tx.execute<{ result: string }>(sql`
+        select app_private.accept_invitation(
+          encode(sha256(${token}::bytea), 'hex'), ${childId}::uuid) as result`),
+    );
+    expect(row!.result).toBe("invalid");
+  });
 
-    expect(await endTeaching(db, parent, teacher.sub, childId)).toBe(true);
-    const after = await getTeaching(db, teacher);
-    expect(after.students.map(({ id }) => id)).toEqual([ownId]);
-    expect(after.groups[0]!.studentIds).toEqual([ownId]);
+  it("can use the platform as a parent, without losing the old role", async () => {
+    const teacher = await register("teacher", "Hoa");
+    await updateAdultAccount(db, teacher, { displayName: "Hoa Lê" });
+    const childId = await addChild(teacher, "An");
+    expect(await getStudent(db, teacher, childId)).toMatchObject({ displayName: "An" });
+    expect(await getProfile(db, teacher)).toMatchObject({
+      displayName: "Hoa Lê",
+      roles: ["teacher"],
+    });
   });
 });

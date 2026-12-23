@@ -36,7 +36,7 @@ const { db, close } = createDatabase(localDatabaseUrl(), { maxConnections: 5 });
 const users: string[] = [];
 const pdf = new TextEncoder().encode("%PDF-1.7\n");
 
-async function register(role = "teacher"): Promise<UserClaims> {
+async function register(role = "parent"): Promise<UserClaims> {
   const id = randomUUID();
   users.push(id);
   await db.execute(sql`
@@ -149,18 +149,18 @@ afterAll(async () => {
 
 describe("uploading", () => {
   it("keeps the original and queues it", async () => {
-    const teacher = await register();
+    const parent = await register();
     const { files, storage } = memoryStorage();
-    const id = await uploaded(teacher, storage);
-    expect(await getImport(db, teacher, id)).toMatchObject({
+    const id = await uploaded(parent, storage);
+    expect(await getImport(db, parent, id)).toMatchObject({
       fileName: "Đề giữa kỳ.pdf",
       status: "queued",
       questions: [],
     });
-    const key = `document-imports/${teacher.sub}/${id}/original`;
+    const key = `document-imports/${parent.sub}/${id}/original`;
     expect([...files]).toEqual([key]);
-    expect(await getImportFileLink(db, storage, teacher, id)).toBe(`https://files.example/${key}`);
-    expect(await getImportFileLink(db, storage, teacher, id, 1)).toBeNull();
+    expect(await getImportFileLink(db, storage, parent, id)).toBe(`https://files.example/${key}`);
+    expect(await getImportFileLink(db, storage, parent, id, 1)).toBeNull();
   });
 
   it("refuses other kinds of files, whatever their name", async () => {
@@ -171,14 +171,14 @@ describe("uploading", () => {
   });
 
   it("limits the documents of a day, also when some are deleted or arrive together", async () => {
-    const teacher = await register();
+    const parent = await register();
     const { files, storage } = memoryStorage();
     for (let index = 0; index < MAX_IMPORTS_PER_DAY - 1; index++) {
-      const id = await uploaded(teacher, storage);
-      expect(await deleteImport(db, storage, teacher, id)).toBe(true);
+      const id = await uploaded(parent, storage);
+      expect(await deleteImport(db, storage, parent, id)).toBe(true);
     }
     expect(files.size).toBe(0);
-    const last = await Promise.all([1, 2, 3].map(() => upload(teacher, storage)));
+    const last = await Promise.all([1, 2, 3].map(() => upload(parent, storage)));
     expect(last.filter((result) => "id" in result)).toHaveLength(1);
     expect(last.filter((result) => "error" in result && result.error === "tooMany")).toHaveLength(
       2,
@@ -189,93 +189,93 @@ describe("uploading", () => {
 
 describe("review", () => {
   it("puts nothing in the question bank until its owner approves it, and then only once", async () => {
-    const teacher = await register();
-    const { importId, ids } = await ready(teacher, found());
-    expect(await questionCount(teacher)).toBe(0);
+    const parent = await register();
+    const { importId, ids } = await ready(parent, found());
+    expect(await questionCount(parent)).toBe(0);
 
     // Two clicks at the same time.
-    const results = await Promise.all([1, 2].map(() => approveFoundQuestion(db, teacher, ids[0]!)));
+    const results = await Promise.all([1, 2].map(() => approveFoundQuestion(db, parent, ids[0]!)));
     const approved = results.filter((result) => result !== null);
     expect(approved).toHaveLength(1);
-    expect(await questionCount(teacher)).toBe(1);
+    expect(await questionCount(parent)).toBe(1);
 
     const { questionId } = approved[0] as { questionId: string };
-    expect(await getQuestion(db, teacher, questionId)).toMatchObject({
+    expect(await getQuestion(db, parent, questionId)).toMatchObject({
       status: "published",
       source: "Đề giữa kỳ.pdf, trang 1",
       score: 0.5,
       tags: ["giữa kỳ"],
     });
-    const { questions: reviewed } = (await getImport(db, teacher, importId))!;
+    const { questions: reviewed } = (await getImport(db, parent, importId))!;
     expect(reviewed).toMatchObject([{ status: "approved", questionId }]);
     // Approving is final.
-    expect(await setRejected(db, teacher, ids[0]!, true)).toBe(false);
-    expect(await saveFoundQuestion(db, teacher, ids[0]!, reviewed[0]!.input)).toBe(false);
+    expect(await setRejected(db, parent, ids[0]!, true)).toBe(false);
+    expect(await saveFoundQuestion(db, parent, ids[0]!, reviewed[0]!.input)).toBe(false);
   });
 
   it("does not approve a question without an answer until someone gives one", async () => {
-    const teacher = await register();
-    const { importId, ids } = await ready(teacher, found({ answers: [] }));
+    const parent = await register();
+    const { importId, ids } = await ready(parent, found({ answers: [] }));
     const id = ids[0]!;
-    expect(await approveFoundQuestion(db, teacher, id)).toEqual({
+    expect(await approveFoundQuestion(db, parent, id)).toEqual({
       problems: [{ code: "noCorrectAnswer" }],
     });
-    expect(await questionCount(teacher)).toBe(0);
+    expect(await questionCount(parent)).toBe(0);
 
-    const { input } = (await getFoundQuestion(db, teacher, importId, id))!;
+    const { input } = (await getFoundQuestion(db, parent, importId, id))!;
     const { body } = input;
     if (body.content.type !== "single_choice" || body.answerKey.type !== "single_choice") {
       throw new Error("Another type");
     }
     const answerKey = { ...body.answerKey, correctOptionId: body.content.options[1]!.id };
     const edited = { ...input, body: { content: body.content, answerKey } };
-    expect(await saveFoundQuestion(db, teacher, id, edited)).toBe(true);
+    expect(await saveFoundQuestion(db, parent, id, edited)).toBe(true);
     // The worker's version is kept beside it.
     const [row] = await db.select().from(extractedQuestions).where(eq(extractedQuestions.id, id));
     expect(row!.data.answers).toEqual([]);
-    expect(await getFoundQuestion(db, teacher, importId, id)).toMatchObject({ problems: [] });
-    expect(await approveFoundQuestion(db, teacher, id)).toHaveProperty("questionId");
+    expect(await getFoundQuestion(db, parent, importId, id)).toMatchObject({ problems: [] });
+    expect(await approveFoundQuestion(db, parent, id)).toHaveProperty("questionId");
   });
 
   it("reads a question again as another type", async () => {
-    const teacher = await register();
-    const { importId, ids } = await ready(teacher, found());
-    const essay = await getFoundQuestion(db, teacher, importId, ids[0]!, "essay");
+    const parent = await register();
+    const { importId, ids } = await ready(parent, found());
+    const essay = await getFoundQuestion(db, parent, importId, ids[0]!, "essay");
     expect(essay!.input.body.content.type).toBe("essay");
   });
 
   it("rejects, and takes it back", async () => {
-    const teacher = await register();
-    const { importId, ids } = await ready(teacher, found());
+    const parent = await register();
+    const { importId, ids } = await ready(parent, found());
     const id = ids[0]!;
-    expect(await setRejected(db, teacher, id, false)).toBe(false);
-    expect(await setRejected(db, teacher, id, true)).toBe(true);
-    expect(await approveFoundQuestion(db, teacher, id)).toBeNull();
-    expect(await listImports(db, teacher)).toMatchObject([
+    expect(await setRejected(db, parent, id, false)).toBe(false);
+    expect(await setRejected(db, parent, id, true)).toBe(true);
+    expect(await approveFoundQuestion(db, parent, id)).toBeNull();
+    expect(await listImports(db, parent)).toMatchObject([
       { id: importId, rejected: 1, pending: 0 },
     ]);
-    expect(await setRejected(db, teacher, id, true)).toBe(false);
-    expect(await setRejected(db, teacher, id, false)).toBe(true);
-    expect(await approveFoundQuestion(db, teacher, id)).toHaveProperty("questionId");
+    expect(await setRejected(db, parent, id, true)).toBe(false);
+    expect(await setRejected(db, parent, id, false)).toBe(true);
+    expect(await approveFoundQuestion(db, parent, id)).toHaveProperty("questionId");
   });
 
   it("records who decided", async () => {
-    const teacher = await register();
-    const { ids } = await ready(teacher, found());
-    await approveFoundQuestion(db, teacher, ids[0]!);
+    const parent = await register();
+    const { ids } = await ready(parent, found());
+    await approveFoundQuestion(db, parent, ids[0]!);
     const entries = await db
       .select({ actorId: auditLog.actorId })
       .from(auditLog)
-      .where(and(eq(auditLog.tableName, "extracted_questions"), eq(auditLog.actorId, teacher.sub)));
+      .where(and(eq(auditLog.tableName, "extracted_questions"), eq(auditLog.actorId, parent.sub)));
     expect(entries.length).toBeGreaterThan(0);
   });
 });
 
 describe("failures and deleting", () => {
   it("tries a failed document again, but not without end", async () => {
-    const teacher = await register();
-    const id = await uploaded(teacher);
-    expect(await retryImport(db, teacher, id)).toBe(false);
+    const parent = await register();
+    const id = await uploaded(parent);
+    expect(await retryImport(db, parent, id)).toBe(false);
     const failNow = () =>
       db
         .update(documentImports)
@@ -283,42 +283,42 @@ describe("failures and deleting", () => {
         .where(eq(documentImports.id, id));
     for (let retry = 0; retry < MAX_RETRIES; retry++) {
       await failNow();
-      expect(await getImport(db, teacher, id)).toMatchObject({ canRetry: true });
-      expect(await retryImport(db, teacher, id)).toBe(true);
-      expect(await getImport(db, teacher, id)).toMatchObject({ status: "queued", errorCode: null });
+      expect(await getImport(db, parent, id)).toMatchObject({ canRetry: true });
+      expect(await retryImport(db, parent, id)).toBe(true);
+      expect(await getImport(db, parent, id)).toMatchObject({ status: "queued", errorCode: null });
     }
     await failNow();
-    expect(await getImport(db, teacher, id)).toMatchObject({ canRetry: false });
-    expect(await retryImport(db, teacher, id)).toBe(false);
+    expect(await getImport(db, parent, id)).toMatchObject({ canRetry: false });
+    expect(await retryImport(db, parent, id)).toBe(false);
   });
 
   it("deletes the document and its files, and keeps approved questions", async () => {
-    const teacher = await register();
+    const parent = await register();
     const { files, storage } = memoryStorage();
-    const importId = await uploaded(teacher, storage);
-    const ids = await finish(teacher, importId, [found(), found({ number: "2" })]);
-    files.add(`document-imports/${teacher.sub}/${importId}/1`);
+    const importId = await uploaded(parent, storage);
+    const ids = await finish(parent, importId, [found(), found({ number: "2" })]);
+    files.add(`document-imports/${parent.sub}/${importId}/1`);
     // What deleting the account would have to remove.
-    expect((await listStoredFiles(db, teacher)).sort()).toEqual([...files].sort());
+    expect((await listStoredFiles(db, parent)).sort()).toEqual([...files].sort());
 
-    const approved = await approveFoundQuestion(db, teacher, ids[0]!);
-    expect(await deleteImport(db, storage, teacher, importId)).toBe(true);
+    const approved = await approveFoundQuestion(db, parent, ids[0]!);
+    expect(await deleteImport(db, storage, parent, importId)).toBe(true);
     expect(files.size).toBe(0);
-    expect(await getImport(db, teacher, importId)).toBeNull();
+    expect(await getImport(db, parent, importId)).toBeNull();
     const { questionId } = approved as { questionId: string };
-    expect(await getQuestion(db, teacher, questionId)).toMatchObject({ status: "published" });
+    expect(await getQuestion(db, parent, questionId)).toMatchObject({ status: "published" });
   });
 });
 
 describe("other people", () => {
   it("see and change nothing", async () => {
-    const teacher = await register();
-    const { importId, ids } = await ready(teacher, found());
+    const parent = await register();
+    const { importId, ids } = await ready(parent, found());
     const id = ids[0]!;
     const { files, storage } = memoryStorage();
     files.add("kept");
-    const { input } = (await getFoundQuestion(db, teacher, importId, id))!;
-    for (const role of ["teacher", "parent", "student"]) {
+    const { input } = (await getFoundQuestion(db, parent, importId, id))!;
+    for (const role of ["parent", "student"]) {
       const other = await register(role);
       expect(await listImports(db, other)).toEqual([]);
       expect(await getImport(db, other, importId)).toBeNull();
@@ -335,16 +335,16 @@ describe("other people", () => {
         .where(eq(documentImports.id, importId));
       expect(await retryImport(db, other, importId)).toBe(false);
     }
-    expect(await getImport(db, teacher, importId)).toMatchObject({
+    expect(await getImport(db, parent, importId)).toMatchObject({
       questions: [{ status: "pending" }],
     });
   });
 
   it("cannot be impersonated, and the worker's records cannot be forged", async () => {
-    const teacher = await register();
-    const { importId, ids } = await ready(teacher, found());
+    const parent = await register();
+    const { importId, ids } = await ready(parent, found());
     const row = {
-      ownerId: teacher.sub,
+      ownerId: parent.sub,
       fileName: "a.pdf",
       fileType: "pdf" as const,
       byteSize: 1,
@@ -353,21 +353,21 @@ describe("other people", () => {
       details,
     };
     const attempts = [
-      withUserContext(db, teacher, (tx) => tx.insert(documentImports).values(row)),
-      withUserContext(db, teacher, (tx) =>
+      withUserContext(db, parent, (tx) => tx.insert(documentImports).values(row)),
+      withUserContext(db, parent, (tx) =>
         tx.update(documentImports).set({ storageKey: row.storageKey }),
       ),
-      withUserContext(db, teacher, (tx) =>
+      withUserContext(db, parent, (tx) =>
         tx.insert(documentImportPages).values({
           importId,
-          ownerId: teacher.sub,
+          ownerId: parent.sub,
           number: 2,
           text: "",
           isScanned: false,
           imageKey: row.storageKey,
         }),
       ),
-      withUserContext(db, teacher, (tx) =>
+      withUserContext(db, parent, (tx) =>
         tx
           .update(extractedQuestions)
           .set({ data: found({ answers: ["A"] }) })

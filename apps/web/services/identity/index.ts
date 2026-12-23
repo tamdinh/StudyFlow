@@ -22,10 +22,10 @@ export async function getProfile(db: Database, claims: UserClaims): Promise<Prof
 export async function updateAdultAccount(
   db: Database,
   claims: UserClaims,
-  { displayName, roles }: AdultAccountInput,
+  { displayName }: AdultAccountInput,
 ): Promise<void> {
   await withUserContext(db, claims, (tx) =>
-    tx.update(profiles).set({ displayName, roles }).where(eq(profiles.id, claims.sub)),
+    tx.update(profiles).set({ displayName }).where(eq(profiles.id, claims.sub)),
   );
 }
 

@@ -6,7 +6,7 @@ import { FormField } from "@/components/form-field";
 import { SubmitButton } from "@/components/submit-button";
 import { Alert } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
-import { groupSchema, type ActionResult } from "@/lib/form-schemas";
+import { nameSchema, type ActionResult } from "@/lib/form-schemas";
 import { getMessages } from "@/lib/i18n";
 
 type NameFormProps = {
@@ -22,7 +22,7 @@ type NameFormProps = {
 export function NameForm({ label, submitLabel, defaultName = "", save, onSaved }: NameFormProps) {
   const { form } = getMessages();
   const { register, handleSubmit, setError, reset, formState } = useForm({
-    resolver: zodResolver(groupSchema),
+    resolver: zodResolver(nameSchema),
     defaultValues: { name: defaultName },
   });
   const { errors, isSubmitting } = formState;

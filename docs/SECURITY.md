@@ -12,15 +12,15 @@ allows it.
   and claims, so RLS applies to Drizzle queries too. Tests cover isolation between two users, forged
   ownership, and that nothing leaks to the next user of a pooled connection.
 - **Access to children's data.** Only adults of the family, and the student if they have a login, can
-  change a student profile. They, and teachers whose invitation they accepted, can read it. Tests
-  cover other parents, teachers, students and visitors.
+  read or change a student profile. Links that teachers had before the platform was for families only give
+  no access. Tests cover other parents, such teachers, students and visitors.
 - **Invitations.** Access to a child starts only when someone accepts a link: a random token, valid for
-  seven days, stored as a hash. A family link works once; a teacher's link works for a whole class. A
-  link can be revoked, and stops working when its creator leaves the family. Either side can end the
+  seven days, stored as a hash. A link works once. It
+  can be revoked, and stops working when its creator leaves the family. Either side can end the
   access later.
 - **Account deletion.** Users delete their own account and data after entering their password again.
 - **Questions and answer keys.** Only the person who wrote a question can read or change it, in the
-  database too. Tests cover other teachers, parents and students, and references to other people's
+  database too. Tests cover other parents and students, and references to other people's
   subjects, curricula and pictures.
 - **Student mode.** A parent hands their login to a child, by a button or by starting an exam. That login
   then opens only the child's pages, and RLS hides questions, answer keys and exam contents from it, also
@@ -72,7 +72,7 @@ allows it.
   `getCurrentUser()` has to look at `studentMode` itself.
 - A table with something that a child must not see needs a restrictive policy with
   `app_private.in_student_mode()`.
-- Never grant access because of a role: anyone can register as a teacher.
+- Never grant access because of a role: anyone can register as a parent.
 - Nothing a client sends is trusted for scores, times, ownership or roles.
 - Answer keys never leave the server before results are released, including inside page data.
 - Secrets never get a `NEXT_PUBLIC_` name.

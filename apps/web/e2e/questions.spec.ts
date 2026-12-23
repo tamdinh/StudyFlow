@@ -41,8 +41,8 @@ function png(): Buffer {
   ]);
 }
 
-test("a teacher writes, publishes and revises a question with a formula", async ({ page }) => {
-  await register(page, "Giáo viên", "Cô Hoa");
+test("a parent writes, publishes and revises a question with a formula", async ({ page }) => {
+  await register(page, "Phụ huynh", "Cô Hoa");
   await page.getByRole("link", { name: "Câu hỏi", exact: true }).click();
   await expect(page.getByText("Chưa có câu hỏi nào")).toBeVisible();
   await startQuestion(page, "Một lựa chọn");
@@ -183,7 +183,7 @@ test("each type of question can be written and read back", async ({ page }) => {
 });
 
 test("a picture in a question is shown to its owner only", async ({ page, browser }) => {
-  await register(page, "Giáo viên", "Cô Hoa");
+  await register(page, "Phụ huynh", "Cô Hoa");
   await startQuestion(page, "Tự luận");
   await editor(page, "Đề bài").fill("Mô tả hình này.");
   await page.getByRole("button", { name: "Hình ảnh" }).first().click();
@@ -211,7 +211,7 @@ test("a picture in a question is shown to its owner only", async ({ page, browse
   const context = await browser.newContext();
   const other = await context.newPage();
   expect((await other.request.get(address)).status()).toBe(404);
-  await register(other, "Giáo viên", "Thầy Tuấn");
+  await register(other, "Phụ huynh", "Thầy Tuấn");
   expect((await other.request.get(address)).status()).toBe(404);
   const upload = { "content-type": "application/octet-stream" };
   const svg = Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'/>");
@@ -228,7 +228,7 @@ test("a picture in a question is shown to its owner only", async ({ page, browse
 test("questions come from a spreadsheet as drafts, after their mistakes are fixed", async ({
   page,
 }) => {
-  await register(page, "Giáo viên", "Cô Hoa");
+  await register(page, "Phụ huynh", "Cô Hoa");
   await page.goto("/questions/import");
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Tải bảng mẫu" }).click();
@@ -246,8 +246,8 @@ test("questions come from a spreadsheet as drafts, after their mistakes are fixe
   await expect(page.getByText("9 câu hỏi", { exact: true })).toBeVisible();
 });
 
-test("a teacher builds a curriculum and uses it", async ({ page }) => {
-  await register(page, "Giáo viên", "Cô Hoa");
+test("a parent builds a curriculum and uses it", async ({ page }) => {
+  await register(page, "Phụ huynh", "Cô Hoa");
   await page.goto("/curriculum");
   await page.getByLabel("Lớp", { exact: true }).selectOption("Lớp 3");
   await expect(page).toHaveURL(/grade=/);

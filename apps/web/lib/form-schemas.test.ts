@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { registerSchema } from "@/features/auth/schemas";
-import { adultAccountSchema, studentSchema } from "./form-schemas";
+import { studentSchema } from "./form-schemas";
 
 describe("studentSchema", () => {
   it("tidies the name", () => {
@@ -18,20 +18,6 @@ describe("studentSchema", () => {
     { displayName: "An", gradeLevel: 1.5 },
   ])("rejects $displayName in grade $gradeLevel", (student) => {
     expect(studentSchema.safeParse(student).success).toBe(false);
-  });
-});
-
-describe("adultAccountSchema", () => {
-  it("puts the roles in the one order that the database accepts", () => {
-    const roles = ["teacher", "parent", "teacher"];
-    expect(adultAccountSchema.parse({ displayName: "Lan", roles }).roles).toEqual([
-      "parent",
-      "teacher",
-    ]);
-  });
-
-  it.each([[[]], [["student"]], [["admin"]]])("rejects the roles %j", (roles) => {
-    expect(adultAccountSchema.safeParse({ displayName: "Lan", roles }).success).toBe(false);
   });
 });
 
@@ -53,6 +39,7 @@ describe("registerSchema", () => {
     { password: "ậ".repeat(30) },
     { email: "lan@" },
     { accountRole: null },
+    { accountRole: "teacher" },
   ])("rejects %j", (change) => {
     expect(registerSchema.safeParse({ ...valid, ...change }).success).toBe(false);
   });

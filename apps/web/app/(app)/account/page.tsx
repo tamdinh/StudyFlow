@@ -6,7 +6,6 @@ import { updateStudentAccountAction } from "@/features/account/actions";
 import { DeleteAccount } from "@/features/account/delete-account";
 import { AdultAccountForm } from "@/features/account/adult-account-form";
 import { StudentFamily } from "@/features/family/student-family";
-import { StudentTeachers } from "@/features/teaching/student-teachers";
 import { StudentForm } from "@/features/students/student-form";
 import { isStudentAccount, requireUser, type CurrentUser } from "@/lib/auth/current-user";
 import { getDatabase } from "@/lib/db";
@@ -31,12 +30,7 @@ export default async function AccountPage() {
         )}
       </div>
       <AccountForm {...user} />
-      {student && (
-        <>
-          <StudentFamily claims={user.claims} studentId={student.id} />
-          <StudentTeachers claims={user.claims} studentId={student.id} />
-        </>
-      )}
+      {student && <StudentFamily claims={user.claims} studentId={student.id} />}
       <section aria-labelledby="password" className="flex flex-col gap-3 border-t pt-6">
         <h2 id="password" className="text-lg font-semibold">
           {account.password}
@@ -61,12 +55,11 @@ export default async function AccountPage() {
   );
 }
 
-async function AccountForm({ claims, profile }: CurrentUser) {
-  const { displayName } = profile;
-  const roles = profile.roles.filter((role) => role !== "student");
-  if (roles.length > 0) return <AdultAccountForm defaultValues={{ displayName, roles }} />;
+async function AccountForm(user: CurrentUser) {
+  const { displayName } = user.profile;
+  if (!isStudentAccount(user)) return <AdultAccountForm defaultValues={{ displayName }} />;
 
-  const student = (await getOwnStudent(getDatabase(), claims)) ?? notFound();
+  const student = (await getOwnStudent(getDatabase(), user.claims)) ?? notFound();
   return (
     <StudentForm
       save={updateStudentAccountAction}

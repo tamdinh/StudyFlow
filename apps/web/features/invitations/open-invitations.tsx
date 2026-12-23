@@ -13,10 +13,10 @@ export function OpenInvitations({ invitations }: { invitations: OpenInvitation[]
     <div className="flex flex-col gap-2">
       <h3 className="text-sm font-medium">{invite.open}</h3>
       <ul className="divide-y rounded-md border bg-card">
-        {invitations.map(({ id, kind, groupName, expiresAt }) => (
+        {invitations.map(({ id, kind, expiresAt }) => (
           <li key={id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2">
             <span className="text-sm">
-              {groupName ? invite.forGroup(groupName) : invite.kinds[kind]}
+              {invite.kinds[kind]}
               <span className="text-muted-foreground">
                 {" "}
                 · {invite.until(date.format(expiresAt))}
