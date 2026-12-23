@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
-# Build from the repository root. Two final targets:
-#   web      the Next.js server (default)
-#   migrate  applies pending database migrations and exits
+# Build from the repository root. Three final targets:
+#   app      applies pending migrations, then starts the server: for a host that runs one container (default)
+#   web      the Next.js server
+#   migrate  applies pending migrations and exits
 FROM node:22-slim AS base
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 NEXT_TELEMETRY_DISABLED=1
 RUN corepack enable
@@ -44,3 +45,8 @@ EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
   CMD ["node", "-e", "fetch(`http://127.0.0.1:${process.env.PORT}/api/v1/health`).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 CMD ["node", "apps/web/server.js"]
+
+FROM web AS app
+COPY --from=migrate-build /repo /migrate
+# `exec` hands the stop signal to the server. A failed migration stops the container before it serves.
+CMD ["sh", "-c", "node /migrate/packages/database/src/cli/migrate.ts && exec node apps/web/server.js"]
