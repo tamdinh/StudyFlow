@@ -52,6 +52,13 @@ def main() -> None:
                 raise
             log.warning("The database does not answer: %s", error)
             time.sleep(RETRY_SECONDS)
+        except (psycopg.errors.UndefinedTable, psycopg.errors.UndefinedColumn) as error:
+            # A new version is deployed, and the web application has not yet applied its migrations.
+            # Exiting would make the deployment count as failed.
+            if is_once:
+                raise
+            log.warning("Waiting for the database to be migrated: %s", error)
+            time.sleep(RETRY_SECONDS)
 
 
 if __name__ == "__main__":

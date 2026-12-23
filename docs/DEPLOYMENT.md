@@ -151,6 +151,9 @@ Docker context path `.`; without that path Dokploy builds from the Dockerfile's 
 `app` applies pending migrations and then starts the server. The stage `web` does not: with it, a new
 version runs on an old database. The migration's messages are at the start of the web log.
 
+Both Applications deploy at once, so a new worker may start before `app` has migrated. It then waits, and
+its log says so.
+
 After changing the domain, change the Site URL and Redirect URLs in Supabase too (step 1).
 
 **Previews** need a Supabase project of their own with test data only:
