@@ -30,7 +30,7 @@ export async function fillRegistration(page: Page, role: string, name: string, e
   await page.getByRole("radio", { name: role }).check();
   await page.getByLabel("Họ và tên").fill(name);
   await page.getByLabel("Email", { exact: true }).fill(email);
-  await page.getByLabel("Mật khẩu").fill(password);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
   await expect(page.getByRole("heading", { name: "Kiểm tra email của bạn" })).toBeVisible();
 }
@@ -46,7 +46,7 @@ export async function register(page: Page, role: string, name: string) {
 export async function logIn(page: Page, email: string, withPassword = password) {
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Mật khẩu").fill(withPassword);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill(withPassword);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
 }
 

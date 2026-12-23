@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { getMessages } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 type AnswerInputProps<Content, Answer> = {
   /** Keeps the radio buttons of different questions apart. */
@@ -40,8 +41,8 @@ export function QuestionInput({
   const { questions: text } = getMessages();
   if (content.type !== "reading") {
     return (
-      <div className="flex flex-col gap-5">
-        <RichContent doc={content.prompt} />
+      <div className="flex flex-col gap-6">
+        <RichContent doc={content.prompt} className="text-xl font-semibold sm:text-2xl" />
         <AnswerInput
           name={name}
           content={content}
@@ -82,28 +83,44 @@ export function QuestionInput({
   );
 }
 
+const DOTS = ["bg-choice-a", "bg-choice-b", "bg-choice-c", "bg-choice-d"];
+
+/** An answer to tick. The radio button or checkbox lies, unseen, on the coloured letter. */
 function Choice({
   type,
   name,
+  index,
   checked,
   onChange,
   children,
 }: {
   type: "radio" | "checkbox";
   name: string;
+  index: number;
   checked: boolean;
   onChange: (checked: boolean) => void;
   children: ReactNode;
 }) {
   return (
-    <label className="flex cursor-pointer items-start gap-3 rounded-md border bg-background px-4 py-3 hover:border-ring has-checked:border-primary has-checked:bg-accent has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
-      <input
-        type={type}
-        name={name}
-        className="mt-1 size-4 shrink-0 accent-primary outline-none"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-      />
+    <label className="flex min-h-16 cursor-pointer items-center gap-3.5 rounded-md border-2 border-input bg-card px-4 py-2.5 text-lg font-semibold hover:bg-secondary has-checked:border-primary has-checked:bg-accent has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring">
+      <span className="relative shrink-0">
+        <input
+          type={type}
+          name={name}
+          className="peer absolute inset-0 size-full cursor-pointer opacity-0"
+          checked={checked}
+          onChange={(event) => onChange(event.target.checked)}
+        />
+        <span
+          className={cn(
+            "pointer-events-none relative grid size-10 place-items-center border-2 border-input text-base font-bold peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground",
+            type === "radio" ? "rounded-full" : "rounded-lg",
+            DOTS[index % DOTS.length],
+          )}
+        >
+          {letter(index)}
+        </span>
+      </span>
       {children}
     </label>
   );
@@ -112,7 +129,7 @@ function Choice({
 /** A radio button cannot be unchecked, and a wrong guess should not have to stay. */
 function ClearButton({ onClear }: { onClear: () => void }) {
   return (
-    <Button size="sm" variant="outline" className="self-start" onClick={onClear}>
+    <Button size="sm" variant="outline" className="self-start justify-self-start" onClick={onClear}>
       {getMessages().attempt.clear}
     </Button>
   );
@@ -128,17 +145,17 @@ function AnswerInput({
   switch (content.type) {
     case "single_choice":
       return (
-        <fieldset className="flex flex-col gap-2">
+        <fieldset className="grid gap-3 md:grid-cols-2">
           <legend className="sr-only">{text.answer}</legend>
           {content.options.map((option, index) => (
             <Choice
               key={option.id}
               type="radio"
               name={name}
+              index={index}
               checked={answer?.type === content.type && answer.optionId === option.id}
               onChange={() => onChange({ type: content.type, optionId: option.id })}
             >
-              <span className="font-medium">{letter(index)}.</span>
               <RichContent doc={option.content} className="flex-1" />
             </Choice>
           ))}
@@ -148,13 +165,14 @@ function AnswerInput({
     case "multiple_choice": {
       const chosen = answer?.type === content.type ? answer.optionIds : [];
       return (
-        <fieldset className="flex flex-col gap-2">
+        <fieldset className="grid gap-3 md:grid-cols-2">
           <legend className="mb-2 text-sm text-muted-foreground">{text.chooseAll}</legend>
           {content.options.map((option, index) => (
             <Choice
               key={option.id}
               type="checkbox"
               name={name}
+              index={index}
               checked={chosen.includes(option.id)}
               onChange={(checked) => {
                 const optionIds = checked
@@ -163,7 +181,6 @@ function AnswerInput({
                 onChange(optionIds.length > 0 ? { type: content.type, optionIds } : null);
               }}
             >
-              <span className="font-medium">{letter(index)}.</span>
               <RichContent doc={option.content} className="flex-1" />
             </Choice>
           ))}
@@ -172,13 +189,14 @@ function AnswerInput({
     }
     case "true_false":
       return (
-        <fieldset className="grid grid-cols-2 gap-3 sm:max-w-sm">
+        <fieldset className="grid gap-3 sm:grid-cols-2">
           <legend className="sr-only">{text.answer}</legend>
-          {[true, false].map((value) => (
+          {[true, false].map((value, index) => (
             <Choice
               key={String(value)}
               type="radio"
               name={name}
+              index={index}
               checked={answer?.type === content.type && answer.value === value}
               onChange={() => onChange({ type: content.type, value })}
             >

@@ -377,9 +377,12 @@ export const examResults = pgTable(
     passed: boolean("passed"),
     /** How many answers wait for a person. */
     pendingCount: smallint("pending_count").notNull(),
+    /** What the author of the exam writes to the child about this attempt as a whole. */
+    note: text("note"),
     ...timestamps(),
   },
   (table) => [
+    check("exam_results_note_check", isTrimmed(table.note, 1000)),
     check(
       "exam_results_final_check",
       sql`(${table.pendingCount} = 0) = (${table.score} is not null)`,

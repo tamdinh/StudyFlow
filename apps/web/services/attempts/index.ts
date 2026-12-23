@@ -427,6 +427,8 @@ export type AttemptReview = {
     maxScore: number;
     passed: boolean | null;
     pendingCount: number;
+    /** The author's words about the whole attempt. */
+    note: string | null;
   } | null;
   /** Null when the reader may not see the questions with their answers. */
   questions: ReviewQuestion[] | null;
@@ -469,7 +471,7 @@ export async function getReview(
       .where(and(eq(examAttempts.id, id), isVisible));
     if (!row?.attempt.submittedAt) return null;
     const { attempt, student, result } = row;
-    const { score, maxScore, passed, pendingCount } = result ?? {};
+    const { score, maxScore, passed, pendingCount, note } = result ?? {};
     const isReleased = attempt.resultsReleasedAt !== null;
     const canSeeResult = result !== null && (reader === "author" || isReleased);
     return {
@@ -489,6 +491,7 @@ export async function getReview(
             maxScore: maxScore!,
             passed: passed ?? null,
             pendingCount: pendingCount!,
+            note: note ?? null,
           }
         : null,
     };

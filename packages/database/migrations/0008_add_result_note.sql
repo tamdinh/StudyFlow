@@ -1,0 +1,2 @@
+ALTER TABLE "exam_results" ADD COLUMN "note" text;--> statement-breakpoint
+ALTER TABLE "exam_results" ADD CONSTRAINT "exam_results_note_check" CHECK (char_length("exam_results"."note") between 1 and 1000 and "exam_results"."note" = btrim("exam_results"."note"));

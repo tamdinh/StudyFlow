@@ -27,7 +27,12 @@ export function StartExam({ studentId, assignmentId, label }: StartExamProps) {
   return (
     <div className="flex flex-col gap-3">
       {error && <Alert variant="error">{error}</Alert>}
-      <Button className="self-start" disabled={pending} onClick={start}>
+      <Button
+        size="lg"
+        className="self-start max-sm:self-stretch"
+        disabled={pending}
+        onClick={start}
+      >
         {label}
       </Button>
     </div>

@@ -11,7 +11,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   if (typeof code === "string") {
     redirect(`/auth/callback/confirm?code=${encodeURIComponent(code)}`);
   }
-  if (await getCurrentUser()) redirect("/dashboard");
+  if (await getCurrentUser()) redirect("/start");
 
   const { app, auth, home } = getMessages();
   return (

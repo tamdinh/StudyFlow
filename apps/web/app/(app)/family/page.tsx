@@ -24,7 +24,7 @@ export default async function FamilyPage() {
   ]);
   return (
     <>
-      <h1 className="text-2xl font-semibold">{text.title}</h1>
+      <h1 className="text-3xl font-extrabold">{text.title}</h1>
       {families.length === 0 && (
         <div className="flex flex-col gap-4 rounded-lg border border-dashed bg-card p-6">
           <p className="text-muted-foreground">{text.none}</p>
@@ -44,7 +44,7 @@ export default async function FamilyPage() {
             className="flex max-w-2xl flex-col gap-5 rounded-lg border bg-card p-5"
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold wrap-anywhere">{family.name}</h2>
+              <h2 className="text-xl font-bold wrap-anywhere">{family.name}</h2>
               <Link
                 href={`/students/new?family=${family.id}`}
                 className={buttonVariants({ size: "sm" })}

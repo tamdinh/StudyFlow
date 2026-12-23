@@ -18,7 +18,7 @@ export async function StudentFamily({
   const name = await getOwnStudentFamilyName(getDatabase(), claims);
   return (
     <section aria-labelledby="family" className="flex flex-col gap-3 border-t pt-6">
-      <h2 id="family" className="text-lg font-semibold">
+      <h2 id="family" className="text-xl font-bold">
         {family.studentTitle}
       </h2>
       <p className={name ? "wrap-anywhere" : "text-muted-foreground"}>

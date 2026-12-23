@@ -9,34 +9,39 @@ import { getMessages } from "@/lib/i18n";
 import { getCurriculumTree } from "@/services/curriculum";
 import { getStorage } from "@/services/files/storage";
 import { listImports } from "@/services/imports";
+import { listFamilyStudents } from "@/services/students";
 
-const { imports: text, questions } = getMessages();
+const { imports: text } = getMessages();
 
 export const metadata: Metadata = { title: text.title };
 
 export default async function ImportsPage() {
   const { claims } = await requireAdult();
   const db = getDatabase();
-  const [imports, curriculum] = await Promise.all([
+  const [imports, curriculum, students] = await Promise.all([
     listImports(db, claims),
     getCurriculumTree(db, claims),
+    listFamilyStudents(db, claims),
   ]);
+  // What a document does not state is filled in with the likeliest: maths, for a child's class.
+  const subject =
+    curriculum.subjects.find(({ name, isOwn }) => !isOwn && name === "Toán") ??
+    curriculum.subjects[0]!;
+  const level = students.find(({ gradeLevel }) => gradeLevel)?.gradeLevel;
+  const grade = curriculum.grades.find((each) => each.level === level) ?? curriculum.grades[0]!;
   return (
     <>
-      <div className="flex max-w-3xl flex-col gap-3">
-        <Link href="/questions" className="self-start text-sm font-medium text-primary underline">
-          {questions.title}
-        </Link>
-        <h1 className="text-2xl font-semibold">{text.title}</h1>
-        <p>{text.intro}</p>
+      <div className="flex flex-col gap-2">
+        <h1 className="text-3xl font-extrabold">{text.title}</h1>
+        <p className="text-muted-foreground">{text.intro}</p>
       </div>
-      <div className="max-w-3xl">
+      <div>
         {getStorage() ? (
           <UploadForm
             curriculum={curriculum}
             initialPlacement={{
-              subjectId: curriculum.subjects[0]!.id,
-              gradeId: curriculum.grades[0]!.id,
+              subjectId: subject.id,
+              gradeId: grade.id,
               curriculumId: null,
               topicId: null,
               subtopicId: null,
@@ -46,8 +51,8 @@ export default async function ImportsPage() {
           <Alert>{text.unavailable}</Alert>
         )}
       </div>
-      <section aria-labelledby="documents" className="flex max-w-3xl flex-col gap-3">
-        <h2 id="documents" className="text-lg font-semibold">
+      <section aria-labelledby="documents" className="flex flex-col gap-3">
+        <h2 id="documents" className="text-xl font-bold">
           {text.list}
         </h2>
         {imports.length === 0 ? (

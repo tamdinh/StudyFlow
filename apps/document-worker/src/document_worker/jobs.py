@@ -181,8 +181,9 @@ def finish(connection: Connection, job: Job, result: Result) -> bool:
 def _create_exam(cursor: psycopg.Cursor[tuple[object, ...]], job: Job, exam: ExtractedExam) -> None:
     """
     A draft without questions, if the owner asked for one. The web application adds each question when
-    its owner approves it. Subject and grade are what the document states, or else what the owner chose
-    for its questions; without a title, the name of the file stands in for it.
+    its owner approves it. A title or a duration that the owner typed wins over the document's. Subject
+    and grade are what the document states, or else what the owner chose for its questions; without a
+    title, the name of the file stands in for it.
     """
     cursor.execute(
         """
@@ -223,12 +224,17 @@ def _create_exam(cursor: psycopg.Cursor[tuple[object, ...]], job: Job, exam: Ext
           select
             owner_id,
             coalesce(
-              %(title)s, nullif(btrim(regexp_replace(file_name, '[.][A-Za-z]{3,4}$', '')), ''), file_name
+              details ->> 'examTitle', %(title)s,
+              nullif(btrim(regexp_replace(file_name, '[.][A-Za-z]{3,4}$', '')), ''), file_name
             ),
             %(instructions)s, (details ->> 'subjectId')::uuid, (details ->> 'gradeId')::uuid,
-            (case when %(minutes)s::int is null then 'homework' else 'timed' end)::exam_mode,
-            %(minutes)s, 1, false, false, 'immediate', true
-          from document_imports where id = %(id)s and create_exam
+            (case when minutes is null then 'homework' else 'timed' end)::exam_mode,
+            minutes, 1, false, false, 'immediate', true
+          from (
+            select *, coalesce((details ->> 'durationMinutes')::int, %(minutes)s::int) as minutes
+            from document_imports
+          ) document
+          where id = %(id)s and create_exam
           returning id
         )
         update document_imports set exam_id = created.id from created where document_imports.id = %(id)s

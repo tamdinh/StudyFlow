@@ -9,6 +9,8 @@ const root = join(import.meta.dirname, "../../..");
 const worker = join(root, "apps/document-worker");
 const exam = join(worker, "tests/fixtures/exam.pdf");
 
+const confirmed = "Xác nhận câu này đã đúng";
+
 /** Reads all documents that are waiting, without OpenAI. The worker itself is tested in Python. */
 async function runWorker() {
   if (existsSync(join(root, ".env"))) process.loadEnvFile(join(root, ".env"));
@@ -28,6 +30,13 @@ async function upload(
 }
 const card = (page: Page, number: number) =>
   page.getByRole("article", { name: new RegExp(`^Câu ${number} `) });
+/** One question is shown at a time. */
+async function open(page: Page, number: number) {
+  await page.getByRole("button", { name: new RegExp(`^Câu ${number}, `) }).click();
+  return card(page, number);
+}
+const chips = (page: Page) =>
+  page.getByRole("list", { name: "Chọn câu để xem" }).getByRole("button");
 
 test("a parent imports an exam and decides on every question", async ({ page, browser }) => {
   test.setTimeout(120_000);
@@ -42,7 +51,7 @@ test("a parent imports an exam and decides on every question", async ({ page, br
   await runWorker();
   // The page notices by itself.
   await expect(page.getByText("7 chờ duyệt")).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole("article")).toHaveCount(7);
+  await expect(chips(page)).toHaveCount(7);
   const picture = page.getByRole("img", { name: "Ảnh trang 1 của tài liệu" });
   await expect
     .poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth))
@@ -50,21 +59,23 @@ test("a parent imports an exam and decides on every question", async ({ page, br
   await expectNoSidewaysScroll(page);
 
   // The source of a question is on the page where it was found.
-  await card(page, 5).getByRole("button", { name: "Xem trong tài liệu" }).click();
+  await open(page, 5);
   await expect(page.getByRole("img", { name: "Ảnh trang 2 của tài liệu" })).toBeVisible();
   await expect(page.getByTestId("source-region")).toBeInViewport();
 
   // Nothing is in the question bank before someone approves it.
-  await card(page, 1).getByRole("button", { name: "Duyệt" }).click();
-  await expect(card(page, 1).getByText("Đã duyệt")).toBeVisible();
-  await card(page, 2).getByRole("button", { name: "Từ chối" }).click();
+  await (await open(page, 1)).getByRole("button", { name: confirmed }).click();
+  // On to the next one by itself.
+  await expect(card(page, 2)).toBeVisible();
+  await expect((await open(page, 1)).getByText("Đã duyệt")).toBeVisible();
+  await (await open(page, 2)).getByRole("button", { name: "Từ chối" }).click();
   await expect(card(page, 2).getByText("Đã từ chối")).toBeVisible();
   await card(page, 2).getByRole("button", { name: "Xem xét lại" }).click();
   await expect(card(page, 2).getByRole("button", { name: "Từ chối" })).toBeVisible();
   await expect(page.getByText("6 chờ duyệt · 1 đã duyệt · 0 đã từ chối")).toBeVisible();
 
   // Correct one before approving it.
-  await card(page, 4).getByRole("link", { name: "Sửa" }).click();
+  await (await open(page, 4)).getByRole("link", { name: "Sửa" }).click();
   await expect(page.getByRole("heading", { name: /^Sửa câu hỏi tìm được/ })).toBeVisible();
   await expectNoSidewaysScroll(page);
   await page.getByRole("textbox", { name: "Lựa chọn C", exact: true }).click();
@@ -82,7 +93,7 @@ test("a parent imports an exam and decides on every question", async ({ page, br
   // Someone else finds neither the page nor the files.
   await page.goto("/imports");
   await page.getByRole("link", { name: /exam\.pdf/ }).click();
-  await expect(page.getByRole("article")).toHaveCount(7);
+  await expect(chips(page)).toHaveCount(7);
   const address = new URL(page.url()).pathname;
   const other = await (await browser.newContext()).newPage();
   await register(other, "Phụ huynh", "Anh Minh");
@@ -145,11 +156,11 @@ test("a draft exam is made of a document", async ({ page }) => {
   await expect(page).toHaveURL(/\/imports\/[0-9a-f-]{36}$/);
   await runWorker();
   await expect(page.getByText("7 chờ duyệt")).toBeVisible({ timeout: 15_000 });
-  await card(page, 4).getByRole("button", { name: "Duyệt" }).click();
-  await expect(card(page, 4).getByText("Đã duyệt")).toBeVisible();
-  await card(page, 1).getByRole("button", { name: "Duyệt" }).click();
-  await expect(card(page, 1).getByText("Đã duyệt")).toBeVisible();
-  await card(page, 2).getByRole("button", { name: "Từ chối" }).click();
+  for (const number of [4, 1]) {
+    await (await open(page, number)).getByRole("button", { name: confirmed }).click();
+    await expect(page.getByRole("button", { name: `Câu ${number}, Đã duyệt` })).toBeVisible();
+  }
+  await (await open(page, 2)).getByRole("button", { name: "Từ chối" }).click();
   await expect(card(page, 2).getByText("Đã từ chối")).toBeVisible();
 
   // The document names no title, so the file does. What it leaves open is listed, not made up.

@@ -63,7 +63,7 @@ export default async function ExamPage({ params }: PageProps<"/exams/[examId]">)
           {text.title}
         </Link>
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold wrap-anywhere">{exam.title}</h1>
+          <h1 className="text-3xl font-extrabold wrap-anywhere">{exam.title}</h1>
           <StatusBadge status={exam.status} />
         </div>
         {exam.description && (
@@ -77,7 +77,7 @@ export default async function ExamPage({ params }: PageProps<"/exams/[examId]">)
 
       <section aria-labelledby="assignments" className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="assignments" className="text-lg font-semibold">
+          <h2 id="assignments" className="text-xl font-bold">
             {assignmentText.title}
           </h2>
           {isKeptBack && (
@@ -116,7 +116,7 @@ export default async function ExamPage({ params }: PageProps<"/exams/[examId]">)
       <div className="grid items-start gap-8 lg:grid-cols-[1fr_20rem]">
         <section aria-labelledby="questions" className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h2 id="questions" className="text-lg font-semibold">
+            <h2 id="questions" className="text-xl font-bold">
               {text.questions}
             </h2>
             <p className="text-sm text-muted-foreground">

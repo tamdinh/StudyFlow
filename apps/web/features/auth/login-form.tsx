@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { FormField } from "@/components/form-field";
@@ -12,6 +13,7 @@ import { createClient } from "@/lib/supabase/client";
 import { authErrorMessage } from "./errors";
 import { ResendConfirmation } from "./resend-confirmation";
 import { loginSchema } from "./schemas";
+import { ShowPassword } from "./show-password";
 import { useEnter } from "./use-enter";
 
 /**
@@ -22,6 +24,7 @@ export function LoginForm({ next }: { next: string }) {
   const { auth, fields } = getMessages();
   const enter = useEnter(next);
   const [unconfirmedEmail, setUnconfirmedEmail] = useState<string>();
+  const [showPassword, setShowPassword] = useState(false);
   const { register, handleSubmit, setError, formState } = useForm({
     resolver: zodResolver(loginSchema),
   });
@@ -50,13 +53,22 @@ export function LoginForm({ next }: { next: string }) {
       <FormField label={fields.password} error={errors.password?.message}>
         {(control) => (
           <Input
-            type="password"
+            type={showPassword ? "text" : "password"}
             autoComplete="current-password"
             {...control}
             {...register("password")}
           />
         )}
       </FormField>
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <ShowPassword checked={showPassword} onChange={setShowPassword} />
+        <Link
+          href="/forgot-password"
+          className="flex min-h-11 items-center text-primary underline underline-offset-4"
+        >
+          {auth.login.forgot}
+        </Link>
+      </div>
       <SubmitButton pending={isSubmitting || isSubmitSuccessful}>{auth.login.submit}</SubmitButton>
     </form>
   );

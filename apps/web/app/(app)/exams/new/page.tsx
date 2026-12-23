@@ -24,7 +24,7 @@ export default async function NewExamPage() {
     (items.find((item) => item.name === name) ?? items[0])!.id;
   return (
     <>
-      <h1 className="text-2xl font-semibold">{text.create}</h1>
+      <h1 className="text-3xl font-extrabold">{text.create}</h1>
       <ExamForm
         examId={null}
         isPublished={false}

@@ -1,10 +1,12 @@
 "use client";
 
+import { Camera, Upload, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 import { FormField } from "@/components/form-field";
 import { SubmitButton } from "@/components/submit-button";
 import { Alert } from "@/components/ui/alert";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Classification, type Placement } from "@/features/questions/classification";
@@ -19,6 +21,7 @@ import {
   type ImportRequest,
 } from "@/lib/import-schemas";
 import { difficulties, type Difficulty } from "@/lib/question-schemas";
+import { cn } from "@/lib/utils";
 import type { CurriculumTree } from "@/services/curriculum";
 import { combinePhotos } from "./combine-photos";
 
@@ -41,6 +44,11 @@ const withProtocol = (url: string) => {
 
 const isPhoto = (file: File) => file.type.startsWith("image/");
 
+const extensionOf = (name: string) => /\.([a-z\d]{1,4})$/i.exec(name)?.[1]?.toUpperCase() ?? "?";
+
+const megabytes = (bytes: number) =>
+  `${Math.max(0.1, bytes / 1024 / 1024).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} MB`;
+
 /** By name, IMG_9 before IMG_10: cameras count. */
 const inOrder = (a: File, b: File) => a.name.localeCompare(b.name, "vi", { numeric: true });
 
@@ -50,6 +58,8 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
   const examHintId = useId();
   const [source, setSource] = useState<"file" | "link">("file");
   const [files, setFiles] = useState<File[]>([]);
+  const [examTitle, setExamTitle] = useState("");
+  const [minutes, setMinutes] = useState("");
   const [url, setUrl] = useState("");
   const [createExam, setCreateExam] = useState(true);
   const [placement, setPlacement] = useState(initialPlacement);
@@ -72,9 +82,26 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
       () => setError(form.requestFailed),
     );
 
+  /** More photos are more pages. Anything else takes the place of what was chosen. */
+  const add = (chosen: File[]) => {
+    if (chosen.length === 0) return;
+    const isMorePages = files.length > 0 && [...files, ...chosen].every(isPhoto);
+    const all = isMorePages ? [...files, ...chosen] : chosen;
+    if (!isMorePages || tags === "") setTags(tagFrom(all[0]!.name));
+    setFiles(all);
+    setError(undefined);
+  };
+
   const submit = () =>
     startTransition(async () => {
       setError(undefined);
+      const duration = minutes.trim() === "" ? undefined : Number(minutes);
+      if (
+        duration !== undefined &&
+        !(Number.isInteger(duration) && duration >= 1 && duration <= 1440)
+      ) {
+        return setError(text.invalidMinutes);
+      }
       const options: ImportOptions = {
         details: {
           ...placement,
@@ -85,6 +112,10 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
             .filter(Boolean),
         },
         createExam,
+        ...(createExam && {
+          examTitle: examTitle.trim() || undefined,
+          durationMinutes: duration,
+        }),
       };
       if (source === "link") {
         const link = linkRequestSchema.safeParse({ ...options, url: withProtocol(url) });
@@ -95,7 +126,7 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
         });
       }
       const [first] = files;
-      if (!first) return;
+      if (!first) return setError(text.fileMissing);
       let document: Blob = first;
       let fileName = first.name;
       if (files.length > 1 && !files.every(isPhoto)) return setError(text.onlyPhotosTogether);
@@ -119,140 +150,225 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
       });
     });
 
+  const fileInput = (props: { capture?: "environment"; label: string; accept: string }) => (
+    <input
+      type="file"
+      multiple={!props.capture}
+      capture={props.capture}
+      accept={props.accept}
+      aria-label={props.label}
+      className="absolute inset-0 size-full cursor-pointer opacity-0"
+      onChange={(event) => {
+        const chosen = [...(event.target.files ?? [])];
+        // So that choosing the same file again is noticed.
+        event.target.value = "";
+        add(chosen.sort(inOrder));
+      }}
+    />
+  );
+  const focusRing =
+    "has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring";
+
   return (
     <form
       method="post"
-      className="flex flex-col gap-5 rounded-lg border bg-card p-5"
+      noValidate
+      className="grid items-start gap-6 lg:grid-cols-[3fr_2fr]"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
       }}
     >
-      <fieldset className="flex flex-wrap gap-x-6 gap-y-2">
-        <legend className="mb-1.5 text-sm font-medium">{text.source}</legend>
-        {(["file", "link"] as const).map((each) => (
-          <label key={each} className="flex min-h-11 items-center gap-2">
-            <input
-              type="radio"
-              name="source"
-              className="size-5 accent-primary"
-              checked={source === each}
-              onChange={() => {
-                setSource(each);
-                setFiles([]);
-                setTags("");
-                setError(undefined);
-              }}
-            />
-            {text.sources[each]}
-          </label>
-        ))}
-      </fieldset>
-      {source === "file" ? (
-        <FormField label={text.file} hint={text.fileHint}>
-          {(control) => (
-            <Input
-              {...control}
-              type="file"
-              required
-              multiple
-              accept=".pdf,.docx,image/*"
-              className="py-2"
-              onChange={(event) => {
-                const chosen = [...(event.target.files ?? [])].sort(inOrder);
-                setFiles(chosen);
-                setTags(chosen[0] ? tagFrom(chosen[0].name) : "");
-              }}
-            />
-          )}
-        </FormField>
-      ) : (
-        <FormField label={text.link} hint={text.linkHint}>
-          {(control) => (
-            <Input
-              {...control}
-              // Not type="url", which refuses an address without https://.
-              inputMode="url"
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              required
-              maxLength={2000}
-              placeholder="https://"
-              value={url}
-              onChange={(event) => setUrl(event.target.value)}
-            />
-          )}
-        </FormField>
-      )}
-      {files.length > 1 && (
-        <div className="text-sm">
-          <p className="font-medium">{text.pageOrder}</p>
-          <ol className="mt-1 list-decimal pl-6 wrap-anywhere">
-            {files.map((file) => (
-              <li key={`${file.name}-${file.lastModified}`}>{file.name}</li>
-            ))}
-          </ol>
-        </div>
-      )}
-      <p className="text-sm text-muted-foreground">{text.privacy}</p>
-      <div className="flex flex-col gap-1">
-        <label className="flex min-h-11 items-center gap-3 font-medium">
-          <input
-            type="checkbox"
-            className="size-5 shrink-0 accent-primary"
-            aria-describedby={examHintId}
-            checked={createExam}
-            onChange={(event) => setCreateExam(event.target.checked)}
-          />
-          {text.createExam}
-        </label>
-        <p id={examHintId} className="text-sm text-muted-foreground">
-          {text.createExamHint}
-        </p>
-      </div>
-      <fieldset className="flex flex-col gap-4 border-t pt-4">
-        <legend className="float-left font-semibold">{text.details}</legend>
-        <p className="clear-both text-sm text-muted-foreground">
-          {createExam ? text.detailsHintExam : text.detailsHint}
-        </p>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Classification
-            details={placement}
-            curriculum={curriculum}
-            onChange={(change) => setPlacement((current) => ({ ...current, ...change }))}
-          />
-          <FormField label={questions.fields.difficulty}>
-            {(control) => (
-              <NativeSelect
-                {...control}
-                value={difficulty}
-                onChange={(event) => setDifficulty(event.target.value as Difficulty)}
+      <div className="flex min-w-0 flex-col gap-4">
+        <fieldset className="flex flex-wrap gap-x-6 gap-y-2">
+          <legend className="mb-1.5 font-semibold">{text.source}</legend>
+          {(["file", "link"] as const).map((each) => (
+            <label key={each} className="flex min-h-11 items-center gap-2">
+              <input
+                type="radio"
+                name="source"
+                className="size-5 accent-primary"
+                checked={source === each}
+                onChange={() => {
+                  setSource(each);
+                  setFiles([]);
+                  setTags("");
+                  setError(undefined);
+                }}
+              />
+              {text.sources[each]}
+            </label>
+          ))}
+        </fieldset>
+        {source === "file" ? (
+          <>
+            <div
+              className={cn(
+                "relative flex min-h-60 flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed border-primary/70 bg-card bg-[linear-gradient(var(--secondary)_1px,transparent_1px),linear-gradient(90deg,var(--secondary)_1px,transparent_1px)] bg-size-[28px_28px] p-6 text-center",
+                focusRing,
+              )}
+            >
+              <Upload aria-hidden className="size-11 text-primary" />
+              <p className="bg-card px-2 text-xl font-bold">{text.drop}</p>
+              <span aria-hidden="true" className={buttonVariants()}>
+                {text.choose}
+              </span>
+              <p className="max-w-md bg-card px-2 text-sm text-muted-foreground">{text.fileHint}</p>
+              {fileInput({ label: text.file, accept: ".pdf,.docx,image/*" })}
+            </div>
+            <div className={cn("relative self-stretch sm:hidden", focusRing, "rounded-md")}>
+              <span
+                aria-hidden="true"
+                className={buttonVariants({ variant: "outline", size: "lg" }) + " w-full"}
               >
-                {difficulties.map((level) => (
-                  <option key={level} value={level}>
-                    {questions.difficulties[level]}
-                  </option>
-                ))}
-              </NativeSelect>
+                <Camera aria-hidden className="size-5" />
+                {text.takePhoto}
+              </span>
+              {fileInput({ label: text.takePhoto, accept: "image/*", capture: "environment" })}
+            </div>
+            {files.length > 0 && (
+              <div className="rounded-lg border bg-card px-5 py-2">
+                {files.length > 1 && <p className="pt-2 text-sm font-semibold">{text.pageOrder}</p>}
+                <ol className="divide-y divide-line">
+                  {files.map((file, index) => (
+                    <li key={`${index}-${file.name}`} className="flex items-center gap-4 py-3">
+                      <span
+                        aria-hidden="true"
+                        className="grid h-14 w-12 shrink-0 place-items-center rounded-lg border-[1.5px] border-input text-xs font-bold"
+                      >
+                        {extensionOf(file.name)}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-semibold wrap-anywhere">{file.name}</span>
+                        <span className="text-sm text-muted-foreground">
+                          {megabytes(file.size)}
+                        </span>
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={text.removeFile(file.name)}
+                        onClick={() => setFiles(files.filter((_, other) => other !== index))}
+                      >
+                        <X aria-hidden className="size-5" />
+                      </Button>
+                    </li>
+                  ))}
+                </ol>
+              </div>
             )}
-          </FormField>
-          <FormField label={questions.fields.tags} hint={questions.fields.tagsHint}>
+          </>
+        ) : (
+          <FormField label={text.link} hint={text.linkHint}>
             {(control) => (
               <Input
                 {...control}
+                // Not type="url", which refuses an address without https://.
+                inputMode="url"
                 autoComplete="off"
-                value={tags}
-                onChange={(event) => setTags(event.target.value)}
+                autoCapitalize="none"
+                spellCheck={false}
+                required
+                maxLength={2000}
+                placeholder="https://"
+                value={url}
+                onChange={(event) => setUrl(event.target.value)}
               />
             )}
           </FormField>
+        )}
+        <p className="text-sm text-muted-foreground">{text.privacy}</p>
+      </div>
+      <fieldset className="flex min-w-0 flex-col gap-4 rounded-lg border bg-card p-6">
+        <legend className="float-left w-full font-heading text-xl font-bold">{text.about}</legend>
+        <div className="clear-both flex flex-col gap-1">
+          <label className="flex min-h-11 items-center gap-3 font-semibold">
+            <input
+              type="checkbox"
+              className="size-5 shrink-0 accent-primary"
+              aria-describedby={examHintId}
+              checked={createExam}
+              onChange={(event) => setCreateExam(event.target.checked)}
+            />
+            {text.createExam}
+          </label>
+          <p id={examHintId} className="text-sm text-muted-foreground">
+            {text.createExamHint}
+          </p>
         </div>
+        {createExam && (
+          <>
+            <FormField label={text.examName} hint={text.examNameHint}>
+              {(control) => (
+                <Input
+                  {...control}
+                  autoComplete="off"
+                  maxLength={200}
+                  value={examTitle}
+                  onChange={(event) => setExamTitle(event.target.value)}
+                />
+              )}
+            </FormField>
+            <FormField label={text.minutes} hint={text.minutesHint}>
+              {(control) => (
+                <Input
+                  {...control}
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={1440}
+                  value={minutes}
+                  onChange={(event) => setMinutes(event.target.value)}
+                />
+              )}
+            </FormField>
+          </>
+        )}
+        <Classification
+          details={placement}
+          curriculum={curriculum}
+          onChange={(change) => setPlacement((current) => ({ ...current, ...change }))}
+        />
+        <p className="text-sm text-muted-foreground">
+          {createExam ? text.detailsHintExam : text.detailsHint}
+        </p>
+        <details>
+          <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-primary">
+            {text.more}
+          </summary>
+          <div className="flex flex-col gap-4 pt-2">
+            <FormField label={questions.fields.difficulty}>
+              {(control) => (
+                <NativeSelect
+                  {...control}
+                  value={difficulty}
+                  onChange={(event) => setDifficulty(event.target.value as Difficulty)}
+                >
+                  {difficulties.map((level) => (
+                    <option key={level} value={level}>
+                      {questions.difficulties[level]}
+                    </option>
+                  ))}
+                </NativeSelect>
+              )}
+            </FormField>
+            <FormField label={questions.fields.tags} hint={questions.fields.tagsHint}>
+              {(control) => (
+                <Input
+                  {...control}
+                  autoComplete="off"
+                  value={tags}
+                  onChange={(event) => setTags(event.target.value)}
+                />
+              )}
+            </FormField>
+          </div>
+        </details>
+        {error && <Alert variant="error">{error}</Alert>}
+        <SubmitButton pending={pending}>
+          {pending ? text.uploadingFrom[source] : text.submits[source]}
+        </SubmitButton>
       </fieldset>
-      {error && <Alert variant="error">{error}</Alert>}
-      <SubmitButton pending={pending}>
-        {pending ? text.uploadingFrom[source] : text.submits[source]}
-      </SubmitButton>
     </form>
   );
 }

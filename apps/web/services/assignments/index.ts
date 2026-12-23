@@ -103,7 +103,12 @@ export type AttemptSummary = {
   isReleased: boolean;
   allowReview: boolean;
   /** Null until it is submitted and, for the student's side, released. */
-  result: { score: number | null; maxScore: number; passed: boolean | null } | null;
+  result: {
+    score: number | null;
+    maxScore: number;
+    passed: boolean | null;
+    note: string | null;
+  } | null;
 };
 
 const attemptColumns = {
@@ -118,17 +123,18 @@ const attemptColumns = {
   score: examResults.score,
   maxScore: examResults.maxScore,
   passed: examResults.passed,
+  note: examResults.note,
 };
 
 function toSummary(row: {
   [Column in keyof typeof attemptColumns]: (typeof attemptColumns)[Column]["_"]["data"] | null;
 }): AttemptSummary {
-  const { releasedAt, settings, score, maxScore, passed, ...attempt } = row;
+  const { releasedAt, settings, score, maxScore, passed, note, ...attempt } = row;
   return {
     ...(attempt as Omit<AttemptSummary, "isReleased" | "allowReview" | "result">),
     isReleased: releasedAt !== null,
     allowReview: settings!.allowReview,
-    result: maxScore === null ? null : { score, maxScore, passed },
+    result: maxScore === null ? null : { score, maxScore, passed, note },
   };
 }
 
@@ -296,4 +302,51 @@ export async function listStudentAssignments(
       };
     });
   });
+}
+
+export type SubmittedAttempt = {
+  id: string;
+  examId: string;
+  title: string;
+  subject: string;
+  student: string;
+  submittedAt: Date;
+  /** Null while answers wait for a person. */
+  score: number | null;
+  maxScore: number;
+};
+
+/** What children handed in of the user's own exams, newest first. */
+export async function listSubmittedAttempts(
+  db: Database,
+  claims: UserClaims,
+): Promise<SubmittedAttempt[]> {
+  const own = await withUserContext(db, claims, (tx) =>
+    tx.select({ id: exams.id }).from(exams).where(eq(exams.createdBy, claims.sub)),
+  );
+  if (own.length === 0) return [];
+  const ids = own.map(({ id }) => id);
+  await closeExpiredAttempts(db, claims, inArray(examAttempts.examId, ids));
+  const rows = await withUserContext(db, claims, (tx) =>
+    tx
+      .select({
+        id: examAttempts.id,
+        examId: examAttempts.examId,
+        title: exams.title,
+        subject: subjects.name,
+        student: studentProfiles.displayName,
+        submittedAt: examAttempts.submittedAt,
+        score: examResults.score,
+        maxScore: examResults.maxScore,
+      })
+      .from(examAttempts)
+      .innerJoin(exams, eq(exams.id, examAttempts.examId))
+      .innerJoin(subjects, eq(subjects.id, exams.subjectId))
+      .innerJoin(studentProfiles, eq(studentProfiles.id, examAttempts.studentId))
+      .innerJoin(examResults, eq(examResults.attemptId, examAttempts.id))
+      .where(and(inArray(examAttempts.examId, ids), eq(examAttempts.status, "submitted")))
+      .orderBy(desc(examAttempts.submittedAt), asc(examAttempts.id))
+      .limit(200),
+  );
+  return rows.map((row) => ({ ...row, submittedAt: row.submittedAt! }));
 }

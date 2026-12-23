@@ -11,6 +11,7 @@ import { requireAdult } from "@/lib/auth/current-user";
 import { getMessages } from "@/lib/i18n";
 import { importFilePath, type ReviewStatus } from "@/lib/import-schemas";
 import { missingNumbers } from "@/lib/missing-numbers";
+import { cn } from "@/lib/utils";
 
 const { imports: text } = getMessages();
 const LONG_WAIT_MS = 2 * 60 * 1000;
@@ -29,16 +30,32 @@ export default async function ImportPage({ params }: PageProps<"/imports/[import
   return (
     <>
       <div className="flex flex-col gap-3">
-        <Link href="/imports" className="self-start text-sm font-medium text-primary underline">
-          {text.title}
+        <Link href="/exams" className="self-start font-semibold text-primary underline">
+          {text.toLibrary}
         </Link>
-        <h1 className="text-2xl font-semibold wrap-anywhere">{document.fileName}</h1>
+        <h1 className="text-3xl font-extrabold wrap-anywhere">{document.fileName}</h1>
         {status === "ready" && (
-          <p className="text-muted-foreground">
-            {text.counts(count("pending"), count("approved"), count("rejected"))}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <p
+              role="status"
+              className={cn("font-bold", count("pending") > 0 ? "text-pen" : "text-success")}
+            >
+              {count("pending") > 0 ? text.left(count("pending")) : text.allSeen}
+            </p>
+            <p className="text-muted-foreground">
+              {text.counts(count("pending"), count("approved"), count("rejected"))}
+            </p>
+          </div>
         )}
         <div className="flex flex-wrap gap-3">
+          {document.exam && count("approved") > 0 && (
+            <Link
+              href={`/exams/${document.exam.id}/preview`}
+              className={buttonVariants({ size: "sm" })}
+            >
+              {text.tryOut}
+            </Link>
+          )}
           <a
             href={importFilePath(id)}
             target="_blank"

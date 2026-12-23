@@ -37,7 +37,7 @@ export default async function QuestionsPage({ searchParams }: PageProps<"/questi
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">{text.title}</h1>
+        <h1 className="text-3xl font-extrabold">{text.title}</h1>
         <div className="flex flex-wrap gap-3">
           <Link href="/curriculum" className={buttonVariants({ variant: "outline" })}>
             {text.curriculum}

@@ -33,7 +33,7 @@ test("a second parent joins the family through a link that works once", async ({
   await other.getByRole("link", { name: "Đăng nhập" }).click();
   await expect(other).toHaveURL(/\/login\?next=/);
   await other.getByLabel("Email").fill(email);
-  await other.getByLabel("Mật khẩu").fill(password);
+  await other.getByLabel("Mật khẩu", { exact: true }).fill(password);
   await other.getByRole("button", { name: "Đăng nhập" }).click();
   await expect(other.getByText("Lan mời bạn làm phụ huynh trong Gia đình Lan.")).toBeVisible();
   await other.getByRole("button", { name: "Chấp nhận lời mời" }).click();
@@ -62,7 +62,7 @@ test("a student with a login joins and leaves a family", async ({ page, browser 
   await register(student, "Học sinh", "Minh");
   await student.goto(link);
   await student.getByRole("button", { name: "Chấp nhận lời mời" }).click();
-  await expect(heading(student)).toHaveText("Trang học của Minh");
+  await expect(heading(student)).toHaveText("Chào Minh!");
 
   await page.goto("/dashboard");
   await expect(page.getByRole("listitem", { name: "Minh" })).toContainText("Có tài khoản riêng");
@@ -80,11 +80,11 @@ test("deleting an account needs the password and cannot be undone", async ({ pag
   await page.getByRole("link", { name: "Tài khoản" }).click();
   await page.getByRole("button", { name: "Xóa tài khoản" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Mật khẩu").fill("sai-mat-khau");
+  await dialog.getByLabel("Mật khẩu", { exact: true }).fill("sai-mat-khau");
   await dialog.getByRole("button", { name: "Xóa tài khoản" }).click();
   await expect(dialog.getByText("Email hoặc mật khẩu không đúng.")).toBeVisible();
 
-  await dialog.getByLabel("Mật khẩu").fill(password);
+  await dialog.getByLabel("Mật khẩu", { exact: true }).fill(password);
   await dialog.getByRole("button", { name: "Xóa tài khoản" }).click();
   await expect(page).toHaveURL("/");
   await logIn(page, email);

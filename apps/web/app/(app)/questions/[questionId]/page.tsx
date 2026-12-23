@@ -56,7 +56,7 @@ export default async function QuestionPage({
           {text.title}
         </Link>
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold">{text.types[question.type]}</h1>
+          <h1 className="text-3xl font-extrabold">{text.types[question.type]}</h1>
           <StatusBadge status={question.status} />
         </div>
         {isLatest && hasDraft && publishedVersion !== null && (

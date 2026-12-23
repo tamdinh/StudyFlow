@@ -79,6 +79,10 @@ export const gradeInputSchema = z.object({
 });
 export type GradeInput = z.infer<typeof gradeInputSchema>;
 
+export const MAX_NOTE_LENGTH = 1000;
+/** A parent's words about a whole attempt. Empty takes them away. */
+export const noteSchema = optionalText(MAX_NOTE_LENGTH);
+
 export type SaveExamResult =
   { ok: true; id: string } | { ok: false; error: string; problems?: ExamProblem[] };
 

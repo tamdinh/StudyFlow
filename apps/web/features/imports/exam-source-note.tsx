@@ -8,7 +8,7 @@ export function ExamSourceNote({ source }: { source: ExamSource }) {
   const text = getMessages().imports.examSource;
   const missing = (
     ["title", "subject", "grade", "durationMinutes", "instructions"] as const
-  ).filter((field) => source.stated[field] === null);
+  ).filter((field) => source.stated[field] === null && !(source.given as string[]).includes(field));
   const { subject, grade, durationMinutes } = source.stated;
   // As printed, because the list of subjects may not have it.
   const stated = [

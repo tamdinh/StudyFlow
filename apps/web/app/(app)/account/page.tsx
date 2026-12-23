@@ -24,7 +24,7 @@ export default async function AccountPage() {
   return (
     <div className="flex w-full max-w-md flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-semibold">{account.title}</h1>
+        <h1 className="text-3xl font-extrabold">{account.title}</h1>
         {typeof email === "string" && (
           <p className="mt-1 wrap-anywhere text-muted-foreground">{email}</p>
         )}
@@ -32,7 +32,7 @@ export default async function AccountPage() {
       <AccountForm {...user} />
       {student && <StudentFamily claims={user.claims} studentId={student.id} />}
       <section aria-labelledby="password" className="flex flex-col gap-3 border-t pt-6">
-        <h2 id="password" className="text-lg font-semibold">
+        <h2 id="password" className="text-xl font-bold">
           {account.password}
         </h2>
         <Link
@@ -44,7 +44,7 @@ export default async function AccountPage() {
       </section>
       {typeof email === "string" && (
         <section aria-labelledby="delete" className="flex flex-col gap-3 border-t pt-6">
-          <h2 id="delete" className="text-lg font-semibold">
+          <h2 id="delete" className="text-xl font-bold">
             {account.delete}
           </h2>
           <p className="text-muted-foreground">{deleteHint}</p>

@@ -256,7 +256,7 @@ export function ExamForm({
         aria-labelledby={settingsId}
         className="flex flex-col gap-5 rounded-lg border bg-card p-5"
       >
-        <h2 id={settingsId} className="text-lg font-semibold">
+        <h2 id={settingsId} className="text-xl font-bold">
           {text.settings}
         </h2>
         <FormField label={text.fields.title} error={fieldErrors.title}>
@@ -351,7 +351,7 @@ export function ExamForm({
 
       <section aria-labelledby={questionsId} className="flex flex-col gap-4">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h2 id={questionsId} className="text-lg font-semibold">
+          <h2 id={questionsId} className="text-xl font-bold">
             {text.questions}
           </h2>
           <p className="text-sm text-muted-foreground">
