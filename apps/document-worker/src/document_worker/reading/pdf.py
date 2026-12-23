@@ -17,7 +17,7 @@ from PIL import Image
 from ..errors import ImportFailure
 from ..model import Document, Line, Page, Region
 from .columns import Word, find_columns
-from .pictures import save_picture
+from .pictures import PAGE_MAX_SIDE, save_picture
 from .scan import read_scan
 from .symbols import meaning
 from .tables import table_text
@@ -58,7 +58,7 @@ def _read_page(page: Any, folder: Path, pictures: dict[str, str]) -> Page:
     result = Page(
         number=page.page_number,
         lines=[],
-        image=save_picture(image, folder, f"page-{page.page_number}", photo=True),
+        image=save_picture(image, folder, f"page-{page.page_number}", photo=True, max_side=PAGE_MAX_SIDE),
     )
     # Some files keep the neighbouring page, or notes for the printer, beside what is shown.
     left, top, right, bottom = page.bbox

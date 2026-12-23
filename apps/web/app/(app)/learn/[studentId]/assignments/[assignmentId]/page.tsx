@@ -25,7 +25,7 @@ export default async function AssignmentPage({
   const isInProgress = attempts.some(({ status }) => status === "in_progress");
   const path = `/learn/${student.id}`;
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <Link
         href={path}
         className="flex min-h-11 items-center self-start font-bold text-primary underline underline-offset-4"

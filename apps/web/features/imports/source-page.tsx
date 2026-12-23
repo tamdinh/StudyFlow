@@ -19,6 +19,8 @@ type SourcePageProps = {
   /** The questions of this page, to choose one by clicking on it. */
   spots?: { id: string; label: string; region: PageRegion }[];
   onPick?: (id: string) => void;
+  /** The width of the page in percent of what there is room for. */
+  zoom?: number;
 };
 
 const percent = (share: number) => `${share * 100}%`;
@@ -34,15 +36,25 @@ const boxStyle = ({ x, y, width, height }: PageRegion) => ({
 function scrollToFrame(frame: HTMLElement | null) {
   const box = frame?.closest<HTMLElement>("[data-scroll-box]");
   if (!frame || !box) return;
-  box.scrollTop += frame.getBoundingClientRect().top - box.getBoundingClientRect().top - 24;
+  const to = frame.getBoundingClientRect();
+  const from = box.getBoundingClientRect();
+  box.scrollTop += to.top - from.top - 24;
+  box.scrollLeft += to.left - from.left - 24;
 }
 
 /** A page of the original document, with a frame around one question. */
-export function SourcePage({ importId, page, region, spots = [], onPick }: SourcePageProps) {
+export function SourcePage({
+  importId,
+  page,
+  region,
+  spots = [],
+  onPick,
+  zoom = 100,
+}: SourcePageProps) {
   const text = getMessages().imports;
   const frame = useRef<HTMLDivElement>(null);
 
-  useEffect(() => scrollToFrame(frame.current), [region, page.number]);
+  useEffect(() => scrollToFrame(frame.current), [region, page.number, zoom]);
 
   if (!page.hasImage) {
     return (
@@ -55,7 +67,7 @@ export function SourcePage({ importId, page, region, spots = [], onPick }: Sourc
   return (
     <div className="flex flex-col gap-3">
       {page.isScanned && <p className="text-sm text-muted-foreground">{text.scannedPage}</p>}
-      <div className="relative">
+      <div className="relative mx-auto" style={{ width: `${zoom}%` }}>
         {/* The address redirects to private storage, which next/image cannot follow for one person. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img

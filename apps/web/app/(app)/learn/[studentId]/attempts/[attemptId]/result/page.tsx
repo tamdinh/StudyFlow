@@ -30,7 +30,7 @@ export default async function ResultPage({
   const assignment = assignments.find((own) => own.id === review.assignmentId);
   const assignmentPath = `/learn/${student.id}/assignments/${review.assignmentId}`;
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
       <Link
         href={`/learn/${student.id}`}
         className="flex min-h-11 items-center self-start font-bold text-primary underline underline-offset-4"
