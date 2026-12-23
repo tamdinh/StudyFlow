@@ -102,4 +102,7 @@ export type FoundQuestion = {
 
 export const importPagePath = (importId: string, page: number) =>
   `/api/v1/document-imports/${importId}/pages/${page}`;
+/** The same picture, sent by the application itself instead of a link to storage. */
+export const importPagePicturePath = (importId: string, page: number) =>
+  `${importPagePath(importId, page)}/picture`;
 export const importFilePath = (importId: string) => `/api/v1/document-imports/${importId}/file`;

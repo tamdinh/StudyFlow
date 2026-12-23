@@ -832,6 +832,15 @@ export const vi = {
       "Câu hỏi được tìm theo mẫu đề thông thường (Câu 1, A, B, C, D), không dùng AI. Công thức trong ảnh chụp và đoạn văn đọc hiểu thường cần sửa lại.",
     missingNumbers: (numbers: string) =>
       `Không thấy câu ${numbers} trong kết quả. Hãy kiểm tra trong tài liệu.`,
+    cutPicture: "Cắt hình từ đề gốc",
+    removePicture: "Bỏ hình",
+    cropTitle: "Cắt hình của câu hỏi",
+    cropHint:
+      "Kéo trên trang đề để khoanh vùng hình. Dùng bàn phím: phím mũi tên để dời khung, Shift và mũi tên để đổi kích thước.",
+    cropPages: "Trang để cắt hình",
+    cropArea: "Vùng cắt hình",
+    useCrop: "Dùng hình này",
+    cropFailed: "Chưa lưu được hình. Hãy thử lại.",
     draftExam: "Đề thi nháp từ tài liệu này:",
     draftExamHint: "Câu bạn duyệt sẽ tự vào đề, theo thứ tự trong tài liệu.",
     finishedExam: "Đề thi từ tài liệu này:",

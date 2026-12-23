@@ -69,6 +69,34 @@ test("a parent imports an exam and decides on every question", async ({
   await expect(page.getByRole("img", { name: "Ảnh trang 2 của tài liệu" })).toBeVisible();
   await expect(page.getByTestId("source-region")).toBeInViewport();
 
+  // A picture can be cut out of the page and put below the question.
+  const third = await open(page, 3);
+  await third.getByRole("button", { name: "Cắt hình từ đề gốc" }).click();
+  const use = third.getByRole("button", { name: "Dùng hình này" });
+  await expect(use).toBeEnabled();
+  const area = third.getByTestId("crop-page");
+  await area.scrollIntoViewIfNeeded();
+  const box = (await area.boundingBox())!;
+  const view = page.viewportSize()!;
+  // Drawn inside the part of the page that is on the screen.
+  const y = (Math.max(box.y, 0) + Math.min(box.y + box.height, view.height)) / 2;
+  await page.mouse.move(box.x + box.width * 0.2, y - 60);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.7, y + 60, { steps: 5 });
+  await page.mouse.up();
+  const frame = (await third.getByTestId("crop-frame").boundingBox())!;
+  expect(frame.width / box.width).toBeCloseTo(0.5, 1);
+  await use.click();
+  const added = third.locator('img[src^="/api/v1/question-assets/"]');
+  await expect(added).toHaveCount(1);
+  await added.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => added.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(100);
+  await expectNoSidewaysScroll(page);
+  await third.getByRole("button", { name: "Bỏ hình" }).click();
+  await expect(added).toHaveCount(0);
+
   // Nothing is in the question bank before someone approves it.
   await (await open(page, 1)).getByRole("button", { name: confirmed }).click();
   // On to the next one by itself.
@@ -104,7 +132,7 @@ test("a parent imports an exam and decides on every question", async ({
   const other = await (await browser.newContext()).newPage();
   await register(other, "Phụ huynh", "Anh Minh");
   expect((await other.goto(address))?.status()).toBe(404);
-  for (const path of ["file", "pages/1"]) {
+  for (const path of ["file", "pages/1", "pages/1/picture"]) {
     const response = await other.request.get(`/api/v1/document-imports${address.slice(8)}/${path}`);
     expect(response.status()).toBe(404);
   }

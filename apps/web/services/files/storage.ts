@@ -8,6 +8,7 @@ const LINK_SECONDS = 5 * 60;
 export type Storage = {
   put: (key: string, body: Uint8Array<ArrayBuffer>, mimeType: string) => Promise<void>;
   delete: (key: string) => Promise<void>;
+  read: (key: string) => Promise<Uint8Array<ArrayBuffer>>;
   /** A link that opens the file for five minutes, for anyone who has it. */
   link: (key: string) => Promise<string>;
 };
@@ -25,7 +26,7 @@ export function getStorage(): Storage | null {
     for (let attempt = 1; ; attempt += 1) {
       const { url, method, headers } = await client.sign(address(key), init);
       const response = await fetch(url, { method, headers, body: init.body });
-      if (response.ok) return;
+      if (response.ok) return response;
       const isTemporary = response.status === 429 || response.status >= 500;
       if (!isTemporary || attempt === 3) {
         throw new Error(`File storage answered ${response.status}`);
@@ -34,9 +35,16 @@ export function getStorage(): Storage | null {
     }
   };
   return {
-    put: (key, body, mimeType) =>
-      send(key, { method: "PUT", body, headers: { "Content-Type": mimeType } }),
-    delete: (key) => send(key, { method: "DELETE" }),
+    async put(key, body, mimeType) {
+      await send(key, { method: "PUT", body, headers: { "Content-Type": mimeType } });
+    },
+    async delete(key) {
+      await send(key, { method: "DELETE" });
+    },
+    async read(key) {
+      const response = await send(key, { method: "GET" });
+      return new Uint8Array(await response.arrayBuffer());
+    },
     async link(key) {
       const url = new URL(address(key));
       url.searchParams.set("X-Amz-Expires", String(LINK_SECONDS));

@@ -12,12 +12,14 @@ import {
   documentImports,
   exams,
   extractedQuestions,
+  questionAssets,
 } from "@studyflow/database/schema";
 import {
   bodyFromExtracted,
   extractedExamSchema,
   extractedQuestionSchema,
   findProblems,
+  imageIds,
   type ExtractedExam,
   type Problem,
   type QuestionType,
@@ -217,7 +219,10 @@ function toFound(row: FoundRow, asType?: QuestionType): FoundQuestion {
     pageNumber: row.pageNumber,
     region: row.region,
     confidence: levelOf(row.confidence),
-    warnings: row.warnings,
+    // A picture that has been added since answers this warning.
+    warnings: imageIds(input.body.content.prompt).length
+      ? row.warnings.filter((warning) => warning !== "missingPicture")
+      : row.warnings,
     status: row.status,
     questionId: row.questionId,
     input,
@@ -318,6 +323,49 @@ export async function saveFoundQuestion(
       .returning({ id: extractedQuestions.id }),
   );
   return saved.length > 0;
+}
+
+/**
+ * Puts a picture that was cut out of the document below the question's text, or with `null` takes
+ * the pictures away from there again.
+ */
+export function changeFoundPicture(
+  db: Database,
+  claims: UserClaims,
+  id: string,
+  assetId: string | null,
+): Promise<boolean> {
+  return withUserContext(db, claims, async (tx) => {
+    if (assetId) {
+      // Only the owner's own pictures are visible here.
+      const [own] = await tx
+        .select({ id: questionAssets.id })
+        .from(questionAssets)
+        .where(eq(questionAssets.id, assetId));
+      if (!own) return false;
+    }
+    const [row] = await selectFound(tx)
+      .where(isPending(id))
+      .for("update", { of: extractedQuestions });
+    if (!row) return false;
+    const input = inputOf(row);
+    const { content } = input.body;
+    const blocks = content.prompt.content;
+    const changed = assetId
+      ? [...blocks, { type: "image", attrs: { assetId, alt: "" } }]
+      : blocks.filter((block) => block.type !== "image");
+    const prompt = { type: "doc", content: changed.length ? changed : [{ type: "paragraph" }] };
+    const edited = questionInputSchema.safeParse({
+      ...input,
+      body: { ...input.body, content: { ...content, prompt } },
+    });
+    if (!edited.success) return false;
+    await tx
+      .update(extractedQuestions)
+      .set({ edited: edited.data })
+      .where(eq(extractedQuestions.id, id));
+    return true;
+  });
 }
 
 async function approve(tx: UserTransaction, claims: UserClaims, row: FoundRow) {
@@ -522,6 +570,28 @@ export async function getImportFileLink(
   id: string,
   page?: number,
 ): Promise<string | null> {
+  const key = await findImportFile(db, claims, id, page);
+  return key ? storage.link(key) : null;
+}
+
+/** The picture of a page itself, for the browser to cut a part out of: it may not across sites. */
+export async function readImportPage(
+  db: Database,
+  storage: Storage,
+  claims: UserClaims,
+  id: string,
+  page: number,
+): Promise<Uint8Array<ArrayBuffer> | null> {
+  const key = await findImportFile(db, claims, id, page);
+  return key ? storage.read(key) : null;
+}
+
+async function findImportFile(
+  db: Database,
+  claims: UserClaims,
+  id: string,
+  page?: number,
+): Promise<string | null> {
   const [file] = await withUserContext(db, claims, (tx) =>
     page === undefined
       ? tx
@@ -533,5 +603,5 @@ export async function getImportFileLink(
           .from(documentImportPages)
           .where(and(eq(documentImportPages.importId, id), eq(documentImportPages.number, page))),
   );
-  return file?.key ? storage.link(file.key) : null;
+  return file?.key ?? null;
 }

@@ -6,14 +6,17 @@ import { ConfirmAction } from "@/components/confirm-action";
 import { QuestionView } from "@/components/question/question-view";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { imageIds } from "@studyflow/question-schema";
 import { getMessages } from "@/lib/i18n";
 import type { FoundQuestion } from "@/lib/import-schemas";
 import { cn } from "@/lib/utils";
 import {
   approveFoundQuestionAction,
   approveFoundQuestionsAction,
+  changeFoundPictureAction,
   setRejectedAction,
 } from "./actions";
+import { CropPicture } from "./crop-picture";
 import { SourcePage, type SourcePageData } from "./source-page";
 
 type ReviewProps = { importId: string; pages: SourcePageData[]; questions: FoundQuestion[] };
@@ -184,6 +187,7 @@ export function Review({ importId, pages, questions }: ReviewProps) {
             <FoundCard
               key={current.id}
               importId={importId}
+              pages={pages.filter(({ hasImage }) => hasImage)}
               question={current}
               label={labelOf(current)}
               onShow={showDocument}
@@ -214,6 +218,8 @@ export function Review({ importId, pages, questions }: ReviewProps) {
 
 type FoundCardProps = {
   importId: string;
+  /** Those that have a picture. */
+  pages: SourcePageData[];
   question: FoundQuestion;
   label: string;
   onShow: () => void;
@@ -226,11 +232,12 @@ const confidenceColors = {
   low: "border-destructive/40 bg-destructive/5 text-destructive",
 };
 
-function FoundCard({ importId, question, label, onShow, onApproved }: FoundCardProps) {
+function FoundCard({ importId, pages, question, label, onShow, onApproved }: FoundCardProps) {
   const { form, imports: text, questions } = getMessages();
   const titleId = useId();
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
+  const [cropping, setCropping] = useState(false);
   const { id, status, problems, input } = question;
   const { body } = input;
 
@@ -279,6 +286,35 @@ function FoundCard({ importId, question, label, onShow, onApproved }: FoundCardP
         </ul>
       )}
       {status !== "rejected" && <QuestionView {...body} />}
+      {status === "pending" &&
+        (cropping ? (
+          <CropPicture
+            importId={importId}
+            pages={pages}
+            pageNumber={question.pageNumber}
+            region={question.region}
+            onCut={async (assetId) => (await changeFoundPictureAction(id, assetId)).ok}
+            onClose={() => setCropping(false)}
+          />
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {pages.length > 0 && (
+              <Button size="sm" variant="outline" onClick={() => setCropping(true)}>
+                {text.cutPicture}
+              </Button>
+            )}
+            {imageIds(body.content.prompt).length > 0 && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={pending}
+                onClick={() => run(() => changeFoundPictureAction(id, null))}
+              >
+                {text.removePicture}
+              </Button>
+            )}
+          </div>
+        ))}
       {status === "pending" && problems.length > 0 && (
         <div className="rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
           <p className="font-medium">{text.toComplete}</p>
