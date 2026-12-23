@@ -23,7 +23,7 @@ PostgreSQL 17 on Supabase, accessed with Drizzle ORM.
 | `exam_attempts`, `exam_attempt_questions`                | One try, with its own copy of the questions and answer keys                    |
 | `exam_answers`                                           | What the student answered, with a sequence number                              |
 | `grading_records`, `exam_results`                        | The score of each answer, and what they add up to                              |
-| `document_imports`                                       | An uploaded document, and the job of reading it                                |
+| `document_imports`                                       | An uploaded document, the job of reading it, and the draft exam made of it     |
 | `document_import_pages`                                  | The text of each page, and where its picture is stored                         |
 | `extracted_questions`                                    | What was found in a document, what its owner made of it, and the decision      |
 | `student_sessions`                                       | Logins that a parent handed to a child. Never changed or deleted by users      |

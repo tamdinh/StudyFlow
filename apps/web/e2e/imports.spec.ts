@@ -137,3 +137,56 @@ test("photos of two pages become one document", async ({ page }) => {
   await page.getByRole("button", { name: "Trang 2" }).click();
   await expect(page.getByRole("img", { name: "Ảnh trang 2 của tài liệu" })).toBeVisible();
 });
+
+test("a draft exam is made of a document", async ({ page }) => {
+  test.setTimeout(120_000);
+  await register(page, "Phụ huynh", "Chị Hoa");
+  await upload(page, exam);
+  await expect(page).toHaveURL(/\/imports\/[0-9a-f-]{36}$/);
+  await runWorker();
+  await expect(page.getByText("7 chờ duyệt")).toBeVisible({ timeout: 15_000 });
+  await card(page, 4).getByRole("button", { name: "Duyệt" }).click();
+  await expect(card(page, 4).getByText("Đã duyệt")).toBeVisible();
+  await card(page, 1).getByRole("button", { name: "Duyệt" }).click();
+  await expect(card(page, 1).getByText("Đã duyệt")).toBeVisible();
+
+  // The document names no title, so the file does. What it leaves open is listed, not made up.
+  await page.getByRole("link", { name: "exam", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "exam", level: 1 })).toBeVisible();
+  await expect(page.getByText("Bản nháp")).toBeVisible();
+  await expect(page.getByText(/^2 câu · /)).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: /^1\./ })).toContainText(
+    "Số nào lớn nhất",
+  );
+  await expect(page.getByText("Thời gian làm bài (đang để trống)")).toBeVisible();
+  await expect(page.getByText("Còn 5 câu trong tài liệu")).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await page.getByRole("link", { name: "Sửa", exact: true }).click();
+  await expect(page.getByLabel("Thời gian làm bài (phút)")).toHaveValue("");
+});
+
+test("a link must lead to a file that everyone can open", async ({ page }) => {
+  await register(page, "Phụ huynh", "Chị Hoa");
+  await page.goto("/imports");
+  await page.getByLabel("Link trên mạng").check();
+  const link = page.getByLabel("Link đến đề thi");
+  const submit = page.getByRole("button", { name: "Lấy tệp và tìm câu hỏi" });
+  await expectNoSidewaysScroll(page);
+  await link.fill("không phải link");
+  await submit.click();
+  await expect(page.getByText("Link này không đúng.")).toBeVisible();
+  // The application itself: our server must not fetch what only it can reach.
+  for (const address of [new URL("/", page.url()).href, "http://127.0.0.1/", "localhost/de.pdf"]) {
+    await link.fill(address);
+    await submit.click();
+    await expect(page.getByText("Không lấy được tệp từ link này.")).toBeVisible();
+    await page.getByLabel("Tệp trên máy").check();
+    await page.getByLabel("Link trên mạng").check();
+  }
+  // Another site can send this type of content without asking.
+  const refused = await page.request.post("/api/v1/document-imports/from-link", {
+    headers: { "Content-Type": "text/plain" },
+    data: "{}",
+  });
+  expect(refused.status()).toBe(415);
+});

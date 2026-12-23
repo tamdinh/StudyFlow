@@ -1,6 +1,12 @@
 import { expect, it } from "vitest";
 import example from "./extracted.example.json" with { type: "json" };
-import { bodyFromExtracted, extractedQuestionSchema, type ExtractedQuestion } from "./extracted.ts";
+import exam from "./extracted-exam.example.json" with { type: "json" };
+import {
+  bodyFromExtracted,
+  extractedExamSchema,
+  extractedQuestionSchema,
+  type ExtractedQuestion,
+} from "./extracted.ts";
 import { richTextFromImport } from "./from-text.ts";
 import { findProblems } from "./problems.ts";
 import { plainText } from "./text.ts";
@@ -26,6 +32,7 @@ const problems = (changes: Partial<ExtractedQuestion>) =>
 it("reads what the worker writes", () => {
   const questions = example.map((question) => extractedQuestionSchema.strict().parse(question));
   expect(questions).toEqual(example);
+  expect(extractedExamSchema.strict().parse(exam)).toEqual(exam);
   const read = questions.map(bodyFromExtracted);
   expect(read.map(({ body }) => findProblems(body))).toEqual([[], [], []]);
   expect(read.map(({ score }) => score)).toEqual([0.5, 1, 1]);

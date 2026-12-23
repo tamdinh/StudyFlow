@@ -1,4 +1,4 @@
-import type { ExtractedQuestion } from "@studyflow/question-schema";
+import type { ExtractedExam, ExtractedQuestion } from "@studyflow/question-schema";
 import { sql } from "drizzle-orm";
 import {
   boolean,
@@ -19,6 +19,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { authenticatedRole, authUid } from "drizzle-orm/supabase";
 import { isTrimmed, primaryId, timestamps } from "./columns.ts";
+import { exams } from "./exams.ts";
 import { profiles } from "./identity.ts";
 import { questions } from "./questions.ts";
 import { hiddenInStudentMode } from "./student-mode.ts";
@@ -62,6 +63,14 @@ export const documentImports = pgTable(
     method: importMethod("method"),
     /** The language model, when one was used. */
     model: text("model"),
+    /** Whether its owner wants a draft exam of its questions. The worker makes it. */
+    createExam: boolean("create_exam").notNull().default(false),
+    /** What the document says about the exam. Null until the worker has read it. */
+    examInfo: jsonb("exam_info").$type<ExtractedExam>(),
+    /** That exam. Null again if it was deleted. */
+    examId: uuid("exam_id")
+      .unique()
+      .references(() => exams.id, { onDelete: "set null" }),
     ...timestamps(),
   },
   (table) => [

@@ -13,7 +13,7 @@ removed. The next priority is importing exams from PDF files and pictures accura
 | 1. Identity and student management | Done        |
 | 2. Question bank                   | Done        |
 | 3. Exam engine                     | Done        |
-| 4. Document import                 | In review   |
+| 4. Document import                 | Done        |
 | 5. Learning analytics              | Not started |
 | 6. Improvements                    | Not started |
 
@@ -95,11 +95,19 @@ Decided on 2026-12-22: Tesseract reads scanned pages, not PaddleOCR. See
 - Checks against the document: answers that it does not state are dropped, and doubts are shown.
 - Review beside the original: a frame around the source of each question, editing, another type, approving
   and rejecting one by one. Only approving puts a question into the question bank.
+- Import from a link to such a file, also a share link of Google Drive, Google Docs or Dropbox.
+- A draft exam of the document, if wanted, with the title, subject, grade, time and instructions that it
+  prints. Approved questions join it in order.
 
-Tested with an imitation of OpenAI only. How well the real model reads real exams has to be tried with a key.
+Tested with an imitation of OpenAI only. Downloads were tested with a server on the same machine; the real
+Google Drive and Dropbox still have to be tried. How well the real model reads real exams has to be tried
+with a key.
 
 Not built:
 
+- Links of OneDrive and SharePoint, which need an account's permission to download, and Google Drive folders.
+- Parts of an exam, such as "Phần I". All questions of a document go into one part, and a file with several
+  exams makes one draft.
 - Old Word files (.doc). Save them as DOCX.
 - Pictures of the pages of a Word file. Its text is shown instead.
 - Without OpenAI: reading passages as one question with parts, and in photos all formulas except simple

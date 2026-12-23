@@ -44,9 +44,9 @@ app, features  ->  services  ->  @studyflow/database
 ## Document import
 
 ```text
-upload -> file storage + a row in document_imports (queued)
+upload or link -> file storage + a row in document_imports (queued)
 worker -> takes the row -> reads the file -> finds questions -> checks them -> extracted_questions
-person -> compares each with the document -> edits, rejects or approves -> question bank
+person -> compares each with the document -> edits, rejects or approves -> question bank, draft exam
 ```
 
 - The database is the queue. The worker asks for a waiting row every three seconds, and `skip locked` lets
@@ -59,7 +59,15 @@ person -> compares each with the document -> edits, rejects or approves -> quest
   that line up. If it is not there, the answer is dropped and the reviewer is told.
 - The confidence that a reviewer sees is how much of a question's text was found again in the document. It
   is not the model's own opinion.
-- The worker and the web application agree on `extracted.example.json`, which both sides test.
+- The worker and the web application agree on `extracted.example.json` and `extracted-exam.example.json`,
+  which both sides test.
+- A link is fetched by the web application, not the worker, so that a wrong link is reported at once. From
+  there on it is like an upload. `services/imports/file-link.ts` knows the share links of Google Drive, Google
+  Docs and Dropbox. What our server may connect to is in [SECURITY.md](SECURITY.md).
+- If the owner asks for it, the worker makes a draft exam with what the document prints about itself: title,
+  subject, grade, time and instructions. What it does not print stays empty, or is what the owner chose for the
+  questions; the exam's page lists it. The exam has no questions at first. `approveFoundQuestion` adds each one
+  in the order of the document, as long as the exam is a draft.
 
 ## Decisions
 
@@ -167,6 +175,7 @@ is a type error. Choosing a locale per user is not built.
   with its id. `GET /api/v1/question-assets/:id` redirects to it, or answers 404.
 - `POST /api/v1/document-imports` takes one document as `application/octet-stream`, up to 20 MB, with its
   name and details as URI-encoded JSON in the header `x-import-request`. It answers with the import's id.
+  `POST /api/v1/document-imports/from-link` takes JSON with a `url` instead of the file.
   `GET /api/v1/document-imports/:id/file` and `.../pages/:number` redirect to the original and to a
   picture of a page, or answer 404. Reviewing goes through Server Actions.
 - `POST /api/v1/exam-attempts/:id/answers` saves answers and returns `saved`, `conflict` or `closed`, with

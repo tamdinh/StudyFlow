@@ -34,7 +34,7 @@ _each_score = re.compile(
     r"(?i)(?:each|mỗi)\s+(?:problem|question|câu|bài)?[^\d.]{0,30}(\d+(?:[.,]\d+)?)\s*(?:points?|marks?|điểm)"
     r"|(\d+(?:[.,]\d+)?)\s*(?:points?|marks?|điểm)\s*(?:each|/\s*câu|(?:cho\s+)?mỗi\s+câu)"
 )
-_contestants = re.compile(
+RULES_HEADING = re.compile(
     r"(?i)^\W*(instructions?|directions|notes?|hướng\s+dẫn(\s+làm\s+bài)?|lưu\s+ý|chú\s+ý)\b[^.]{0,40}:?\s*$"
 )
 _instruction = re.compile(
@@ -73,20 +73,29 @@ class _Draft:
 
 
 def find_questions(document: Document) -> list[FoundQuestion]:
-    lines = [
-        (page.number, part)
-        for page in document.pages
-        for line in page.lines
-        # A table is one line with several rows, and has to stay together.
-        for part in ([line.text] if line.text.startswith("|") else line.text.split("\n"))
-    ]
-    found = [question for exam in _split_exams(lines) for question in _find_in(exam)]
+    found = [question for exam in _split_exams(_lines_of(document)) for question in _find_in(exam)]
     # Some files contain a page twice, or a page was photographed twice.
     unique: list[FoundQuestion] = []
     for question in found:
         if not any(_is_same(question, other) for other in unique):
             unique.append(question)
     return unique
+
+
+def _lines_of(document: Document) -> list[tuple[int, str]]:
+    return [
+        (page.number, part)
+        for page in document.pages
+        for line in page.lines
+        # A table is one line with several rows, and has to stay together.
+        for part in ([line.text] if line.text.startswith("|") else line.text.split("\n"))
+    ]
+
+
+def text_before_questions(document: Document) -> list[str]:
+    """Where a document says what it is. Empty when no question has a number."""
+    lines = _lines_of(document)
+    return [text for _, text in lines[: min(_starts(lines), default=0)]]
 
 
 def _is_same(one: FoundQuestion, other: FoundQuestion) -> bool:
@@ -207,12 +216,11 @@ def _key_table(text: str) -> Iterator[tuple[int, str]]:
 
 
 def _read_drafts(lines: list[tuple[int, str]]) -> list[_Draft]:
-    is_named = _longest_run(_named_start, lines) >= _longest_run(_plain_start, lines)
     drafts: list[_Draft] = []
     current: _Draft | None = None
     between: list[str] = []
     """Text between two parts, such as a passage that the next questions are about."""
-    starts = _named_starts(lines) if is_named else _plain_starts(lines)
+    starts = _starts(lines)
     is_between = False
     each: float | None = None
     """The points of every question in this part."""
@@ -248,7 +256,7 @@ def _read_drafts(lines: list[tuple[int, str]]) -> list[_Draft]:
             text = text[start.end :]
             if not text.strip():
                 continue
-        elif _section.match(plain) or _range.match(plain) or _is_heading(text):
+        elif begins_part(plain) or is_heading(text):
             # The first entry is the heading, which is not part of a passage.
             is_between = True
             between = [plain]
@@ -289,6 +297,12 @@ def _cut_off(draft: _Draft, page: int) -> None:
 def _start(match: re.Match[str]) -> _Start:
     score = float(match[2].replace(",", ".")) if match[2] else None
     return _Start(number=int(match[1]), score=score, end=match.end())
+
+
+def _starts(lines: list[tuple[int, str]]) -> dict[int, _Start]:
+    """The lines where questions begin, in the style of numbers that the document uses for them."""
+    is_named = _longest_run(_named_start, lines) >= _longest_run(_plain_start, lines)
+    return _named_starts(lines) if is_named else _plain_starts(lines)
 
 
 def _named_starts(lines: list[tuple[int, str]]) -> dict[int, _Start]:
@@ -366,7 +380,9 @@ def _find_missing(
 
 def _end_of_rules(lines: list[tuple[int, str]], numbers: list[tuple[int, int]]) -> int:
     """The line where the questions can begin, after "Instructions" with numbers of their own."""
-    heading = next((i for i, (_, text) in enumerate(lines) if _contestants.match(without_tags(text))), None)
+    heading = next(
+        (i for i, (_, text) in enumerate(lines) if RULES_HEADING.match(without_tags(text))), None
+    )
     if heading is None or any(index < heading for index, _ in numbers):
         return 0
     # Each list begins with 1. The questions are the last list, or the longest.
@@ -394,7 +410,12 @@ def _longest_run(start: re.Pattern[str], lines: list[tuple[int, str]]) -> int:
     return best
 
 
-def _is_heading(text: str) -> bool:
+def begins_part(plain: str) -> bool:
+    """ "Phần II" or "Questions 11 to 20"."""
+    return bool(_section.match(plain) or _range.match(plain))
+
+
+def is_heading(text: str) -> bool:
     """A short underlined line, such as "Geometry"."""
     return re.fullmatch(r"\s*<u>[^<>\d?.:]{3,40}</u>\s*", text) is not None
 

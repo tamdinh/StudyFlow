@@ -12,6 +12,7 @@ Reads the exams that people import, and finds the questions in them. How it fits
 | `reading/pdf.py`              | Letters with their places: fractions, signs, columns, drawings           |
 | `ai.py`                       | Asks OpenAI for the questions                                            |
 | `rules.py`                    | Finds them without OpenAI, when there is no key                          |
+| `exam.py`                     | Finds the title, subject, grade, time and instructions of the exam       |
 | `check.py`                    | Compares the result with the document: place, answers, warnings          |
 | `model.py`                    | The data, the same as `packages/question-schema/src/extracted.ts`        |
 

@@ -6,7 +6,7 @@ from fake_openai import answer, fake_openai
 from openai import OpenAI
 
 from document_worker.errors import ImportFailure, TemporaryFailure
-from document_worker.model import Document, Line, Page
+from document_worker.model import Document, ExtractedExam, Line, Page
 from document_worker.pipeline import analyse
 from document_worker.settings import Settings
 
@@ -36,7 +36,10 @@ def analyse_with(document, folder, questions, status=200, **changes):
     body = questions if isinstance(questions, dict) else answer(questions, **changes)
     with fake_openai(status, body) as (address, requests):
         client = OpenAI(api_key="test", base_url=address, max_retries=0)
-        return analyse(document, folder, SETTINGS, client), requests
+        found, about = analyse(document, folder, SETTINGS, client)
+        # Checked here for every test: nothing about the exam comes from nowhere.
+        assert "exam" in changes or about == ExtractedExam()
+        return (found, about) if "exam" in changes else (found, requests)
 
 
 def pages(*texts: str) -> Document:
@@ -129,6 +132,18 @@ def test_parts_of_a_passage_are_checked_too(tmp_path):
         document, tmp_path, [question(type="reading", prompt="Lan has a cat.", questions=parts)]
     )
     assert [part.answers for part in found.data.questions] == [["false"], []]
+
+
+def test_what_the_model_says_about_the_exam_has_to_be_in_the_document(tmp_path):
+    document = pages("ĐỀ THI THỬ\nToán, lớp 4A. Thời gian: 1 giờ 30 phút\nCâu 1. Số nào chẵn?")
+    stated = {"title": "Đề thi thử", "subject": "Toán", "grade": 4, "duration_minutes": 90}
+    invented = {"title": "Đề thi học kỳ I", "subject": "Khoa học", "grade": 5, "duration_minutes": 45}
+    invented["instructions"] = "Không được dùng máy tính."
+    questions = [question(prompt="Số nào chẵn?")]
+    _, about = analyse_with(document, tmp_path, questions, exam=stated)
+    assert about == ExtractedExam(**stated)
+    _, about = analyse_with(document, tmp_path, questions, exam=invented)
+    assert about == ExtractedExam()
 
 
 def test_failures(tmp_path):

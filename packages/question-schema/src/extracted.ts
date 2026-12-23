@@ -55,6 +55,21 @@ export const extractedQuestionSchema = z.object({
 export type ExtractedQuestion = z.infer<typeof extractedQuestionSchema>;
 type ExtractedSimple = ExtractedQuestion["questions"][number];
 
+/**
+ * What the document says about the exam as a whole. Null for what it does not say. The worker's
+ * `ExtractedExam` is the same, tested with `extracted-exam.example.json`.
+ */
+export const extractedExamSchema = z.object({
+  title: z.string().nullable(),
+  /** As printed. The list of subjects may not have it. */
+  subject: z.string().nullable(),
+  grade: z.number().int().min(1).max(12).nullable(),
+  durationMinutes: z.number().int().min(1).max(1440).nullable(),
+  /** For those who take the exam. */
+  instructions: z.string().nullable(),
+});
+export type ExtractedExam = z.infer<typeof extractedExamSchema>;
+
 /** Null if one of the letters names no part. A wrong answer is worse than none. */
 function namedParts(letters: string[], parts: QuestionPart[]): string[] | null {
   const ids = letters.map(
