@@ -8,7 +8,7 @@ import {
   extractedQuestions,
   questions,
 } from "@studyflow/database/schema";
-import type { ExtractedQuestion } from "@studyflow/question-schema";
+import { imageIds, type ExtractedQuestion } from "@studyflow/question-schema";
 import type { UserClaims } from "@studyflow/validation/user-claims";
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -16,7 +16,7 @@ import { examDetailsSchema } from "@/lib/exam-schemas";
 import { MAX_IMPORTS_PER_DAY, MAX_RETRIES, type ImportRequest } from "@/lib/import-schemas";
 import { getExam, saveExam } from "@/services/exams";
 import { getCurriculumTree } from "@/services/curriculum";
-import { listStoredFiles } from "@/services/files";
+import { addQuestionImage, listStoredFiles } from "@/services/files";
 import type { Storage } from "@/services/files/storage";
 import { getQuestion } from "@/services/questions";
 import { enterStudentMode } from "@/services/student-mode";
@@ -31,6 +31,7 @@ import {
   getExamSource,
   getFoundQuestion,
   getImport,
+  changeFoundPicture,
   getImportFileLink,
   listImports,
   retryImport,
@@ -41,6 +42,7 @@ import {
 const { db, close } = createDatabase(localDatabaseUrl(), { maxConnections: 5 });
 const users: string[] = [];
 const pdf = new TextEncoder().encode("%PDF-1.7\n");
+const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 async function register(role = "parent"): Promise<UserClaims> {
   const id = randomUUID();
@@ -58,6 +60,7 @@ function memoryStorage() {
     put: async (key) => void files.add(key),
     delete: async (key) => void files.delete(key),
     link: async (key) => `https://files.example/${key}`,
+    read: async (key) => new TextEncoder().encode(key),
   };
   return { files, storage };
 }
@@ -175,6 +178,40 @@ describe("uploading", () => {
     expect(await getImportFileLink(db, storage, parent, id, 1)).toBeNull();
   });
 
+  it("keeps a file of answers beside the exam, and deletes both", async () => {
+    const parent = await register();
+    const { files, storage } = memoryStorage();
+    const body = new Uint8Array([...pdf, ...png]);
+    const send = (answersSize: number) =>
+      createImport(
+        db,
+        storage,
+        parent,
+        { fileName: "de.pdf", details, createExam: false, answersSize },
+        body,
+      );
+
+    // What the second part is, its first bytes decide, as with the exam.
+    for (const wrong of [3, body.byteLength, body.byteLength + 1]) {
+      expect(await send(wrong)).toHaveProperty("error");
+    }
+    expect([...files]).toEqual([]);
+
+    const result = await send(png.byteLength);
+    if ("error" in result) throw new Error(result.error);
+    const prefix = `document-imports/${parent.sub}/${result.id}`;
+    expect([...files].sort()).toEqual([`${prefix}/answers`, `${prefix}/original`]);
+    expect((await listStoredFiles(db, parent)).sort()).toEqual([...files].sort());
+    const [row] = await db.select().from(documentImports).where(eq(documentImports.id, result.id));
+    expect(row).toMatchObject({
+      fileType: "pdf",
+      byteSize: pdf.byteLength,
+      answersFileType: "png",
+    });
+    expect(await deleteImport(db, storage, parent, result.id)).toBe(true);
+    expect([...files]).toEqual([]);
+  });
+
   it("refuses other kinds of files, whatever their name", async () => {
     const { files, storage } = memoryStorage();
     const program = new TextEncoder().encode("MZ not a document");
@@ -269,6 +306,35 @@ describe("review", () => {
     expect(await setRejected(db, parent, id, true)).toBe(false);
     expect(await setRejected(db, parent, id, false)).toBe(true);
     expect(await approveFoundQuestion(db, parent, id)).toHaveProperty("questionId");
+  });
+
+  it("adds a picture cut out of the document, and takes it away again", async () => {
+    const parent = await register();
+    const { importId, ids } = await ready(parent, found({ prompt: "Tính diện tích hình bên." }));
+    const id = ids[0]!;
+    const picture = await addQuestionImage(db, memoryStorage().storage, parent, png);
+    await db
+      .update(extractedQuestions)
+      .set({ warnings: ["missingPicture"] })
+      .where(eq(extractedQuestions.id, id));
+    const current = () => getFoundQuestion(db, parent, importId, id);
+
+    expect(await changeFoundPicture(db, parent, id, picture!)).toBe(true);
+    const added = (await current())!;
+    expect(imageIds(added.input.body.content.prompt)).toEqual([picture]);
+    expect(added.warnings).toEqual([]);
+
+    expect(await changeFoundPicture(db, parent, id, null)).toBe(true);
+    const removed = (await current())!;
+    expect(imageIds(removed.input.body.content.prompt)).toEqual([]);
+    expect(removed.warnings).toEqual(["missingPicture"]);
+
+    // Neither another person's picture, nor another person's question.
+    const other = await register();
+    const theirs = await addQuestionImage(db, memoryStorage().storage, other, png);
+    expect(await changeFoundPicture(db, parent, id, theirs!)).toBe(false);
+    expect(await changeFoundPicture(db, other, id, theirs!)).toBe(false);
+    expect(await changeFoundPicture(db, other, id, null)).toBe(false);
   });
 
   it("records who decided", async () => {

@@ -49,6 +49,9 @@ export const documentImports = pgTable(
     byteSize: integer("byte_size").notNull(),
     /** The original file, in object storage. */
     storageKey: text("storage_key").notNull().unique(),
+    /** A second file with the answers, when they are not in the first one. */
+    answersFileType: importFileType("answers_file_type"),
+    answersStorageKey: text("answers_storage_key").unique(),
     /** Where its questions belong. Checked with Zod when it is read. */
     details: jsonb("details").notNull(),
     status: importStatus("status").notNull().default("queued"),
@@ -81,6 +84,10 @@ export const documentImports = pgTable(
       .where(sql`${table.status} in ('queued', 'processing')`),
     check("document_imports_file_name_check", isTrimmed(table.fileName, 200)),
     check("document_imports_byte_size_check", sql`${table.byteSize} > 0`),
+    check(
+      "document_imports_answers_check",
+      sql`(${table.answersFileType} is null) = (${table.answersStorageKey} is null)`,
+    ),
     check(
       "document_imports_error_check",
       sql`(${table.status} = 'failed') = (${table.errorCode} is not null)`,

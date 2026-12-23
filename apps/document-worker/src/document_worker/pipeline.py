@@ -12,6 +12,7 @@ from . import ai, check, exam, rules
 from .errors import ImportFailure, TemporaryFailure
 from .jobs import MAX_ATTEMPTS, Connection, Job, Result, StoredFile, fail, finish, release
 from .model import Document, ExtractedExam, FoundQuestion
+from .reading.pdf import MAX_PAGES
 from .sandbox import read_document
 from .settings import Settings
 from .storage import Storage
@@ -23,11 +24,47 @@ MAX_TEXT = 20_000
 log = logging.getLogger(__name__)
 
 
+def add_answers(document: Document, answers: Document) -> Document:
+    """The pages of the file of answers, after those of the exam. Its drawings are not kept."""
+    if len(document.pages) + len(answers.pages) > MAX_PAGES:
+        raise ImportFailure("tooManyPages")
+    last = document.pages[-1].number
+    pages = [
+        page.model_copy(
+            update={
+                "number": last + index,
+                "is_answers": True,
+                "image": f"answers/{page.image}" if page.image else None,
+                "lines": [
+                    line.model_copy(update={"text": re.sub(r"!\[[^\]]*\]\([^)]*\)", "", line.text)})
+                    for line in page.lines
+                ],
+            }
+        )
+        for index, page in enumerate(answers.pages, start=1)
+    ]
+    return Document(pages=[*document.pages, *pages], pictures=document.pictures)
+
+
+def _read_answers(job: Job, storage: Storage, folder: Path) -> Document | None:
+    if not job.answers_storage_key or not job.answers_file_type:
+        return None
+    # A folder of its own: both files have a first page and a first picture.
+    folder.mkdir()
+    source = folder / "original"
+    storage.download(job.answers_storage_key, source)
+    try:
+        return read_document(job.answers_file_type, source, folder)
+    except ImportFailure as failure:
+        raise ImportFailure("answersFile") from failure
+
+
 def analyse(
     document: Document, folder: Path, settings: Settings, client: OpenAI | None
 ) -> tuple[list[FoundQuestion], ExtractedExam]:
-    has_pictures = any(page.image for page in document.pages)
-    if not any(words_of(line.text) for page in document.pages for line in page.lines) and not (
+    exam_pages = [page for page in document.pages if not page.is_answers]
+    has_pictures = any(page.image for page in exam_pages)
+    if not any(words_of(line.text) for page in exam_pages for line in page.lines) and not (
         client and has_pictures
     ):
         raise ImportFailure("noText")
@@ -116,6 +153,8 @@ def process(
             source = folder / "original"
             storage.download(job.storage_key, source)
             document = read_document(job.file_type, source, folder)
+            if answers := _read_answers(job, storage, folder / "answers"):
+                document = add_answers(document, answers)
             found, about = analyse(document, folder, settings, client)
             result = Result(
                 method="ai" if client else "rules",

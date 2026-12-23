@@ -51,9 +51,14 @@ export const fileNameSchema = z
   )
   .pipe(z.string().min(1));
 
-export const importRequestSchema = z.object({ fileName: fileNameSchema, ...importOptions });
+export const importRequestSchema = z.object({
+  fileName: fileNameSchema,
+  /** With a file of answers: it is that many bytes at the end of the body. */
+  answersSize: z.number().int().min(1).max(MAX_DOCUMENT_BYTES).optional(),
+  ...importOptions,
+});
 export type ImportRequest = z.infer<typeof importRequestSchema>;
-/** Carries the above, as URI-encoded JSON, beside a body that is the file itself. */
+/** Carries the above, as URI-encoded JSON, beside a body that is the file, or both files. */
 export const IMPORT_HEADER = "x-import-request";
 
 /** The body of a request to import what is behind a link. */
@@ -78,7 +83,14 @@ const linkErrors = [
   "linkTooOften",
 ] as const;
 export type LinkError = (typeof linkErrors)[number];
-export const uploadErrors = ["type", "size", "tooMany", "storage", ...linkErrors] as const;
+export const uploadErrors = [
+  "type",
+  "answersType",
+  "size",
+  "tooMany",
+  "storage",
+  ...linkErrors,
+] as const;
 export type UploadError = (typeof uploadErrors)[number];
 export const uploadResponseSchema = z.union([
   z.object({ id: z.uuid() }),
@@ -102,4 +114,7 @@ export type FoundQuestion = {
 
 export const importPagePath = (importId: string, page: number) =>
   `/api/v1/document-imports/${importId}/pages/${page}`;
+/** The same picture, sent by the application itself instead of a link to storage. */
+export const importPagePicturePath = (importId: string, page: number) =>
+  `${importPagePath(importId, page)}/picture`;
 export const importFilePath = (importId: string) => `/api/v1/document-imports/${importId}/file`;

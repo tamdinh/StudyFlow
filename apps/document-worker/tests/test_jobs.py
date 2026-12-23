@@ -68,6 +68,16 @@ def test_each_document_goes_to_one_worker(database, owner):
     assert state(database, first) == ("processing", 1, None)
 
 
+def test_the_file_of_answers_comes_with_the_job(database, owner):
+    import_id = queue(database, owner, 1902)
+    database.execute(
+        "update document_imports set answers_file_type = 'png', answers_storage_key = %s where id = %s",
+        (f"test/{import_id}/answers", import_id),
+    )
+    job = jobs.claim(database)
+    assert (job.answers_file_type, job.answers_storage_key) == ("png", f"test/{import_id}/answers")
+
+
 def test_results_are_stored_once(database, owner):
     import_id = queue(database, owner, 1900)
     job = jobs.claim(database)

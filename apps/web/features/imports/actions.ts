@@ -16,6 +16,7 @@ import { getStorage } from "@/services/files/storage";
 import {
   approveFoundQuestion,
   approveFoundQuestions,
+  changeFoundPicture,
   deleteImport,
   retryImport,
   saveFoundQuestion,
@@ -72,6 +73,20 @@ export async function approveFoundQuestionsAction(
     id.success &&
       ids.success &&
       (await approveFoundQuestions(getDatabase(), claims, id.data, ids.data)) > 0,
+  );
+}
+
+export async function changeFoundPictureAction(
+  foundId: string,
+  assetId: string | null,
+): Promise<ActionResult> {
+  const { claims } = await requireAdult();
+  const id = idSchema.safeParse(foundId);
+  const asset = idSchema.nullable().safeParse(assetId);
+  return finish(
+    id.success &&
+      asset.success &&
+      (await changeFoundPicture(getDatabase(), claims, id.data, asset.data)),
   );
 }
 

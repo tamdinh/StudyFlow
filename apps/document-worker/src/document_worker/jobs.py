@@ -31,6 +31,9 @@ class Job:
     file_type: FileType
     storage_key: str
     attempts: int
+    answers_file_type: FileType | None = None
+    answers_storage_key: str | None = None
+    """Both, or neither: a second file with the answers."""
 
 
 @dataclass(frozen=True)
@@ -77,7 +80,8 @@ def claim(connection: Connection) -> Job | None:
               where status = 'queued' or (status = 'processing' and started_at < now() - %s)
               order by created_at limit 1 for update skip locked
             )
-            returning id, owner_id, file_type::text, storage_key, attempts
+            returning id, owner_id, file_type::text, storage_key, attempts,
+              answers_file_type::text, answers_storage_key
             """,
             (STALE,),
         ).fetchone()

@@ -46,6 +46,8 @@ Only our server writes attempts, answers, results and grades, with the owner's r
 the service. `authenticated` can read them under RLS, except `exam_attempt_questions.answer_key`, which it
 has no grant for. A new column there needs a grant to be readable.
 
+An import may have a second file, with the answers (`answers_storage_key` and its type, both or neither).
+
 The document worker connects as the owner too. Users cannot insert an import or change one, except to
 delete it: the worker trusts its `storage_key`. Of a found question they can change only `edited`,
 `status`, `reviewed_at` and `question_id`.

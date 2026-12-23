@@ -4,6 +4,7 @@ from typing import Literal
 
 FailureCode = Literal[
     "damaged",
+    "answersFile",
     "password",
     "tooManyPages",
     "noText",

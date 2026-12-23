@@ -12,12 +12,14 @@ import {
   documentImports,
   exams,
   extractedQuestions,
+  questionAssets,
 } from "@studyflow/database/schema";
 import {
   bodyFromExtracted,
   extractedExamSchema,
   extractedQuestionSchema,
   findProblems,
+  imageIds,
   type ExtractedExam,
   type Problem,
   type QuestionType,
@@ -39,7 +41,7 @@ import {
   type UploadError,
 } from "@/lib/import-schemas";
 import { questionInputSchema, totalScore, type QuestionInput } from "@/lib/question-schemas";
-import { detectDocumentType, mimeTypes } from "@/services/files/document-type";
+import { detectDocumentType, mimeTypes, type DocumentType } from "@/services/files/document-type";
 import type { Storage } from "@/services/files/storage";
 import { addToDraftExam } from "@/services/exams";
 import { createPublishedQuestion } from "@/services/questions";
@@ -66,17 +68,28 @@ export async function createImport(
   db: Database,
   storage: Storage,
   claims: UserClaims,
-  { fileName, details, createExam, examTitle, durationMinutes }: ImportRequest,
-  bytes: Uint8Array<ArrayBuffer>,
+  { fileName, details, createExam, examTitle, durationMinutes, answersSize }: ImportRequest,
+  body: Uint8Array<ArrayBuffer>,
 ): Promise<{ id: string } | { error: UploadError }> {
-  if (bytes.byteLength > MAX_DOCUMENT_BYTES) return { error: "size" };
+  if (body.byteLength > MAX_DOCUMENT_BYTES) return { error: "size" };
+  const bytes = answersSize ? body.slice(0, Math.max(0, body.byteLength - answersSize)) : body;
   const fileType = detectDocumentType(bytes);
   if (!fileType) return { error: "type" };
   const id = randomUUID();
   const storageKey = `document-imports/${claims.sub}/${id}/original`;
+  let answers: { key: string; type: DocumentType; content: Uint8Array<ArrayBuffer> } | undefined;
+  if (answersSize) {
+    const content = body.slice(bytes.byteLength);
+    const type = detectDocumentType(content);
+    if (!type) return { error: "answersType" };
+    answers = { key: `document-imports/${claims.sub}/${id}/answers`, type, content };
+  }
+  const keys = [storageKey, ...(answers ? [answers.key] : [])];
+  const discard = () => Promise.all(keys.map((key) => storage.delete(key)));
 
   await storage.put(storageKey, bytes, mimeTypes[fileType]);
   try {
+    if (answers) await storage.put(answers.key, answers.content, mimeTypes[answers.type]);
     // Users have no right to insert, because the worker trusts the storage key.
     const isQueued = await withOwnerRights(db, claims, async (tx) => {
       // One at a time for each person, so that parallel uploads cannot pass the limit together.
@@ -89,6 +102,8 @@ export async function createImport(
         fileType,
         byteSize: bytes.byteLength,
         storageKey,
+        answersFileType: answers?.type,
+        answersStorageKey: answers?.key,
         // With what the owner said about the exam, which the worker reads when it makes it.
         details: { ...details, examTitle, durationMinutes },
         createExam,
@@ -97,10 +112,10 @@ export async function createImport(
     });
     if (isQueued) return { id };
   } catch (error) {
-    await storage.delete(storageKey);
+    await discard();
     throw error;
   }
-  await storage.delete(storageKey);
+  await discard();
   return { error: "tooMany" };
 }
 
@@ -217,7 +232,10 @@ function toFound(row: FoundRow, asType?: QuestionType): FoundQuestion {
     pageNumber: row.pageNumber,
     region: row.region,
     confidence: levelOf(row.confidence),
-    warnings: row.warnings,
+    // A picture that has been added since answers this warning.
+    warnings: imageIds(input.body.content.prompt).length
+      ? row.warnings.filter((warning) => warning !== "missingPicture")
+      : row.warnings,
     status: row.status,
     questionId: row.questionId,
     input,
@@ -318,6 +336,49 @@ export async function saveFoundQuestion(
       .returning({ id: extractedQuestions.id }),
   );
   return saved.length > 0;
+}
+
+/**
+ * Puts a picture that was cut out of the document below the question's text, or with `null` takes
+ * the pictures away from there again.
+ */
+export function changeFoundPicture(
+  db: Database,
+  claims: UserClaims,
+  id: string,
+  assetId: string | null,
+): Promise<boolean> {
+  return withUserContext(db, claims, async (tx) => {
+    if (assetId) {
+      // Only the owner's own pictures are visible here.
+      const [own] = await tx
+        .select({ id: questionAssets.id })
+        .from(questionAssets)
+        .where(eq(questionAssets.id, assetId));
+      if (!own) return false;
+    }
+    const [row] = await selectFound(tx)
+      .where(isPending(id))
+      .for("update", { of: extractedQuestions });
+    if (!row) return false;
+    const input = inputOf(row);
+    const { content } = input.body;
+    const blocks = content.prompt.content;
+    const changed = assetId
+      ? [...blocks, { type: "image", attrs: { assetId, alt: "" } }]
+      : blocks.filter((block) => block.type !== "image");
+    const prompt = { type: "doc", content: changed.length ? changed : [{ type: "paragraph" }] };
+    const edited = questionInputSchema.safeParse({
+      ...input,
+      body: { ...input.body, content: { ...content, prompt } },
+    });
+    if (!edited.success) return false;
+    await tx
+      .update(extractedQuestions)
+      .set({ edited: edited.data })
+      .where(eq(extractedQuestions.id, id));
+    return true;
+  });
 }
 
 async function approve(tx: UserTransaction, claims: UserClaims, row: FoundRow) {
@@ -501,11 +562,13 @@ export async function deleteImport(
       .select({ key: documentImportPages.imageKey })
       .from(documentImportPages)
       .where(eq(documentImportPages.importId, id));
-    const [deleted] = await tx
-      .delete(documentImports)
-      .where(eq(documentImports.id, id))
-      .returning({ key: documentImports.storageKey });
-    return deleted && [deleted, ...pages].flatMap(({ key }) => key ?? []);
+    const [deleted] = await tx.delete(documentImports).where(eq(documentImports.id, id)).returning({
+      key: documentImports.storageKey,
+      answersKey: documentImports.answersStorageKey,
+    });
+    return (
+      deleted && [deleted, { key: deleted.answersKey }, ...pages].flatMap(({ key }) => key ?? [])
+    );
   });
   if (!keys) return false;
   const results = await Promise.allSettled(keys.map((key) => storage?.delete(key)));
@@ -522,6 +585,28 @@ export async function getImportFileLink(
   id: string,
   page?: number,
 ): Promise<string | null> {
+  const key = await findImportFile(db, claims, id, page);
+  return key ? storage.link(key) : null;
+}
+
+/** The picture of a page itself, for the browser to cut a part out of: it may not across sites. */
+export async function readImportPage(
+  db: Database,
+  storage: Storage,
+  claims: UserClaims,
+  id: string,
+  page: number,
+): Promise<Uint8Array<ArrayBuffer> | null> {
+  const key = await findImportFile(db, claims, id, page);
+  return key ? storage.read(key) : null;
+}
+
+async function findImportFile(
+  db: Database,
+  claims: UserClaims,
+  id: string,
+  page?: number,
+): Promise<string | null> {
   const [file] = await withUserContext(db, claims, (tx) =>
     page === undefined
       ? tx
@@ -533,5 +618,5 @@ export async function getImportFileLink(
           .from(documentImportPages)
           .where(and(eq(documentImportPages.importId, id), eq(documentImportPages.number, page))),
   );
-  return file?.key ? storage.link(file.key) : null;
+  return file?.key ?? null;
 }

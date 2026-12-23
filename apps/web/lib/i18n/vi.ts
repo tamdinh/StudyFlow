@@ -751,8 +751,30 @@ export const vi = {
     drop: "Kéo tệp vào đây",
     choose: "Chọn tệp",
     takePhoto: "Chụp ảnh đề",
+    camera: {
+      title: (page: number) => `Chụp trang ${page}`,
+      view: "Máy ảnh đang thấy",
+      starting: "Đang mở máy ảnh...",
+      found: "Đã thấy đủ 4 góc, chụp được rồi",
+      aim: "Đưa cả trang giấy vào khung, trên nền tối hơn giấy",
+      snap: "Chụp trang này",
+      done: (count: number) => `Xong (${count})`,
+      fileName: (page: number) => `Ảnh chụp ${page}`,
+      failed: "Chưa chụp được. Hãy thử lại.",
+      unavailable:
+        "Không mở được máy ảnh trong trang này. Hãy cho phép trang dùng máy ảnh, hoặc chụp bằng máy ảnh của điện thoại.",
+      system: "Chụp bằng máy ảnh của điện thoại",
+    },
     fileMissing: "Hãy chọn tệp hoặc chụp ảnh đề.",
     removeFile: (name: string) => `Bỏ ${name}`,
+    answers: {
+      legend: "Đáp án lấy từ đâu?",
+      inFile: "Có sẵn trong tệp đề, hoặc tôi tự nhập khi xem lại",
+      separate: "Tệp đáp án riêng",
+      file: "Tệp đáp án (PDF, DOCX hoặc ảnh chụp)",
+      hint: "Bảng đáp án, danh sách như 1.A 2.C, hoặc lời giải có ghi số câu.",
+      missing: "Hãy chọn tệp đáp án.",
+    },
     about: "Thông tin đề",
     examName: "Tên đề",
     examNameHint: "Để trống thì lấy tên ghi trong đề.",
@@ -771,7 +793,7 @@ export const vi = {
       "Tên đề, môn, lớp, thời gian và hướng dẫn được lấy từ nội dung tài liệu. Thông tin nào tài liệu không ghi thì bạn tự bổ sung. Câu hỏi vào đề khi bạn duyệt.",
     file: "Tài liệu (PDF, DOCX hoặc ảnh chụp)",
     fileHint:
-      "Tối đa 20 MB và 30 trang. Đề nhiều trang: chọn tất cả ảnh cùng lúc. Chụp thẳng, đủ sáng và rõ cả trang để đọc chính xác hơn. Tệp .doc cũ: hãy lưu thành .docx.",
+      "Tối đa 20 MB và 30 trang. Ảnh HEIC của iPhone cũng được. Đề nhiều trang: chọn tất cả ảnh cùng lúc. Chụp thẳng, đủ sáng và rõ cả trang để đọc chính xác hơn. Tệp .doc cũ: hãy lưu thành .docx.",
     privacy:
       "Nếu máy chủ dùng OpenAI để đọc đề, nội dung tài liệu sẽ được gửi đến OpenAI. Đừng tải lên tài liệu có thông tin riêng của học sinh.",
     pageOrder: "Thứ tự các trang, theo tên tệp:",
@@ -785,6 +807,7 @@ export const vi = {
     unavailable: "Chưa thể nhập tài liệu vì máy chủ chưa được cài đặt nơi lưu trữ tệp.",
     uploadErrors: {
       type: "Tệp này không phải PDF, DOCX, JPG hoặc PNG.",
+      answersType: "Tệp đáp án không phải PDF, DOCX, JPG hoặc PNG.",
       size: "Tệp lớn hơn 20 MB. Hãy tách thành nhiều tệp nhỏ hơn.",
       tooMany: "Bạn đã nhập 20 tài liệu trong 24 giờ qua. Hãy thử lại sau.",
       storage: "Chưa thể nhập tài liệu vì máy chủ chưa được cài đặt nơi lưu trữ tệp.",
@@ -812,6 +835,8 @@ export const vi = {
       "Tài liệu đã chờ hơn hai phút. Có thể máy chủ đang bận, hoặc chương trình đọc tài liệu (document-worker) chưa chạy.",
     failures: {
       damaged: "Không mở được tệp. Tệp có thể bị hỏng.",
+      answersFile:
+        "Không đọc được tệp đáp án. Hãy xóa tài liệu này rồi tải lên lại với tệp đáp án khác.",
       password: "Tệp có mật khẩu. Hãy bỏ mật khẩu rồi tải lên lại.",
       tooManyPages: "Tệp có hơn 30 trang. Hãy tách thành nhiều tệp nhỏ hơn.",
       noText: "Không tìm thấy chữ nào trong tài liệu. Hãy thử ảnh chụp rõ hơn.",
@@ -832,6 +857,15 @@ export const vi = {
       "Câu hỏi được tìm theo mẫu đề thông thường (Câu 1, A, B, C, D), không dùng AI. Công thức trong ảnh chụp và đoạn văn đọc hiểu thường cần sửa lại.",
     missingNumbers: (numbers: string) =>
       `Không thấy câu ${numbers} trong kết quả. Hãy kiểm tra trong tài liệu.`,
+    cutPicture: "Cắt hình từ đề gốc",
+    removePicture: "Bỏ hình",
+    cropTitle: "Cắt hình của câu hỏi",
+    cropHint:
+      "Kéo trên trang đề để khoanh vùng hình. Dùng bàn phím: phím mũi tên để dời khung, Shift và mũi tên để đổi kích thước.",
+    cropPages: "Trang để cắt hình",
+    cropArea: "Vùng cắt hình",
+    useCrop: "Dùng hình này",
+    cropFailed: "Chưa lưu được hình. Hãy thử lại.",
     draftExam: "Đề thi nháp từ tài liệu này:",
     draftExamHint: "Câu bạn duyệt sẽ tự vào đề, theo thứ tự trong tài liệu.",
     finishedExam: "Đề thi từ tài liệu này:",
