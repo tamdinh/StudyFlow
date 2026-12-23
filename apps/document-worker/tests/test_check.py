@@ -14,7 +14,7 @@ from document_worker.model import (
     Page,
     Region,
 )
-from document_worker.settings import AiSettings, read_settings
+from document_worker.settings import AiChoice, AiSettings, choose_ai, read_settings
 
 EXAMPLES = Path(__file__).parents[3] / "packages/question-schema/src"
 
@@ -125,6 +125,20 @@ def test_half_an_ai_setup_stops_the_worker(environment, variables, message):
         environment.setenv(name, value)
     with pytest.raises(SystemExit, match=message):
         read_settings()
+
+
+def test_the_admin_page_wins_over_the_environment():
+    environment = AiSettings("openai", "o", "gpt-6.1-terra")
+    assert choose_ai(None, environment) == environment
+    assert choose_ai(AiChoice("none"), environment) is None
+    assert choose_ai(AiChoice("anthropic", "m", None, "a"), environment) == AiSettings(
+        "anthropic", "a", "m"
+    )
+    server = AiChoice("compatible", "m", "http://ollama:11434/v1")
+    assert choose_ai(server, None) == AiSettings("compatible", "none", "m", "http://ollama:11434/v1")
+    # The key is gone from Vault.
+    with pytest.raises(ValueError, match="GEMINI_API_KEY is missing"):
+        choose_ai(AiChoice("gemini", "m"), environment)
 
 
 def test_finds_the_options_that_stand_on_their_own_lines():

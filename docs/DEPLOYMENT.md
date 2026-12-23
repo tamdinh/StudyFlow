@@ -131,7 +131,19 @@ imported.
 ### 6. AI (optional)
 
 Without AI, simple rules find the questions in a document. They manage ordinary multiple-choice exams, but
-not formulas in PDF files, reading passages or unusual layouts. With a language model, choose one provider:
+not formulas in PDF files, reading passages or unusual layouts. To use a language model:
+
+1. Create a key at a provider. **Set a monthly budget or spending limit there**, and check whether it stops
+   requests or only warns. Registration is open to anyone, and every account may import 20 documents a day.
+2. As the [administrator](#the-administrator), open **Quản trị → AI đọc đề**, choose the provider, and enter
+   the key and the model. **Kiểm tra kết nối** asks the provider whether it knows both. **Lưu và dùng** takes
+   effect with the next document; nothing needs a restart.
+
+The key is stored encrypted in [Supabase Vault](https://supabase.com/docs/guides/database/vault) and is not
+shown again. **Tắt AI** goes back to the rules.
+
+Instead of the admin page, the worker's environment can name the provider. This applies only while nothing
+has been chosen on the admin page: add `AI_PROVIDER`, the key and, if you like, `AI_MODEL`, and deploy again.
 
 | Provider                                     | `AI_PROVIDER` | Settings of the key                   | Model without `AI_MODEL` |
 | -------------------------------------------- | ------------- | ------------------------------------- | ------------------------ |
@@ -141,13 +153,9 @@ not formulas in PDF files, reading passages or unusual layouts. With a language 
 | [OpenRouter](https://openrouter.ai)          | `openrouter`  | `OPENROUTER_API_KEY`                  | None: set `AI_MODEL`     |
 | Another service                              | `compatible`  | `AI_BASE_URL`, `AI_API_KEY` if needed | None: set `AI_MODEL`     |
 
-1. Create a key at the provider. **Set a monthly budget or spending limit there**, and check whether it stops
-   requests or only warns. Registration is open to anyone, and every account may import 20 documents a day.
-2. Add `AI_PROVIDER`, the key and, if you like, `AI_MODEL` to the worker's environment settings, and deploy
-   again. The `worker` log then says, for example, "finding questions with claude-opus-5-6 of anthropic".
-
 A server with `OPENAI_API_KEY` and no `AI_PROVIDER` uses OpenAI, as before, and `OPENAI_MODEL` still works.
-A key of another provider does nothing without `AI_PROVIDER`.
+A key of another provider does nothing without `AI_PROVIDER`. The `worker` log names the model of each
+document.
 
 The model has to read pictures and to answer in a JSON schema. Names of models change often, so take them
 from the provider's own list.
@@ -159,12 +167,12 @@ What to know about each:
 - **Gemini:** use a key of a project with billing. In the unpaid tier, Google may use what is sent to improve
   its products, and people may read it
   ([terms](https://ai.google.dev/gemini-api/terms)).
-- **OpenRouter:** `AI_MODEL` is written `company/model`, such as `google/gemini-4-hydrogen` or
+- **OpenRouter:** the model is written `company/model`, such as `google/gemini-4-hydrogen` or
   `anthropic/claude-sonnet-5.6`. The worker only allows the companies behind a model that neither keep what is
   sent nor train with it, and that can answer in a JSON schema. A model that no such company runs, which is
   often so for free ones, fails with "Cài đặt AI trên máy chủ chưa đúng".
 - **compatible:** any service with OpenAI's Chat Completions API, for example one that you run yourself.
-  `AI_BASE_URL` usually ends in `/v1`. From a container, `localhost` is the container itself.
+  Its address (`AI_BASE_URL`) usually ends in `/v1`. From a container, `localhost` is the container itself.
 
 The contents of imported documents are then sent to that company. The upload page tells people that they go
 to the AI provider that the server's owner chose.

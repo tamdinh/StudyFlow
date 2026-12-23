@@ -78,6 +78,13 @@
       "when": 1798032569761,
       "tag": "0010_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798036248723,
+      "tag": "0011_ai_providers",
+      "breakpoints": true
     }
   ]
 }

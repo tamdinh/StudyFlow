@@ -18,6 +18,7 @@ def claims(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(worker.time, "sleep", lambda seconds: None)
     monkeypatch.setattr(worker.signal, "signal", lambda *_: None)
     monkeypatch.setattr(worker.sys, "argv", ["document_worker"])
+    monkeypatch.setattr(worker, "read_ai_choice", lambda connection: None)
 
     def answer(*answers: BaseException) -> list[BaseException]:
         left = list(answers)

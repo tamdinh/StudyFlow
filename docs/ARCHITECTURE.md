@@ -55,6 +55,9 @@ person -> compares each with the document -> edits, rejects or approves -> quest
   `services/imports`, makes a question of one, for its owner, and only if nothing is missing.
 - With AI set up, a language model gets the text and pictures of the pages, and returns questions in a
   fixed structure. Without it, rules look for "Câu 1", "A.", "B." and a list of answers.
+- The administrator chooses the provider and model on the admin page (`ai_providers`, with the key in
+  Supabase Vault). The worker reads that choice for each document. While nothing has been chosen, it follows
+  its environment variables.
 - `providers.py` has one class for OpenAI, one for Anthropic, and one for every service with OpenAI's Chat
   Completions API, which covers Gemini and OpenRouter. All take the same pages and the same structure, so the
   checks below do not depend on the provider. The specification names OpenAI; on 2026-12-23 the product owner

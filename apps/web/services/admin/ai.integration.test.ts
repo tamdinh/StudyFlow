@@ -1,0 +1,107 @@
+import { randomUUID } from "node:crypto";
+import { createDatabase } from "@studyflow/database";
+import { aiProviders, appSettings, auditLog } from "@studyflow/database/schema";
+import type { UserClaims } from "@studyflow/validation/user-claims";
+import { eq, inArray, sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { localDatabaseUrl } from "../../../../packages/database/test/local-database.ts";
+import { getAiSettings, keyForTest, removeAiProvider, saveAiProvider, turnAiOff } from "./ai";
+
+const { db, close } = createDatabase(localDatabaseUrl(), { maxConnections: 3 });
+const admin: UserClaims = { sub: randomUUID(), role: "authenticated" };
+
+const secrets = () =>
+  db.execute<{ secret: string; decrypted_secret: string }>(sql`
+    select secret, decrypted_secret from vault.decrypted_secrets
+    where id in (select secret_id from public.ai_providers)`);
+
+const openai = { provider: "openai", model: "a-model", baseUrl: "", apiKey: "" } as const;
+const server = {
+  provider: "compatible",
+  model: "a-model",
+  baseUrl: "http://models.example/v1",
+  apiKey: "",
+} as const;
+
+/** These tests use the same rows as a developer's own settings, so they start from none. */
+async function clear() {
+  await removeAiProvider(db, admin, "openai");
+  await removeAiProvider(db, admin, "compatible");
+  await db.update(appSettings).set({ aiProvider: null });
+}
+
+beforeAll(clear);
+afterAll(async () => {
+  await clear();
+  await db.delete(auditLog).where(eq(auditLog.actorId, admin.sub));
+  await close();
+});
+
+describe("the AI settings", () => {
+  it("need a key, and keep it encrypted in Vault", async () => {
+    expect(await saveAiProvider(db, admin, openai)).toBe("key_required");
+    expect((await getAiSettings(db)).choice).toBeNull();
+
+    const apiKey = "sk-test-0123456789";
+    expect(await saveAiProvider(db, admin, { ...openai, apiKey })).toBe("saved");
+    const settings = await getAiSettings(db);
+    expect(settings).toEqual({
+      choice: "openai",
+      providers: [
+        { provider: "openai", model: "a-model", baseUrl: null, hasKey: true, keyHint: "6789" },
+      ],
+    });
+    expect(JSON.stringify(settings)).not.toContain(apiKey);
+    const [stored] = await secrets();
+    expect(stored?.decrypted_secret).toBe(apiKey);
+    expect(stored?.secret).not.toContain(apiKey);
+  });
+
+  it("keep the key when none is typed, and replace it in place", async () => {
+    expect(await saveAiProvider(db, admin, { ...openai, model: "other" })).toBe("saved");
+    expect(await keyForTest(db, openai)).toEqual({ apiKey: "sk-test-0123456789" });
+
+    await saveAiProvider(db, admin, { ...openai, apiKey: "short" });
+    expect((await getAiSettings(db)).providers[0]).toMatchObject({ keyHint: null });
+    expect((await secrets()).map((row) => row.decrypted_secret)).toEqual(["short"]);
+  });
+
+  it("do not send a stored key to a new address", async () => {
+    // A server of one's own may need no key at all.
+    expect(await saveAiProvider(db, admin, server)).toBe("saved");
+    expect(await keyForTest(db, server)).toEqual({ apiKey: "none" });
+    await saveAiProvider(db, admin, { ...server, apiKey: "server-key" });
+
+    const elsewhere = { ...server, baseUrl: "http://elsewhere.example/v1" };
+    expect(await saveAiProvider(db, admin, elsewhere)).toBe("key_required");
+    expect(await keyForTest(db, elsewhere)).toBe("key_required");
+    expect(await saveAiProvider(db, admin, { ...elsewhere, apiKey: "new-key" })).toBe("saved");
+  });
+
+  it("can be turned off, and forgotten together with the key", async () => {
+    await turnAiOff(db, admin);
+    expect((await getAiSettings(db)).choice).toBe("none");
+
+    await saveAiProvider(db, admin, openai);
+    const ids = (await db.select({ id: aiProviders.secretId }).from(aiProviders)).map(
+      (row) => row.id!,
+    );
+    await removeAiProvider(db, admin, "openai");
+    // It was in use, so AI is off now.
+    expect((await getAiSettings(db)).choice).toBe("none");
+    await removeAiProvider(db, admin, "compatible");
+    expect(
+      await db.execute(sql`select 1 from vault.secrets where ${inArray(sql`id`, ids)}`),
+    ).toHaveLength(0);
+  });
+
+  it("leave a trace of who changed them, without the key", async () => {
+    const entries = await db
+      .select({ action: auditLog.action })
+      .from(auditLog)
+      .where(eq(auditLog.actorId, admin.sub));
+    expect(new Set(entries.map(({ action }) => action))).toEqual(
+      new Set(["set_key", "update", "delete"]),
+    );
+  });
+});
