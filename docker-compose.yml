@@ -22,6 +22,8 @@ services:
         NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:?}
     environment:
       DATABASE_URL: ${DATABASE_URL:?}
+      # Who may open the admin page: login emails, separated by commas. Empty: nobody.
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
       # File storage, optional: without it there are no pictures in questions and no document import.
       R2_ENDPOINT: ${R2_ENDPOINT:-}
       R2_BUCKET: ${R2_BUCKET:-}

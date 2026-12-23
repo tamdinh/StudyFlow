@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { FormField } from "@/components/form-field";
@@ -23,6 +24,7 @@ const roleOptions = ["parent", "student"] as const;
 export function RegisterForm() {
   const { auth, fields, roles } = getMessages();
   const enter = useEnter();
+  const router = useRouter();
   const [sentTo, setSentTo] = useState<string>();
   const [showPassword, setShowPassword] = useState(false);
   const { register, handleSubmit, setError, formState } = useForm({
@@ -40,7 +42,11 @@ export function RegisterForm() {
         data: { display_name: displayName, account_role: accountRole },
       },
     });
-    if (error) setError("root", { message: authErrorMessage(error) });
+    if (error) {
+      setError("root", { message: authErrorMessage(error) });
+      // The administrator may have closed registration meanwhile: the page then says so.
+      router.refresh();
+    }
     // There is a session at once only if the Supabase project does not confirm email addresses.
     else if (data.session) enter();
     else setSentTo(email);

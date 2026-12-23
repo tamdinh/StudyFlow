@@ -1,9 +1,11 @@
 import "server-only";
 import { userClaimsSchema, type UserClaims } from "@studyflow/validation/user-claims";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { getDatabase } from "@/lib/db";
+import { getAdminEmails } from "@/lib/env/server";
 import { createClient } from "@/lib/supabase/server";
+import { isAdminAccount } from "@/services/admin";
 import { getProfile, type Profile } from "@/services/identity";
 import { getStudentMode, type StudentMode } from "@/services/student-mode";
 
@@ -53,5 +55,23 @@ export const isStudentAccount = ({ profile }: CurrentUser) => profile.roles.incl
 export async function requireAdult(): Promise<CurrentUser> {
   const user = await requireUser();
   if (isStudentAccount(user)) redirect("/learn");
+  return user;
+}
+
+/** Whether to offer this user the admin page. A login handed to a child never gets it. */
+export const isAdmin = cache(async (user: CurrentUser): Promise<boolean> => {
+  const email = user.claims.email;
+  const admins = getAdminEmails();
+  // The token tells who cannot be one, which saves a query on every page of everyone else.
+  if (user.studentMode || typeof email !== "string" || !admins.includes(email.toLowerCase())) {
+    return false;
+  }
+  return isAdminAccount(getDatabase(), user.claims.sub, admins);
+});
+
+/** For the admin pages and actions. To everyone else they do not exist. */
+export async function requireAdmin(): Promise<CurrentUser> {
+  const user = await requireUser();
+  if (!(await isAdmin(user))) notFound();
   return user;
 }

@@ -9,6 +9,14 @@ const dateTime = new Intl.DateTimeFormat("vi-VN", {
 });
 export const formatDateTime = (date: Date) => dateTime.format(date);
 
+const day = new Intl.DateTimeFormat("vi-VN", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  timeZone,
+});
+export const formatDate = (date: Date) => day.format(date);
+
 /** The value of an `<input type="datetime-local">`: "2026-01-31T07:30". */
 export function toLocalInput(date: Date | null): string {
   if (!date) return "";
