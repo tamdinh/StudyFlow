@@ -84,6 +84,8 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
           },
           body: document,
         });
+        // The server's own errors are not JSON. They are not a problem with the user's network.
+        if (response.status === 500) return setError(form.serverError);
         const answer = uploadResponseSchema.safeParse(await response.json());
         if (!answer.success) setError(questions.invalid);
         else if ("error" in answer.data) setError(text.uploadErrors[answer.data.error]);
