@@ -49,11 +49,22 @@ produces only what the schema accepts.
 
 A picture is a reference to `question_assets`, which holds diagrams too. Audio is not supported yet.
 
+A paragraph or a heading may have `align` (`center` or `right`), and a picture `align` and `width` (10 to
+100, percent of the room for the text).
+
+## Two languages
+
+An exam in two languages is written as it is printed, one paragraph after the other, in one question with
+one set of options and answers. `languageOf` tells from the words of a paragraph whether it is Vietnamese
+or English, and `lang` on the paragraph overrides it. Where a text says something in both, the reader can
+show one of them; a paragraph without a language, such as a number, is always shown.
+
 ## Questions from documents
 
 `extractedQuestionSchema` is the simpler shape in which the document worker writes a question: texts, with
-`$...$` for formulas, `![](id)` for pictures, `| a | b |` for tables and `___` for gaps, and answers as
-letters or words. `bodyFromExtracted` turns it into `content` and `answerKey`. An answer that does not fit
+`$...$` for formulas, `![](id)` for pictures, `| a | b |` for tables, `___` for gaps and the tags `<b>`,
+`<i>`, `<u>`, `<sup>` and `<sub>`, and answers as letters or words. A new line is a new paragraph: the worker
+has joined the lines that a page broke only because they were full (`reading/paragraphs.py`). `bodyFromExtracted` turns it into `content` and `answerKey`. An answer that does not fit
 the question is left out, never guessed, so `findProblems` reports it. The worker's `model.py` has the same
 shape in Python.
 

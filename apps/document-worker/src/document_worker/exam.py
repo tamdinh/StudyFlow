@@ -131,8 +131,10 @@ def only_stated(exam: ExtractedExam, document: Document) -> ExtractedExam:
     known = set(words)
 
     def text(value: str | None, limit: int) -> str | None:
-        wanted = words_of(value or "")
-        return (value or "")[:limit].strip() if wanted and known.issuperset(wanted) else None
+        # What is said about the exam is plain text, whatever the model saw in print.
+        plain = without_tags(value or "")
+        wanted = words_of(plain)
+        return plain[:limit].strip() if wanted and known.issuperset(wanted) else None
 
     grade, minutes = exam.grade, exam.duration_minutes
     # "4A" is a class of grade 4.
@@ -141,7 +143,7 @@ def only_stated(exam: ExtractedExam, document: Document) -> ExtractedExam:
         str(minutes) in known
         or (str(minutes // 60) in known and (minutes % 60 == 0 or str(minutes % 60) in known))
     )
-    title = " ".join((exam.title or "").split())
+    title = " ".join(without_tags(exam.title or "").split())
     return ExtractedExam(
         title=text(title, MAX_TITLE),
         subject=text(exam.subject, 80),

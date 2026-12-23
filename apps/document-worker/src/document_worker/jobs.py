@@ -17,6 +17,7 @@ from .errors import FailureCode
 from .exam import subject_name
 from .model import ExtractedExam, FileType, FoundQuestion, Method, Page
 from .settings import AiChoice
+from .words import paragraphs
 
 MAX_ATTEMPTS = 3
 STALE = datetime.timedelta(minutes=45)
@@ -150,7 +151,7 @@ def finish(connection: Connection, job: Job, result: Result) -> bool:
                     job.id,
                     job.owner_id,
                     page.number,
-                    "\n".join(line.text for line in page.lines).replace("\0", ""),
+                    "\n".join(paragraphs(page.lines)).replace("\0", ""),
                     page.scanned_accuracy is not None,
                     file.key if (file := result.page_files.get(page.number)) else None,
                 )

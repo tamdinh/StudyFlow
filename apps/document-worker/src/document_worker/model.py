@@ -33,12 +33,14 @@ class Region(BaseModel):
 class Line(BaseModel):
     """
     Text of a document, in the notation that `richTextFromImport` in `packages/question-schema`
-    reads: `$latex$`, `![](picture-1)`, `| cell | cell |`, `<u>`, `<sup>`, `<sub>`. In addition,
-    `<mark>` is around what the document highlights or prints in red.
+    reads: `$latex$`, `![](picture-1)`, `| cell | cell |`, `<b>`, `<i>`, `<u>`, `<sup>`, `<sub>`. In
+    addition, `<mark>` is around what the document highlights or prints in red.
     """
 
     text: str
     region: Region | None = None
+    wraps: bool = False
+    """The page ran out of room here: the next line of the page is the same paragraph."""
 
 
 class Page(BaseModel):

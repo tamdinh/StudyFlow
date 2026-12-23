@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   emptyBody,
+  hasTranslations,
+  isBilingual,
+  languageOfText,
   excerpt,
   findProblems,
   newPartId,
@@ -252,4 +255,62 @@ describe("findProblems", () => {
 
 it("search ignores case and accents", () => {
   expect(normalizeForSearch("  Phân SỐ  của Đức ")).toBe("phan so cua duc");
+});
+
+describe("layout and languages", () => {
+  const paragraph = (text: string, attrs?: object) => ({
+    type: "paragraph" as const,
+    ...(attrs && { attrs }),
+    content: [{ type: "text" as const, text }],
+  });
+
+  it("keeps how a paragraph and a picture are shown", () => {
+    const doc = {
+      type: "doc",
+      content: [
+        paragraph("a", { align: "center", lang: "en" }),
+        {
+          type: "image",
+          attrs: {
+            assetId: "0b7c1a52-7b5e-4a3e-9a53-8f4f0d0f5b1a",
+            alt: "",
+            align: "right",
+            width: 50,
+          },
+        },
+      ],
+    };
+    expect(richTextSchema.parse(doc)).toEqual(doc);
+    const tooWide = { ...doc, content: [{ ...doc.content[1], attrs: { width: 500 } }] };
+    expect(richTextSchema.safeParse(tooWide).success).toBe(false);
+  });
+
+  it.each([
+    ["How many goats are there?", "en"],
+    ["Hỏi có bao nhiêu con dê?", "vi"],
+    ["Tính chu vi của hình vuông ABCD.", "vi"],
+    ["An has 5 apples and Bình has 3 apples. How many are there in all?", "en"],
+    ["12 cm", null],
+    ["Red", null],
+    ["A = B + 5", null],
+  ])("tells the language of %s", (text, language) => {
+    expect(languageOfText(text)).toBe(language);
+  });
+
+  it("offers a choice only when something is said in both", () => {
+    const english = paragraph("How many goats are there?");
+    const vietnamese = paragraph("Có bao nhiêu con dê?");
+    const doc = (...content: ReturnType<typeof paragraph>[]) => ({
+      type: "doc" as const,
+      content,
+    });
+    expect(isBilingual(doc(english, vietnamese))).toBe(true);
+    expect(isBilingual(doc(english, english))).toBe(false);
+    // What someone said in the editor counts more than the words.
+    expect(isBilingual(doc(english, paragraph("Red apples", { lang: "vi" })))).toBe(true);
+    expect(hasTranslations({ prompt: doc(english), options: [doc(english, vietnamese)] })).toBe(
+      true,
+    );
+    expect(hasTranslations({ prompt: doc(english), options: [doc(vietnamese)] })).toBe(false);
+  });
 });

@@ -18,6 +18,7 @@ from .model import (
     SimpleType,
 )
 from .providers import Content, LanguageModel, Picture
+from .words import paragraphs
 
 INSTRUCTIONS = r"""
 You transcribe exam papers into structured data. Most are Vietnamese; keep the language of the paper.
@@ -72,7 +73,11 @@ Notation inside texts
   apart, so read them from its picture.
 - `![](picture-1)` marks a picture. Keep the mark, exactly, in the question or option that it belongs to.
 - Tables: rows of | cell | cell |, with | --- | --- | below a header.
-- <u>, <b>, <i>, <sup>, <sub> where the paper uses them with a meaning, such as an underlined sound.
+- <b>, <i>, <u>, <sup>, <sub> wherever the paper prints bold, italic, underlined, raised or lowered
+  text. Keep those that the text of a page has. A translation is often in italic.
+- A new line starts a new paragraph. Never break a line only because the paper ran out of width: join
+  the lines of one paragraph with a space. Keep a text in two languages as separate paragraphs, one for
+  each language, in the printed order.
 - `<mark>` shows where the paper highlights something. Do not copy it.
 - [?] marks something that could not be read. Keep it, unless the picture of the page shows what it is.
 """.strip()
@@ -131,7 +136,7 @@ def _content(document: Document, folder: Path) -> Content:
         if page.is_answers:
             source += ", of the separate file of answers"
         # JSON, so that nothing in the text can look like the end of the page.
-        text = json.dumps("\n".join(line.text for line in page.lines), ensure_ascii=False)
+        text = json.dumps("\n".join(paragraphs(page.lines)), ensure_ascii=False)
         content.append(f"Page {page.number}, {source}: {text}")
         if page.image:
             content.append(Picture((folder / page.image).read_bytes()))

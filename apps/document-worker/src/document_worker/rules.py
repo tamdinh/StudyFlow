@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 
 from .model import MAX_PARTS, Document, ExtractedQuestion, FoundQuestion, QuestionType
-from .words import without_tags, words_of
+from .words import cut, paragraphs, without_emphasis, without_tags, words_of
 
 _TAGS = r"(?:</?(?:u|mark)>)*"
 _NUMBER = r"(\d{1,3})"
@@ -91,9 +91,9 @@ def _lines_of(document: Document, *, answers: bool = False) -> list[tuple[int, s
         (page.number, part)
         for page in document.pages
         if page.is_answers == answers
-        for line in page.lines
+        for text in paragraphs(page.lines)
         # A table is one line with several rows, and has to stay together.
-        for part in ([line.text] if line.text.startswith("|") else line.text.split("\n"))
+        for part in ([text] if text.startswith("|") else text.split("\n"))
     ]
 
 
@@ -162,11 +162,15 @@ def _split_exams(lines: list[tuple[int, str]]) -> Iterator[list[tuple[int, str]]
 
 def _begins_exam(lines: list[tuple[int, str]], index: int) -> bool:
     """Question 1, with options. In a list of answers or solutions there are none."""
-    text = lines[index][1]
+    text = without_emphasis(lines[index][1])
     match = _named_start.match(text) or _plain_start.match(text)
     if not match or match[1] != "1" or not text[match.end() :].strip():
         return False
-    letters = [found[2] for _, line in lines[index : index + 12] for found in _option.finditer(line)]
+    letters = [
+        found[2]
+        for _, line in lines[index : index + 12]
+        for found in _option.finditer(without_emphasis(line))
+    ]
     return letters[:3] == ["A", "B", "C"]
 
 
@@ -186,7 +190,9 @@ def _split_off_key(
         rest = lines[index + 1 :]
         key = _read_key([line for _, line in rest])
         starts = [
-            m for _, line in lines[:index] if (m := _named_start.match(line) or _plain_start.match(line))
+            m
+            for line in (without_emphasis(line) for _, line in lines[:index])
+            if (m := _named_start.match(line) or _plain_start.match(line))
         ]
         # After "Lời giải" below one question, the numbers go on instead of beginning again.
         if len(key) >= 2 and starts and min(key) <= int(starts[-1][1]):
@@ -251,17 +257,18 @@ def _read_drafts(lines: list[tuple[int, str]]) -> list[_Draft]:
     for index, (page, text) in enumerate(lines):
         plain = without_tags(text).strip()
         start = starts.get(index)
-        caption = _named_start.match(text)
+        flat = without_emphasis(text)
+        caption = _named_start.match(flat)
         if (
             caption
             and drafts
             and drafts[-1].number == int(caption[1])
-            and not text[caption.end() :].strip()
+            and not flat[caption.end() :].strip()
         ):
             # "Question 20" below a drawing.
             continue
         if start:
-            if found := _each_score.search(" ".join(between)):
+            if found := _each_score.search(without_tags(" ".join(between))):
                 each = float((found[1] or found[2]).replace(",", "."))
             if last_of_part and start.number > last_of_part:
                 each = last_of_part = None
@@ -275,8 +282,8 @@ def _read_drafts(lines: list[tuple[int, str]]) -> list[_Draft]:
                 current.lines.extend(between[1:])
                 current.placed.extend((page, line) for line in between[1:])
             between, is_between = [], False
-            text = text[start.end :]
-            if not text.strip():
+            text = cut(text, start.end)
+            if not without_tags(text).strip():
                 continue
         elif begins_part(plain) or is_heading(text):
             # The first entry is the heading, which is not part of a passage.
@@ -328,7 +335,11 @@ def _starts(lines: list[tuple[int, str]]) -> dict[int, _Start]:
 
 
 def _named_starts(lines: list[tuple[int, str]]) -> dict[int, _Start]:
-    return {i: _start(match) for i, (_, text) in enumerate(lines) if (match := _named_start.match(text))}
+    return {
+        i: _start(match)
+        for i, (_, text) in enumerate(lines)
+        if (match := _named_start.match(without_emphasis(text)))
+    }
 
 
 def _plain_starts(lines: list[tuple[int, str]]) -> dict[int, _Start]:
@@ -339,7 +350,7 @@ def _plain_starts(lines: list[tuple[int, str]]) -> dict[int, _Start]:
     found = [
         (index, _start(match))
         for index, (_, text) in enumerate(lines)
-        if (match := _plain_start.match(text))
+        if (match := _plain_start.match(without_emphasis(text)))
     ]
     # The questions begin after the rules for those who take the exam.
     first = _end_of_rules(lines, [(index, start.number) for index, start in found])
@@ -383,17 +394,14 @@ def _find_missing(
     missing = after[1] - before[1] - 1
     if missing <= 0:
         return
+    between = {index: without_emphasis(lines[index][1]) for index in range(before[0] + 1, after[0])}
     unread = [
         (index, match.end())
-        for index in range(before[0] + 1, after[0])
-        if (
-            match := re.match(
-                rf"{_TAGS}[^\s|!]{{1,3}}?[.,)]{{1,3}}{_TAGS}\s+(?=[\"“(]?\w)", lines[index][1]
-            )
-        )
-        and not _option.match(lines[index][1])
-        and not _plain_start.match(lines[index][1])
-        and not re.match(r"\(?[a-z][.)]|[-–•]", lines[index][1])
+        for index, text in between.items()
+        if (match := re.match(rf"{_TAGS}[^\s|!]{{1,3}}?[.,)]{{1,3}}{_TAGS}\s+(?=[\"“(]?\w)", text))
+        and not _option.match(text)
+        and not _plain_start.match(text)
+        and not re.match(r"\(?[a-z][.)]|[-–•]", text)
     ]
     if len(unread) == missing:
         for number, (index, end) in enumerate(unread, before[1] + 1):
@@ -424,7 +432,8 @@ def _longest_run(start: re.Pattern[str], lines: list[tuple[int, str]]) -> int:
     best = run = last = 0
     for _, text in lines:
         # A number with nothing behind it may be the name of a drawing.
-        if (found := start.match(text)) and text[found.end() :].strip():
+        flat = without_emphasis(text)
+        if (found := start.match(flat)) and flat[found.end() :].strip():
             number = int(found[1])
             run = run + 1 if number == last + 1 else 1 if number != last else run
             last = number
@@ -439,7 +448,7 @@ def begins_part(plain: str) -> bool:
 
 def is_heading(text: str) -> bool:
     """A short underlined line, such as "Geometry"."""
-    return re.fullmatch(r"\s*<u>[^<>\d?.:]{3,40}</u>\s*", text) is not None
+    return re.fullmatch(r"\s*<u>[^<>\d?.:]{3,40}</u>\s*", without_emphasis(text)) is not None
 
 
 def _add_line(draft: _Draft, text: str) -> None:
@@ -453,30 +462,35 @@ def _add_line(draft: _Draft, text: str) -> None:
     if (found := _answer_line.match(plain)) and (draft.options or ":" in found[0]):
         draft.answer = plain[found.end() :].strip() or None
         return
-    if text.startswith("![](") or (text.startswith("|") and not draft.options):
+    flat = without_emphasis(text)
+    if flat.startswith("![](") or (flat.startswith("|") and not draft.options):
         draft.lines.append(text)
         return
 
     # "A 4   B. 5"
-    if re.search(r"\sB\s*[.)]", text):
-        text = re.sub(r"^(\s*)A(?:\s+(?=[^\s.)])|(?=\d))", r"\1A. ", text)
+    if re.search(r"\sB\s*[.)]", flat):
+        unmarked = r"^(\s*)A(?:\s+(?=[^\s.)])|(?=\d))"
+        changed = re.sub(unmarked, r"\1A. ", flat)
+        if changed != flat:
+            marked = re.sub(unmarked, r"\1A. ", text)
+            text, flat = (marked if without_emphasis(marked) == changed else changed), changed
     # Options have to come in order, so "vitamin A. Sau" in the middle of a text is not one.
     begins: list[re.Match[str]] = []
-    for match in _option.finditer(text):
+    for match in _option.finditer(flat):
         if ord(match[2]) - ord("A") == len(draft.options) + len(begins):
             begins.append(match)
     # One letter in the middle of a line is more likely a name: "Cho tam giác vuông tại A. Tính".
-    if len(begins) == 1 and not draft.options and text[: begins[0].start()].strip():
+    if len(begins) == 1 and not draft.options and flat[: begins[0].start()].strip():
         begins = []
-    before = text[: begins[0].start()] if begins else text
+    before = cut(text, 0, begins[0].start()) if begins else text
     if before.strip():
         if draft.options:
             draft.options[-1] += f"\n{before.strip()}"
         else:
             draft.lines.append(before.strip())
     for index, match in enumerate(begins):
-        end = begins[index + 1].start() if index + 1 < len(begins) else len(text)
-        content = text[match.end() : end].strip()
+        end = begins[index + 1].start() if index + 1 < len(begins) else len(flat)
+        content = cut(text, match.end(), end).strip()
         is_marked = bool(match[1]) or "<mark>" in content
         # `<mark>A. 5</mark>` leaves its end behind.
         if match[1] and not match[3]:

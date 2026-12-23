@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { partIdSchema } from "./ids.ts";
+import { languages } from "./language.ts";
 
 /**
  * Structured content, as a strict subset of the JSON that Tiptap produces, so the editor needs no
@@ -30,7 +31,27 @@ export type InlineNode = z.infer<typeof inlineSchema>;
 
 const inlineContent = z.array(inlineSchema).max(1000).optional();
 
-const paragraphSchema = z.object({ type: z.literal("paragraph"), content: inlineContent });
+/** Left is what a block has without one. */
+const align = z.enum(["left", "center", "right"]).nullish();
+
+/**
+ * How a paragraph or a heading is shown. `lang` overrides what `languageOf` would conclude from its
+ * words. Content from before these attributes has none.
+ */
+const textAttributes = {
+  align,
+  lang: z.enum(languages).nullish(),
+};
+
+const paragraphSchema = z.object({
+  type: z.literal("paragraph"),
+  attrs: z
+    .object(textAttributes)
+    // The editor gives every paragraph these, mostly with nothing in them.
+    .transform((attrs) => (attrs.align || attrs.lang ? attrs : undefined))
+    .optional(),
+  content: inlineContent,
+});
 
 const listItemSchema = z.object({
   type: z.literal("listItem"),
@@ -56,7 +77,7 @@ export const blockSchema = z.discriminatedUnion("type", [
   paragraphSchema,
   z.object({
     type: z.literal("heading"),
-    attrs: z.object({ level: z.union([z.literal(2), z.literal(3)]) }),
+    attrs: z.object({ level: z.union([z.literal(2), z.literal(3)]), ...textAttributes }),
     content: inlineContent,
   }),
   z.object({ type: z.literal("bulletList"), content: z.array(listItemSchema).min(1).max(200) }),
@@ -70,7 +91,13 @@ export const blockSchema = z.discriminatedUnion("type", [
   /** A picture. The id is of a row in `question_assets`; whoever renders it knows the address. */
   z.object({
     type: z.literal("image"),
-    attrs: z.object({ assetId: z.uuid(), alt: z.string().trim().max(300).default("") }),
+    attrs: z.object({
+      assetId: z.uuid(),
+      alt: z.string().trim().max(300).default(""),
+      align,
+      /** Percent of the room for the text. Without it, the picture's own size. */
+      width: z.number().int().min(10).max(100).nullish(),
+    }),
   }),
   z.object({
     type: z.literal("table"),

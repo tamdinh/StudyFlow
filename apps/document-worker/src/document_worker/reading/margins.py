@@ -4,6 +4,7 @@ import re
 from difflib import SequenceMatcher
 
 from ..model import Document, Line
+from ..words import without_tags
 
 LINES = 3
 """At the top and at the bottom of a page."""
@@ -19,7 +20,8 @@ def _key(line: Line) -> str:
 
 
 def _is_question(line: Line) -> bool:
-    return re.match(r"(?i)\W*(câu|bài|question)?\s*\d+\s*[.:)]|\W*[A-F]\s*[.)]", line.text) is not None
+    text = without_tags(line.text)
+    return re.match(r"(?i)\W*(câu|bài|question)?\s*\d+\s*[.:)]|\W*[A-F]\s*[.)]", text) is not None
 
 
 def _is_same(a: str, b: str) -> bool:

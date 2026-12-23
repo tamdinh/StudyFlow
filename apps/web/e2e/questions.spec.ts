@@ -227,6 +227,61 @@ test("a picture in a question is shown to its owner only", async ({ page, browse
   await context.close();
 });
 
+test("a bilingual question is laid out in the editor and read in one language", async ({
+  page,
+}) => {
+  await register(page, "Phụ huynh", "Cô Lan");
+  await startQuestion(page, "Tự luận");
+  const prompt = editor(page, "Đề bài");
+  const english = "How many sides does a square have?";
+  const vietnamese = "Hình vuông có bao nhiêu cạnh?";
+  // Two lines that belong together, as a document that was broken into lines leaves them.
+  await prompt.fill("How many sides");
+  await prompt.press("Enter");
+  await prompt.pressSequentially("does a square have?");
+  await prompt.press("ControlOrMeta+a");
+  await page.getByRole("button", { name: "Nối dòng bị ngắt" }).click();
+  await expect(prompt.locator("p")).toHaveText([english]);
+  await prompt.press("ControlOrMeta+ArrowDown");
+  await prompt.press("End");
+  await prompt.press("Enter");
+  await prompt.pressSequentially(vietnamese);
+  await page.getByRole("button", { name: "Canh giữa" }).click();
+
+  await page.getByRole("button", { name: "Hình ảnh" }).first().click();
+  await page
+    .getByLabel("Chọn hình")
+    .setInputFiles({ name: "hinh.png", mimeType: "image/png", buffer: png() });
+  await page.getByLabel("Mô tả hình", { exact: true }).fill("Một hình vuông");
+  await page.getByRole("button", { name: "Chèn hình" }).click();
+  const picture = prompt.getByRole("img", { name: "Một hình vuông" });
+  await picture.click();
+  await page.getByRole("button", { name: "Canh giữa" }).click();
+  await page.getByRole("combobox", { name: "Độ rộng hình" }).selectOption("50");
+  await expect(picture).toHaveAttribute("data-align", "center");
+  await expect(picture).toHaveAttribute("data-width", "50");
+  await expectNoSidewaysScroll(page);
+  await save(page);
+
+  const content = page.getByRole("region", { name: "Nội dung" });
+  await expect(content.getByRole("img", { name: "Một hình vuông" })).toHaveAttribute(
+    "data-width",
+    "50",
+  );
+  await expect(content.getByText(vietnamese)).toHaveCSS("text-align", "center");
+  await expect(content.getByRole("button", { name: "Song ngữ" })).toBeVisible();
+  await content.getByRole("button", { name: "English" }).click();
+  await expect(content.getByText(english)).toBeVisible();
+  await expect(content.getByText(vietnamese)).toBeHidden();
+  // The choice stays on this device.
+  await page.reload();
+  await expect(content.getByText(vietnamese)).toBeHidden();
+  await content.getByRole("button", { name: "Tiếng Việt" }).click();
+  await expect(content.getByText(vietnamese)).toBeVisible();
+  await expect(content.getByText(english)).toBeHidden();
+  await expectNoSidewaysScroll(page);
+});
+
 test("questions come from a spreadsheet as drafts, after their mistakes are fixed", async ({
   page,
 }) => {

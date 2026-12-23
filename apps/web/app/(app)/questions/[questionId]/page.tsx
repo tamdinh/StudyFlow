@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { z } from "zod";
+import { hasTranslations } from "@studyflow/question-schema";
+import { LanguageView } from "@/components/question/language-view";
 import { QuestionView } from "@/components/question/question-view";
 import { StatusBadge } from "@/components/question/status-badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -88,10 +90,12 @@ export default async function QuestionPage({
           aria-label={text.content}
           className="flex min-w-0 flex-col gap-5 rounded-lg border bg-card p-5"
         >
-          <QuestionView
-            content={body.content}
-            answerKey={isStudentView ? undefined : body.answerKey}
-          />
+          <LanguageView translated={hasTranslations(body.content)}>
+            <QuestionView
+              content={body.content}
+              answerKey={isStudentView ? undefined : body.answerKey}
+            />
+          </LanguageView>
           <Link
             href={href({ version: question.version, student: !isStudentView })}
             className={buttonVariants({ variant: "outline", size: "sm", className: "self-start" })}
