@@ -124,7 +124,7 @@ function Children({ students }: { students: Student[] }) {
   return (
     <ul
       aria-label={text.children}
-      className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+      className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
     >
       {students.map((student) => (
         <li
