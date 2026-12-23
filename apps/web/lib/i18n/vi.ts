@@ -751,6 +751,20 @@ export const vi = {
     drop: "Kéo tệp vào đây",
     choose: "Chọn tệp",
     takePhoto: "Chụp ảnh đề",
+    camera: {
+      title: (page: number) => `Chụp trang ${page}`,
+      view: "Máy ảnh đang thấy",
+      starting: "Đang mở máy ảnh...",
+      found: "Đã thấy đủ 4 góc, chụp được rồi",
+      aim: "Đưa cả trang giấy vào khung, trên nền tối hơn giấy",
+      snap: "Chụp trang này",
+      done: (count: number) => `Xong (${count})`,
+      fileName: (page: number) => `Ảnh chụp ${page}`,
+      failed: "Chưa chụp được. Hãy thử lại.",
+      unavailable:
+        "Không mở được máy ảnh trong trang này. Hãy cho phép trang dùng máy ảnh, hoặc chụp bằng máy ảnh của điện thoại.",
+      system: "Chụp bằng máy ảnh của điện thoại",
+    },
     fileMissing: "Hãy chọn tệp hoặc chụp ảnh đề.",
     removeFile: (name: string) => `Bỏ ${name}`,
     about: "Thông tin đề",
@@ -771,7 +785,7 @@ export const vi = {
       "Tên đề, môn, lớp, thời gian và hướng dẫn được lấy từ nội dung tài liệu. Thông tin nào tài liệu không ghi thì bạn tự bổ sung. Câu hỏi vào đề khi bạn duyệt.",
     file: "Tài liệu (PDF, DOCX hoặc ảnh chụp)",
     fileHint:
-      "Tối đa 20 MB và 30 trang. Đề nhiều trang: chọn tất cả ảnh cùng lúc. Chụp thẳng, đủ sáng và rõ cả trang để đọc chính xác hơn. Tệp .doc cũ: hãy lưu thành .docx.",
+      "Tối đa 20 MB và 30 trang. Ảnh HEIC của iPhone cũng được. Đề nhiều trang: chọn tất cả ảnh cùng lúc. Chụp thẳng, đủ sáng và rõ cả trang để đọc chính xác hơn. Tệp .doc cũ: hãy lưu thành .docx.",
     privacy:
       "Nếu máy chủ dùng OpenAI để đọc đề, nội dung tài liệu sẽ được gửi đến OpenAI. Đừng tải lên tài liệu có thông tin riêng của học sinh.",
     pageOrder: "Thứ tự các trang, theo tên tệp:",

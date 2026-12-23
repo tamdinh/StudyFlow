@@ -183,6 +183,17 @@ test("photos of two pages become one document", async ({ page }) => {
   await expect(page.getByRole("img", { name: "Ảnh trang 2 của tài liệu" })).toBeVisible();
 });
 
+test("a photo in the format of an iPhone becomes questions", async ({ page }) => {
+  test.setTimeout(120_000);
+  await register(page, "Phụ huynh", "Chị Hoa");
+  await upload(page, join(worker, "../web/e2e/fixtures/page.heic"));
+  await expect(page).toHaveURL(/\/imports\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+
+  await runWorker();
+  await expect(page.getByText("2 chờ duyệt")).toBeVisible({ timeout: 15_000 });
+  await expect(card(page, 1)).toContainText("Một cộng một bằng mấy?");
+});
+
 test("a draft exam is made of a document", async ({ page }) => {
   test.setTimeout(120_000);
   await register(page, "Phụ huynh", "Chị Hoa");

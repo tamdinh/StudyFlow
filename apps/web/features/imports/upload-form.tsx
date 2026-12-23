@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, Upload, X } from "lucide-react";
+import { Camera as CameraIcon, Upload, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 import { FormField } from "@/components/form-field";
@@ -21,8 +21,10 @@ import {
   type ImportRequest,
 } from "@/lib/import-schemas";
 import { difficulties, type Difficulty } from "@/lib/question-schemas";
+import { isPhoto } from "@/lib/open-photo";
 import { cn } from "@/lib/utils";
 import type { CurriculumTree } from "@/services/curriculum";
+import { Camera } from "./camera";
 import { combinePhotos } from "./combine-photos";
 
 type UploadFormProps = { curriculum: CurriculumTree; initialPlacement: Placement };
@@ -42,8 +44,6 @@ const withProtocol = (url: string) => {
   return /^[a-z][a-z\d+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
 };
 
-const isPhoto = (file: File) => file.type.startsWith("image/");
-
 const extensionOf = (name: string) => /\.([a-z\d]{1,4})$/i.exec(name)?.[1]?.toUpperCase() ?? "?";
 
 const megabytes = (bytes: number) =>
@@ -58,6 +58,7 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
   const examHintId = useId();
   const [source, setSource] = useState<"file" | "link">("file");
   const [files, setFiles] = useState<File[]>([]);
+  const [isAiming, setAiming] = useState(false);
   const [examTitle, setExamTitle] = useState("");
   const [minutes, setMinutes] = useState("");
   const [url, setUrl] = useState("");
@@ -150,11 +151,10 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
       });
     });
 
-  const fileInput = (props: { capture?: "environment"; label: string; accept: string }) => (
+  const fileInput = (props: { label: string; accept: string }) => (
     <input
       type="file"
-      multiple={!props.capture}
-      capture={props.capture}
+      multiple
       accept={props.accept}
       aria-label={props.label}
       className="absolute inset-0 size-full cursor-pointer opacity-0"
@@ -214,18 +214,28 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
                 {text.choose}
               </span>
               <p className="max-w-md bg-card px-2 text-sm text-muted-foreground">{text.fileHint}</p>
-              {fileInput({ label: text.file, accept: ".pdf,.docx,image/*" })}
+              {fileInput({ label: text.file, accept: ".pdf,.docx,image/*,.heic,.heif" })}
             </div>
-            <div className={cn("relative self-stretch sm:hidden", focusRing, "rounded-md")}>
-              <span
-                aria-hidden="true"
-                className={buttonVariants({ variant: "outline", size: "lg" }) + " w-full"}
-              >
-                <Camera aria-hidden className="size-5" />
-                {text.takePhoto}
-              </span>
-              {fileInput({ label: text.takePhoto, accept: "image/*", capture: "environment" })}
-            </div>
+            <Button
+              variant="outline"
+              size="lg"
+              className="self-stretch sm:hidden"
+              onClick={() => setAiming(true)}
+            >
+              <CameraIcon aria-hidden className="size-5" />
+              {text.takePhoto}
+            </Button>
+            {isAiming && (
+              <Camera
+                before={files.filter(isPhoto).length}
+                room={MAX_PAGES - files.filter(isPhoto).length}
+                onDone={(chosen) => {
+                  setAiming(false);
+                  add(chosen);
+                }}
+                onCancel={() => setAiming(false)}
+              />
+            )}
             {files.length > 0 && (
               <div className="rounded-lg border bg-card px-5 py-2">
                 {files.length > 1 && <p className="pt-2 text-sm font-semibold">{text.pageOrder}</p>}

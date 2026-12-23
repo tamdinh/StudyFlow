@@ -40,7 +40,7 @@ export function ImagePanel({ onDone, onCancel }: ImagePanelProps) {
           <Input
             {...control}
             type="file"
-            accept="image/png,image/jpeg,image/webp"
+            accept="image/png,image/jpeg,image/webp,.heic,.heif"
             className="py-2"
             onChange={(event) => setFile(event.target.files?.[0])}
           />

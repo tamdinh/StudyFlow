@@ -1,3 +1,4 @@
+import { openPhoto } from "@/lib/open-photo";
 import { pdfFromPhotos, type Photo } from "@/lib/photos-to-pdf";
 
 /** Pixels. Letters stay sharp, and thirty pages stay below the size limit. */
@@ -5,7 +6,7 @@ const MAX_SIDE = 3000;
 
 /** Draws a photo again: upright, as a JPEG, and without the place where it was taken. */
 async function redraw(file: File): Promise<Photo> {
-  const source = await createImageBitmap(file);
+  const source = await openPhoto(file);
   try {
     const scale = Math.min(1, MAX_SIDE / Math.max(source.width, source.height));
     const canvas = document.createElement("canvas");
