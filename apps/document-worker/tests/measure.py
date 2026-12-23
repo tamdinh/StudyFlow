@@ -3,7 +3,7 @@ Measures how well exams are read: `python tests/measure.py <folder> [--show]`.
 
 Beside each file, such as `exam.jpg`, the folder has `exam.jpg.json`: what a person finds in it, as a list of
 {"number": 1, "prompt": "...", "options": ["..."], "answer": "B" or null}. Real exams belong to someone, so
-keep them outside of the repository. Uses the rules, not OpenAI.
+keep them outside of the repository. Uses the rules, not AI.
 """
 
 import argparse

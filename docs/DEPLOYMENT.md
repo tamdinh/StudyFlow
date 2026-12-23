@@ -119,19 +119,45 @@ imported.
    Set all four or none: the application refuses to start with only some of them. Use a separate bucket for
    each environment.
 
-### 6. OpenAI (optional)
+### 6. AI (optional)
 
-Without a key, simple rules find the questions in a document. They manage ordinary multiple-choice
-exams, but not formulas in PDF files, reading passages or unusual layouts. With a key:
+Without AI, simple rules find the questions in a document. They manage ordinary multiple-choice exams, but
+not formulas in PDF files, reading passages or unusual layouts. With a language model, choose one provider:
 
-1. At [platform.openai.com](https://platform.openai.com), create a project and in it an API key.
-2. **Set a monthly budget** for the project, and check whether it stops requests or only warns. Registration is
-   open to anyone, and every account may import 20 documents a day.
-3. Add `OPENAI_API_KEY` to the service's environment settings, and deploy again. The `worker` log then says
-   "finding questions with gpt-6.1-terra". `OPENAI_MODEL` chooses another model, which has to support
-   pictures and structured output; `gpt-6-luna` costs about a tenth.
+| Provider                                     | `AI_PROVIDER` | Settings of the key                   | Model without `AI_MODEL` |
+| -------------------------------------------- | ------------- | ------------------------------------- | ------------------------ |
+| [OpenAI](https://platform.openai.com)        | `openai`      | `OPENAI_API_KEY`                      | `gpt-6.1-terra`          |
+| [Anthropic](https://platform.claude.com)     | `anthropic`   | `ANTHROPIC_API_KEY`                   | `claude-opus-5-6`        |
+| [Google Gemini](https://aistudio.google.com) | `gemini`      | `GEMINI_API_KEY`                      | `gemini-4-hydrogen`      |
+| [OpenRouter](https://openrouter.ai)          | `openrouter`  | `OPENROUTER_API_KEY`                  | None: set `AI_MODEL`     |
+| Another service                              | `compatible`  | `AI_BASE_URL`, `AI_API_KEY` if needed | None: set `AI_MODEL`     |
 
-The contents of imported documents are then sent to OpenAI. The upload page tells people so.
+1. Create a key at the provider. **Set a monthly budget or spending limit there**, and check whether it stops
+   requests or only warns. Registration is open to anyone, and every account may import 20 documents a day.
+2. Add `AI_PROVIDER`, the key and, if you like, `AI_MODEL` to the worker's environment settings, and deploy
+   again. The `worker` log then says, for example, "finding questions with claude-opus-5-6 of anthropic".
+
+A server with `OPENAI_API_KEY` and no `AI_PROVIDER` uses OpenAI, as before, and `OPENAI_MODEL` still works.
+A key of another provider does nothing without `AI_PROVIDER`.
+
+The model has to read pictures and to answer in a JSON schema. Names of models change often, so take them
+from the provider's own list.
+
+What to know about each:
+
+- **Anthropic:** `claude-sonnet-5-6` costs half as much as the default, and `claude-haiku-5-5` much less.
+  When a safety filter declines a document, a current Claude model hands it to another Claude model.
+- **Gemini:** use a key of a project with billing. In the unpaid tier, Google may use what is sent to improve
+  its products, and people may read it
+  ([terms](https://ai.google.dev/gemini-api/terms)).
+- **OpenRouter:** `AI_MODEL` is written `company/model`. The worker only allows the companies behind a model
+  that neither keep what is sent nor train with it, and that can answer in a JSON schema. A model that no such
+  company runs, which includes most free ones, fails with "Cài đặt AI trên máy chủ chưa đúng".
+- **compatible:** any service with OpenAI's Chat Completions API, for example one that you run yourself.
+  `AI_BASE_URL` usually ends in `/v1`. From a container, `localhost` is the container itself.
+
+The contents of imported documents are then sent to that company. The upload page tells people that they go
+to the AI provider that the server's owner chose.
 
 ## Applications instead of Compose
 
@@ -144,7 +170,7 @@ Docker context path `.`; without that path Dokploy builds from the Dockerfile's 
 | Dockerfile path | `infrastructure/docker/web.Dockerfile` | `infrastructure/docker/worker.Dockerfile` |
 | Build stage     | `app`                                  | `worker`                                  |
 | Build arguments | The two `NEXT_PUBLIC_` variables       | None                                      |
-| Environment     | All of step 3, and the `R2_` variables | `DATABASE_URL`, `R2_`, `OPENAI_API_KEY`   |
+| Environment     | All of step 3, and the `R2_` variables | `DATABASE_URL`, `R2_`, step 6             |
 | Domain          | Port `3000`, HTTPS                     | None                                      |
 | Memory limit    | None                                   | 2 GB                                      |
 
@@ -207,18 +233,19 @@ before real students use the platform, and repeat that from time to time.
 
 ## When something is wrong
 
-| Symptom                                                  | Likely cause                                                                                                                                                                           |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Build stops with "Invalid environment variables"         | The named variable is missing, or a secret key was used as the publishable key                                                                                                         |
-| Compose says a variable is required                      | It is not in the service's environment settings                                                                                                                                        |
-| `migrate` cannot connect: `ENETUNREACH`                  | Direct connection from a server without IPv6. Use the session pooler                                                                                                                   |
-| `migrate` cannot connect: password authentication failed | Wrong password, or special characters that are not percent-encoded                                                                                                                     |
-| Registering says the email cannot be sent to the address | No custom SMTP, so Supabase only emails members of your organization                                                                                                                   |
-| Registering says the system could not send the email     | The custom SMTP settings are wrong. Auth logs show the provider's answer. `525 5.7.1 Unauthorized IP address`: the provider allows only listed IP addresses, so turn that off for SMTP |
-| Registering says the server has an error                 | A database error. In Auth logs: "Database error saving new user"                                                                                                                       |
-| A link in an email opens the wrong address               | Site URL or Redirect URLs are not set                                                                                                                                                  |
-| Health check answers 503                                 | The database is unreachable or paused. The `web` log has the reason                                                                                                                    |
-| Importing says the server has no file storage            | The four `R2_` variables of step 5 are missing                                                                                                                                         |
-| An imported document keeps waiting                       | The `worker` container is not running. Its log has the reason                                                                                                                          |
-| "Cài đặt OpenAI trên máy chủ chưa đúng"                  | A wrong `OPENAI_API_KEY`, or a model that the account cannot use. The `worker` log has OpenAI's answer                                                                                 |
-| Domain answers 404 or 502                                | Wrong service or port in Domains, or not redeployed after adding it                                                                                                                    |
+| Symptom                                                                | Likely cause                                                                                                                                                                           |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Build stops with "Invalid environment variables"                       | The named variable is missing, or a secret key was used as the publishable key                                                                                                         |
+| Compose says a variable is required                                    | It is not in the service's environment settings                                                                                                                                        |
+| `migrate` cannot connect: `ENETUNREACH`                                | Direct connection from a server without IPv6. Use the session pooler                                                                                                                   |
+| `migrate` cannot connect: password authentication failed               | Wrong password, or special characters that are not percent-encoded                                                                                                                     |
+| Registering says the email cannot be sent to the address               | No custom SMTP, so Supabase only emails members of your organization                                                                                                                   |
+| Registering says the system could not send the email                   | The custom SMTP settings are wrong. Auth logs show the provider's answer. `525 5.7.1 Unauthorized IP address`: the provider allows only listed IP addresses, so turn that off for SMTP |
+| Registering says the server has an error                               | A database error. In Auth logs: "Database error saving new user"                                                                                                                       |
+| A link in an email opens the wrong address                             | Site URL or Redirect URLs are not set                                                                                                                                                  |
+| Health check answers 503                                               | The database is unreachable or paused. The `web` log has the reason                                                                                                                    |
+| Importing says the server has no file storage                          | The four `R2_` variables of step 5 are missing                                                                                                                                         |
+| An imported document keeps waiting                                     | The `worker` container is not running. Its log has the reason                                                                                                                          |
+| "Cài đặt AI trên máy chủ chưa đúng"                                    | A wrong key, or a model that the account cannot use or that cannot read pictures. The `worker` log has the provider's answer                                                           |
+| The worker stops with "… is missing" or "AI_PROVIDER has to be one of" | The settings of step 6 are incomplete or misspelled                                                                                                                                    |
+| Domain answers 404 or 502                                              | Wrong service or port in Domains, or not redeployed after adding it                                                                                                                    |

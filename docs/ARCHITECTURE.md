@@ -53,8 +53,12 @@ person -> compares each with the document -> edits, rejects or approves -> quest
   several workers share the work. A document gets three attempts, and its owner can ask again three times.
 - The worker cannot publish. It writes `extracted_questions`; only approving, in
   `services/imports`, makes a question of one, for its owner, and only if nothing is missing.
-- With an OpenAI key, a language model gets the text and pictures of the pages, and returns questions in a
-  fixed structure. Without one, rules look for "Câu 1", "A.", "B." and a list of answers.
+- With AI set up, a language model gets the text and pictures of the pages, and returns questions in a
+  fixed structure. Without it, rules look for "Câu 1", "A.", "B." and a list of answers.
+- `providers.py` has one class for OpenAI, one for Anthropic, and one for every service with OpenAI's Chat
+  Completions API, which covers Gemini and OpenRouter. All take the same pages and the same structure, so the
+  checks below do not depend on the provider. The specification names OpenAI; on 2026-12-23 the product owner
+  asked for the others.
 - An answer counts only if the document states it. The model has to quote the line, and the worker looks
   that line up. If it is not there, the answer is dropped and the reviewer is told.
 - The confidence that a reviewer sees is how much of a question's text was found again in the document. It
@@ -146,7 +150,7 @@ redirects to a link that lasts five minutes. `aws4fetch` signs the requests; the
 larger. Locally, Supabase Storage stands in for R2 with the same protocol.
 
 **Tesseract instead of PaddleOCR.** The specification names PaddleOCR. On 2026-12-22 the product owner
-chose Tesseract: it needs far less memory, so it fits on the same small server. With an OpenAI key, the model
+chose Tesseract: it needs far less memory, so it fits on the same small server. With AI, the model
 also sees the picture of a scanned page, and can correct what Tesseract misread. `reading/ocr.py` is the
 only place to change.
 
@@ -186,12 +190,12 @@ is a type error. Choosing a locale per user is not built.
 
 ## Tests
 
-| Kind        | Files                        | Runs against                                                     |
-| ----------- | ---------------------------- | ---------------------------------------------------------------- |
-| Unit        | `*.test.ts`                  | Nothing external                                                 |
-| Integration | `*.integration.test.ts`      | Local Supabase. Refuses a database that is not on this machine   |
-| Worker      | `apps/document-worker/tests` | Real files and Tesseract, an imitation of OpenAI, local Supabase |
-| End-to-end  | `apps/web/e2e`               | The production build and local Supabase, desktop and mobile      |
+| Kind        | Files                        | Runs against                                                         |
+| ----------- | ---------------------------- | -------------------------------------------------------------------- |
+| Unit        | `*.test.ts`                  | Nothing external                                                     |
+| Integration | `*.integration.test.ts`      | Local Supabase. Refuses a database that is not on this machine       |
+| Worker      | `apps/document-worker/tests` | Real files and Tesseract, imitations of AI providers, local Supabase |
+| End-to-end  | `apps/web/e2e`               | The production build and local Supabase, desktop and mobile          |
 
 Integration tests fail, rather than skip, when the database is not running. GitHub Actions runs all
 of them on every pull request. It does not build the Docker images; Dokploy does, after a merge.

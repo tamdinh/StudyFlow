@@ -3,14 +3,12 @@ import json
 import pytest
 from conftest import FIXTURES
 from fake_openai import answer, fake_openai
-from openai import OpenAI
 
 from document_worker.errors import ImportFailure, TemporaryFailure
 from document_worker.model import Document, ExtractedExam, Line, Page
 from document_worker.pipeline import analyse
-from document_worker.settings import Settings
-
-SETTINGS = Settings(database_url="", storage=None, openai_api_key="test", openai_model="test-model")
+from document_worker.providers import create_model
+from document_worker.settings import AiSettings
 
 
 def question(**changes):
@@ -35,8 +33,8 @@ def question(**changes):
 def analyse_with(document, folder, questions, status=200, **changes):
     body = questions if isinstance(questions, dict) else answer(questions, **changes)
     with fake_openai(status, body) as (address, requests):
-        client = OpenAI(api_key="test", base_url=address, max_retries=0)
-        found, about = analyse(document, folder, SETTINGS, client)
+        model = create_model(AiSettings("openai", "test", "test-model", address), max_retries=0)
+        found, about = analyse(document, folder, model)
         # Checked here for every test: nothing about the exam comes from nowhere.
         assert "exam" in changes or about == ExtractedExam()
         return (found, about) if "exam" in changes else (found, requests)
