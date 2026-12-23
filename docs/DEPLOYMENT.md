@@ -9,12 +9,12 @@ Browser -> HTTPS (Traefik, run by Dokploy) -> web container -> Supabase Cloud
                                               worker container (reads imported documents)
 ```
 
-| File                                      | Purpose                                                  |
-| ----------------------------------------- | -------------------------------------------------------- |
-| `infrastructure/docker/web.Dockerfile`    | Builds two images: `web` and `migrate`                   |
-| `infrastructure/docker/worker.Dockerfile` | Builds `worker`, the Python program that reads documents |
-| `docker-compose.yml`                      | What Dokploy, or any Docker host, runs                   |
-| `docker-compose.local.yml`                | Addition for trying the containers on your own computer  |
+| File                                      | Purpose                                                        |
+| ----------------------------------------- | -------------------------------------------------------------- |
+| `infrastructure/docker/web.Dockerfile`    | Builds `app` (`migrate` and `web` in one), `web` and `migrate` |
+| `infrastructure/docker/worker.Dockerfile` | Builds `worker`, the Python program that reads documents       |
+| `docker-compose.yml`                      | What Dokploy, or any Docker host, runs                         |
+| `docker-compose.local.yml`                | Addition for trying the containers on your own computer        |
 
 Checked on 2026-12-22: the containers were tested against the local Supabase stack. The steps for
 Dokploy and Supabase Cloud follow their documentation and have **not yet been run** on real
@@ -88,6 +88,9 @@ passwords and Dokploy services.
    as the certificate provider.
 5. Deploy.
 
+Instead of one Compose service you can use [two Applications](#applications-instead-of-compose), which can have
+preview deployments.
+
 ### 4. Check
 
 - The `migrate` log ends with "The database is up to date."
@@ -129,6 +132,36 @@ exams, but not formulas in PDF files, reading passages or unusual layouts. With 
    pictures and structured output; `gpt-6-luna` costs about a tenth.
 
 The contents of imported documents are then sent to OpenAI. The upload page tells people so.
+
+## Applications instead of Compose
+
+Dokploy has preview deployments for services of type **Application** only. An Application runs one
+container, so the platform needs two of them. Both use this repository, the build type **Dockerfile** and the
+Docker context path `.`; without that path Dokploy builds from the Dockerfile's own folder and fails.
+
+| Setting         | Web                                    | Worker                                    |
+| --------------- | -------------------------------------- | ----------------------------------------- |
+| Dockerfile path | `infrastructure/docker/web.Dockerfile` | `infrastructure/docker/worker.Dockerfile` |
+| Build stage     | `app`                                  | `worker`                                  |
+| Build arguments | The two `NEXT_PUBLIC_` variables       | None                                      |
+| Environment     | All of step 3, and the `R2_` variables | `DATABASE_URL`, `R2_`, `OPENAI_API_KEY`   |
+| Domain          | Port `3000`, HTTPS                     | None                                      |
+| Memory limit    | None                                   | 2 GB                                      |
+
+`app` applies pending migrations and then starts the server. The stage `web` does not: with it, a new
+version runs on an old database. The migration's messages are at the start of the web log.
+
+After changing the domain, change the Site URL and Redirect URLs in Supabase too (step 1).
+
+**Previews** need a Supabase project of their own with test data only:
+
+- Enter its values in the preview settings, as environment variables and as build arguments. **Never enter the
+  production `DATABASE_URL`**: a preview applies the pull request's unmerged migrations to its database.
+- In that project, add `https://*.sslip.io/auth/callback/*` to the Redirect URLs, or your own preview domain.
+- Dokploy warns against previews for public repositories, since a pull request runs its code on your
+  server. If this repository is public, keep **Require Collaborator Permissions** on.
+- Previews share the test database. Two pull requests with different migrations can break each other's preview;
+  reset the database then.
 
 ## Later deployments
 
