@@ -8,10 +8,10 @@ from pathlib import Path
 
 from openai import OpenAI
 
-from . import ai, check, rules
+from . import ai, check, exam, rules
 from .errors import ImportFailure, TemporaryFailure
 from .jobs import MAX_ATTEMPTS, Connection, Job, Result, StoredFile, fail, finish, release
-from .model import Document, FoundQuestion
+from .model import Document, ExtractedExam, FoundQuestion
 from .sandbox import read_document
 from .settings import Settings
 from .storage import Storage
@@ -25,19 +25,21 @@ log = logging.getLogger(__name__)
 
 def analyse(
     document: Document, folder: Path, settings: Settings, client: OpenAI | None
-) -> list[FoundQuestion]:
+) -> tuple[list[FoundQuestion], ExtractedExam]:
     has_pictures = any(page.image for page in document.pages)
     if not any(words_of(line.text) for page in document.pages for line in page.lines) and not (
         client and has_pictures
     ):
         raise ImportFailure("noText")
     if client:
-        quoted = ai.find_questions(client, settings.openai_model, document, folder)
+        quoted, stated = ai.find_questions(client, settings.openai_model, document, folder)
         for each in quoted:
             check.verify_answers(each, document)
         found = [each.found for each in quoted]
+        about = exam.only_stated(stated, document)
     else:
         found = rules.find_questions(document)
+        about = exam.find_exam(document)
     found = [question for question in found if question.data.prompt or question.data.options]
     if not found:
         raise ImportFailure("noQuestions")
@@ -47,7 +49,7 @@ def analyse(
         raise ImportFailure("tooLong")
     for question in found:
         check.judge(question, document, by_model=client is not None)
-    return found
+    return found, about
 
 
 def attach_pictures(
@@ -114,12 +116,13 @@ def process(
             source = folder / "original"
             storage.download(job.storage_key, source)
             document = read_document(job.file_type, source, folder)
-            found = analyse(document, folder, settings, client)
+            found, about = analyse(document, folder, settings, client)
             result = Result(
                 method="ai" if client else "rules",
                 model=settings.openai_model if client else None,
                 pages=document.pages,
                 questions=found,
+                exam=about,
                 # New names each time: a worker that lost its import may still be tidying up.
                 page_files={
                     page.number: StoredFile(

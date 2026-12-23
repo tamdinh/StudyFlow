@@ -662,7 +662,16 @@ export const vi = {
   imports: {
     title: "Nhập câu hỏi từ tài liệu",
     intro:
-      "Tải lên một đề thi. Hệ thống tìm các câu hỏi trong đó, rồi bạn kiểm tra từng câu. Chỉ câu bạn duyệt mới vào ngân hàng câu hỏi.",
+      "Tải lên một đề thi hoặc dán link đến đề. Hệ thống tìm các câu hỏi trong đó, rồi bạn kiểm tra từng câu. Chỉ câu bạn duyệt mới vào ngân hàng câu hỏi.",
+    source: "Đề thi ở đâu?",
+    sources: { file: "Tệp trên máy", link: "Link trên mạng" },
+    link: "Link đến đề thi",
+    linkHint:
+      "Link đến tệp PDF, DOCX, JPG hoặc PNG, hay link chia sẻ Google Drive, Google Docs, Dropbox. Ai có link cũng phải mở được. Tối đa 20 MB và 30 trang.",
+    invalidLink: "Link này không đúng. Link thường bắt đầu bằng https://",
+    createExam: "Tạo đề thi nháp từ tài liệu này",
+    createExamHint:
+      "Tên đề, môn, lớp, thời gian và hướng dẫn được lấy từ nội dung tài liệu. Thông tin nào tài liệu không ghi thì bạn tự bổ sung. Câu hỏi vào đề khi bạn duyệt.",
     file: "Tài liệu (PDF, DOCX hoặc ảnh chụp)",
     fileHint:
       "Tối đa 20 MB và 30 trang. Đề nhiều trang: chọn tất cả ảnh cùng lúc. Chụp thẳng, đủ sáng và rõ cả trang để đọc chính xác hơn. Tệp .doc cũ: hãy lưu thành .docx.",
@@ -672,14 +681,23 @@ export const vi = {
     onlyPhotosTogether: "Chỉ có thể chọn nhiều tệp cùng lúc khi tất cả đều là ảnh.",
     details: "Áp dụng cho mọi câu hỏi",
     detailsHint: "Bạn có thể đổi cho từng câu khi kiểm tra.",
-    submit: "Tải lên và tìm câu hỏi",
-    uploading: "Đang tải lên...",
+    detailsHintExam:
+      "Nếu tài liệu ghi rõ môn hoặc lớp thì hệ thống dùng thông tin đó. Nếu không, hệ thống dùng lựa chọn của bạn ở đây.",
+    submits: { file: "Tải lên và tìm câu hỏi", link: "Lấy tệp và tìm câu hỏi" },
+    uploadingFrom: { file: "Đang tải lên...", link: "Đang lấy tệp từ link..." },
     unavailable: "Chưa thể nhập tài liệu vì máy chủ chưa được cài đặt nơi lưu trữ tệp.",
     uploadErrors: {
       type: "Tệp này không phải PDF, DOCX, JPG hoặc PNG.",
       size: "Tệp lớn hơn 20 MB. Hãy tách thành nhiều tệp nhỏ hơn.",
       tooMany: "Bạn đã nhập 20 tài liệu trong 24 giờ qua. Hãy thử lại sau.",
       storage: "Chưa thể nhập tài liệu vì máy chủ chưa được cài đặt nơi lưu trữ tệp.",
+      linkFailed:
+        "Không lấy được tệp từ link này. Hãy kiểm tra lại link, hoặc tải tệp về máy rồi tải lên.",
+      linkClosed:
+        "Link này không mở công khai hoặc tệp không còn nữa. Hãy chia sẻ cho bất kỳ ai có đường liên kết, hoặc tải tệp về máy rồi tải lên.",
+      webPage:
+        "Link này mở ra một trang web, không phải tệp. Hãy dùng link đến chính tệp đó. Với Google Drive, hãy chia sẻ cho bất kỳ ai có đường liên kết.",
+      linkTooOften: "Bạn vừa thử nhiều link liên tiếp. Hãy đợi vài phút rồi thử lại.",
     },
     list: "Tài liệu đã tải lên",
     none: "Chưa có tài liệu nào.",
@@ -717,6 +735,28 @@ export const vi = {
       "Câu hỏi được tìm theo mẫu đề thông thường (Câu 1, A, B, C, D), không dùng AI. Công thức trong ảnh chụp và đoạn văn đọc hiểu thường cần sửa lại.",
     missingNumbers: (numbers: string) =>
       `Không thấy câu ${numbers} trong kết quả. Hãy kiểm tra trong tài liệu.`,
+    draftExam: "Đề thi nháp từ tài liệu này:",
+    draftExamHint: "Câu bạn duyệt sẽ tự vào đề, theo thứ tự trong tài liệu.",
+    finishedExam: "Đề thi từ tài liệu này:",
+    finishedExamHint: "Đề không còn là bản nháp, nên câu duyệt thêm sẽ không tự vào đề.",
+    examSource: {
+      title: "Đề nháp được tạo từ",
+      pending: (count: number) =>
+        `Còn ${count} câu trong tài liệu chờ bạn duyệt. Câu được duyệt sẽ tự vào đề.`,
+      review: "Duyệt câu hỏi",
+      stated: "Tài liệu ghi:",
+      subject: (name: string) => `môn ${name}`,
+      grade: (level: number) => `lớp ${level}`,
+      minutes: (minutes: number) => `${minutes} phút`,
+      missing: "Tài liệu không ghi rõ, bạn hãy kiểm tra và bổ sung:",
+      fields: {
+        title: "Tên đề (đang tạm dùng tên tệp)",
+        subject: "Môn (đang dùng môn bạn đã chọn)",
+        grade: "Lớp (đang dùng lớp bạn đã chọn)",
+        durationMinutes: "Thời gian làm bài (đang để trống)",
+        instructions: "Hướng dẫn làm bài (đang để trống)",
+      },
+    },
     document: "Tài liệu gốc",
     openFile: "Mở tệp gốc",
     page: (page: number) => `Trang ${page}`,
@@ -740,6 +780,12 @@ export const vi = {
     show: "Xem trong tài liệu",
     backToQuestion: "Quay lại câu hỏi",
     approve: "Duyệt",
+    approveAll: (count: number) => `Duyệt ${count} câu đã đủ đáp án`,
+    approveAllTitle: (count: number) => `Duyệt cùng lúc ${count} câu?`,
+    approveAllHint: (doubtful: number) =>
+      (doubtful > 0
+        ? `Trong đó có ${doubtful} câu máy chưa chắc chắn, bạn nên so với tài liệu trước. `
+        : "") + "Các câu này sẽ vào ngân hàng câu hỏi. Câu còn thiếu đáp án vẫn chờ bạn bổ sung.",
     edit: "Sửa",
     reject: "Từ chối",
     undoReject: "Xem xét lại",

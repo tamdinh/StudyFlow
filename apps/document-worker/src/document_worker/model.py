@@ -86,6 +86,20 @@ class ExtractedQuestion(ExtractedFields):
         return [*self.texts(), *(text for part in self.questions for text in part.texts())]
 
 
+class ExtractedExam(BaseModel):
+    """
+    What the document says about the exam as a whole, and nothing else: a field that it does not
+    state is None. Matches `extractedExamSchema` in `packages/question-schema/src/extracted.ts`.
+    """
+
+    title: str | None = None
+    subject: str | None = None
+    """As printed: "Toán", "Mathematics"."""
+    grade: int | None = None
+    duration_minutes: int | None = Field(default=None, serialization_alias="durationMinutes")
+    instructions: str | None = None
+
+
 Warning = Literal[
     "answerUnverified",
     "answerFromMarks",

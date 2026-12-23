@@ -14,7 +14,8 @@ from psycopg.rows import class_row
 from psycopg.types.json import Jsonb
 
 from .errors import FailureCode
-from .model import FileType, FoundQuestion, Method, Page
+from .exam import subject_name
+from .model import ExtractedExam, FileType, FoundQuestion, Method, Page
 
 MAX_ATTEMPTS = 3
 STALE = datetime.timedelta(minutes=45)
@@ -44,6 +45,7 @@ class Result:
     model: str | None
     pages: list[Page]
     questions: list[FoundQuestion]
+    exam: ExtractedExam = field(default_factory=ExtractedExam)
     page_files: dict[int, StoredFile] = field(default_factory=dict)
     pictures: dict[uuid.UUID, StoredFile] = field(default_factory=dict)
 
@@ -106,9 +108,15 @@ def finish(connection: Connection, job: Job, result: Result) -> bool:
     """Stores everything at once. False if the import is no longer this worker's."""
     with connection.transaction(), connection.cursor() as cursor:
         cursor.execute(
-            "update document_imports set status = 'ready', method = %s, model = %s, finished_at = now()"
-            f" where {_IS_OURS}",
-            (result.method, result.model, job.id, job.attempts),
+            "update document_imports set status = 'ready', method = %s, model = %s, exam_info = %s,"
+            f" finished_at = now() where {_IS_OURS}",
+            (
+                result.method,
+                result.model,
+                Jsonb(result.exam.model_dump(by_alias=True)),
+                job.id,
+                job.attempts,
+            ),
         )
         if cursor.rowcount == 0:
             return False
@@ -166,4 +174,69 @@ def finish(connection: Connection, job: Job, result: Result) -> bool:
                 for position, found in enumerate(result.questions, start=1)
             ],
         )
+        _create_exam(cursor, job, result.exam)
     return True
+
+
+def _create_exam(cursor: psycopg.Cursor[tuple[object, ...]], job: Job, exam: ExtractedExam) -> None:
+    """
+    A draft without questions, if the owner asked for one. The web application adds each question when
+    its owner approves it. Subject and grade are what the document states, or else what the owner chose
+    for its questions; without a title, the name of the file stands in for it.
+    """
+    cursor.execute(
+        """
+        update document_imports set details = details || jsonb_build_object(
+          'subjectId', subject.id, 'gradeId', grade.id,
+          'curriculumId', null, 'topicId', null, 'subtopicId', null
+        )
+        from subjects subject, grades grade, (
+          select
+            coalesce((
+              select id from subjects
+              where lower(name) = %(subject)s and (owner_id is null or owner_id = %(owner)s)
+              order by owner_id nulls last limit 1
+            ), (details ->> 'subjectId')::uuid) as subject_id,
+            coalesce(
+              (select id from grades where level = %(grade)s), (details ->> 'gradeId')::uuid
+            ) as grade_id
+          from document_imports where id = %(id)s
+        ) wanted
+        where document_imports.id = %(id)s and create_exam
+          and subject.id = wanted.subject_id and grade.id = wanted.grade_id
+          and (details ->> 'subjectId', details ->> 'gradeId') <> (subject.id::text, grade.id::text)
+        """,
+        {
+            "id": job.id,
+            "owner": job.owner_id,
+            "subject": subject_name(exam.subject),
+            "grade": exam.grade,
+        },
+    )
+    cursor.execute(
+        """
+        with created as (
+          insert into exams (
+            created_by, title, description, subject_id, grade_id, mode, duration_minutes,
+            max_attempts, shuffle_questions, shuffle_options, result_release, allow_review
+          )
+          select
+            owner_id,
+            coalesce(
+              %(title)s, nullif(btrim(regexp_replace(file_name, '[.][A-Za-z]{3,4}$', '')), ''), file_name
+            ),
+            %(instructions)s, (details ->> 'subjectId')::uuid, (details ->> 'gradeId')::uuid,
+            (case when %(minutes)s::int is null then 'homework' else 'timed' end)::exam_mode,
+            %(minutes)s, 1, false, false, 'immediate', true
+          from document_imports where id = %(id)s and create_exam
+          returning id
+        )
+        update document_imports set exam_id = created.id from created where document_imports.id = %(id)s
+        """,
+        {
+            "id": job.id,
+            "title": exam.title,
+            "instructions": exam.instructions,
+            "minutes": exam.duration_minutes,
+        },
+    )

@@ -10,19 +10,24 @@ import {
   auditLog,
   documentImportPages,
   documentImports,
+  exams,
   extractedQuestions,
 } from "@studyflow/database/schema";
 import {
   bodyFromExtracted,
+  extractedExamSchema,
   extractedQuestionSchema,
   findProblems,
+  type ExtractedExam,
   type Problem,
   type QuestionType,
 } from "@studyflow/question-schema";
 import type { UserClaims } from "@studyflow/validation/user-claims";
-import { and, asc, count, desc, eq, gt, lt, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
+import type { ExamStatus } from "@/lib/exam-schemas";
 import { getMessages } from "@/lib/i18n";
 import {
+  fileNameSchema,
   importDetailsSchema,
   MAX_DOCUMENT_BYTES,
   MAX_IMPORTS_PER_DAY,
@@ -30,19 +35,38 @@ import {
   type FoundQuestion,
   type ImportRequest,
   type ImportStatus,
+  type LinkRequest,
   type UploadError,
 } from "@/lib/import-schemas";
 import { questionInputSchema, totalScore, type QuestionInput } from "@/lib/question-schemas";
 import { detectDocumentType, mimeTypes } from "@/services/files/document-type";
 import type { Storage } from "@/services/files/storage";
+import { addToDraftExam } from "@/services/exams";
 import { createPublishedQuestion } from "@/services/questions";
+import { downloadFile } from "./download";
+import { endDownload, startDownload } from "./download-limit";
+
+async function isWithinDailyLimit(tx: UserTransaction, claims: UserClaims): Promise<boolean> {
+  const [today] = await tx
+    .select({ imports: count() })
+    .from(auditLog)
+    .where(
+      and(
+        eq(auditLog.tableName, "document_imports"),
+        eq(auditLog.action, "insert"),
+        eq(auditLog.actorId, claims.sub),
+        gt(auditLog.createdAt, sql`now() - interval '1 day'`),
+      ),
+    );
+  return today!.imports < MAX_IMPORTS_PER_DAY;
+}
 
 /** Stores a document and queues it for the worker. */
 export async function createImport(
   db: Database,
   storage: Storage,
   claims: UserClaims,
-  { fileName, details }: ImportRequest,
+  { fileName, details, createExam }: ImportRequest,
   bytes: Uint8Array<ArrayBuffer>,
 ): Promise<{ id: string } | { error: UploadError }> {
   if (bytes.byteLength > MAX_DOCUMENT_BYTES) return { error: "size" };
@@ -57,18 +81,7 @@ export async function createImport(
     const isQueued = await withOwnerRights(db, claims, async (tx) => {
       // One at a time for each person, so that parallel uploads cannot pass the limit together.
       await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${claims.sub}, 5))`);
-      const [today] = await tx
-        .select({ imports: count() })
-        .from(auditLog)
-        .where(
-          and(
-            eq(auditLog.tableName, "document_imports"),
-            eq(auditLog.action, "insert"),
-            eq(auditLog.actorId, claims.sub),
-            gt(auditLog.createdAt, sql`now() - interval '1 day'`),
-          ),
-        );
-      if (today!.imports >= MAX_IMPORTS_PER_DAY) return false;
+      if (!(await isWithinDailyLimit(tx, claims))) return false;
       await tx.insert(documentImports).values({
         id,
         ownerId: claims.sub,
@@ -77,6 +90,7 @@ export async function createImport(
         byteSize: bytes.byteLength,
         storageKey,
         details,
+        createExam,
       });
       return true;
     });
@@ -87,6 +101,31 @@ export async function createImport(
   }
   await storage.delete(storageKey);
   return { error: "tooMany" };
+}
+
+/** Fetches what is behind a link, then goes on as if it had been uploaded. */
+export async function createImportFromLink(
+  db: Database,
+  storage: Storage,
+  claims: UserClaims,
+  { url, ...options }: LinkRequest,
+  download = downloadFile,
+): Promise<{ id: string } | { error: UploadError }> {
+  if (!(await withOwnerRights(db, claims, (tx) => isWithinDailyLimit(tx, claims)))) {
+    return { error: "tooMany" };
+  }
+  if (!startDownload(claims.sub)) return { error: "linkTooOften" };
+  let file;
+  try {
+    file = await download(url);
+  } finally {
+    endDownload(claims.sub);
+  }
+  if ("error" in file) return file;
+  const isDocument = detectDocumentType(file.bytes) !== null;
+  if (!isDocument && file.isWebPage) return { error: "webPage" };
+  const fileName = fileNameSchema.catch(new URL(url).hostname).parse(file.fileName);
+  return createImport(db, storage, claims, { ...options, fileName }, file.bytes);
 }
 
 const countOf = (status: "pending" | "approved" | "rejected") =>
@@ -132,8 +171,11 @@ const foundColumns = {
   warnings: extractedQuestions.warnings,
   status: extractedQuestions.status,
   questionId: extractedQuestions.questionId,
+  importId: extractedQuestions.importId,
+  position: extractedQuestions.position,
   fileName: documentImports.fileName,
   details: documentImports.details,
+  examId: documentImports.examId,
 };
 const selectFound = (tx: UserTransaction) =>
   tx
@@ -190,6 +232,8 @@ export type Import = {
   /** When its status last changed. */
   updatedAt: Date;
   method: "ai" | "rules" | null;
+  /** The draft exam that was made of it. Null when there is none, or it was deleted. */
+  exam: { id: string; title: string; status: ExamStatus } | null;
   pages: ImportPage[];
   questions: FoundQuestion[];
 };
@@ -207,8 +251,10 @@ export function getImport(db: Database, claims: UserClaims, id: string): Promise
         errorCode: documentImports.errorCode,
         method: documentImports.method,
         retries: documentImports.retries,
+        exam: { id: exams.id, title: exams.title, status: exams.status },
       })
       .from(documentImports)
+      .leftJoin(exams, eq(exams.id, documentImports.examId))
       .where(eq(documentImports.id, id));
     if (!found) return null;
     const pages = await tx
@@ -270,9 +316,35 @@ export async function saveFoundQuestion(
   return saved.length > 0;
 }
 
+async function approve(tx: UserTransaction, claims: UserClaims, row: FoundRow) {
+  const created = await createPublishedQuestion(tx, claims, inputOf(row));
+  if (!created || "problems" in created) return created;
+  const { id: questionId } = created;
+  await tx
+    .update(extractedQuestions)
+    .set({ status: "approved", reviewedAt: new Date(), questionId })
+    .where(eq(extractedQuestions.id, row.id));
+  if (row.examId) {
+    const earlier = await tx
+      .select({ id: extractedQuestions.questionId })
+      .from(extractedQuestions)
+      .where(
+        and(
+          eq(extractedQuestions.importId, row.importId),
+          lt(extractedQuestions.position, row.position),
+        ),
+      )
+      .orderBy(desc(extractedQuestions.position));
+    const earlierIds = earlier.flatMap((each) => each.id ?? []);
+    await addToDraftExam(tx, claims, row.examId, questionId, earlierIds);
+  }
+  return { questionId };
+}
+
 /**
- * Puts a question into the question bank, published. This is the only way there, and it takes a
- * person: the worker never calls it. Refuses a question without an answer.
+ * Puts a question into the question bank, published, and into the draft exam of its document, if there
+ * is one. Only this and `approveFoundQuestions` do, and both take a person: the worker never calls them.
+ * Refuses a question without an answer.
  */
 export function approveFoundQuestion(
   db: Database,
@@ -283,15 +355,67 @@ export function approveFoundQuestion(
     const [row] = await selectFound(tx)
       .where(isPending(id))
       .for("update", { of: extractedQuestions });
-    const created = row ? await createPublishedQuestion(tx, claims, inputOf(row)) : null;
-    if (!created || "problems" in created) return created;
-    const { id: questionId } = created;
-    await tx
-      .update(extractedQuestions)
-      .set({ status: "approved", reviewedAt: new Date(), questionId })
-      .where(eq(extractedQuestions.id, id));
-    return { questionId };
+    return row ? approve(tx, claims, row) : null;
   });
+}
+
+/**
+ * The same for several questions of one document. Those that are not complete, or were decided on
+ * meanwhile, stay as they are. Returns how many were approved.
+ */
+export function approveFoundQuestions(
+  db: Database,
+  claims: UserClaims,
+  importId: string,
+  ids: string[],
+): Promise<number> {
+  return withUserContext(db, claims, async (tx) => {
+    const rows = await selectFound(tx)
+      .where(
+        and(
+          eq(extractedQuestions.importId, importId),
+          inArray(extractedQuestions.id, ids),
+          eq(extractedQuestions.status, "pending"),
+        ),
+      )
+      .orderBy(asc(extractedQuestions.position))
+      .for("update", { of: extractedQuestions });
+    let approved = 0;
+    for (const row of rows) {
+      const result = await approve(tx, claims, row);
+      if (result && "questionId" in result) approved += 1;
+    }
+    return approved;
+  });
+}
+
+export type ExamSource = {
+  importId: string;
+  fileName: string;
+  /** What the document says about the exam. */
+  stated: ExtractedExam;
+  /** Questions of the document that wait for a decision. */
+  pending: number;
+};
+
+/** The document that a draft exam was made of. */
+export async function getExamSource(
+  db: Database,
+  claims: UserClaims,
+  examId: string,
+): Promise<ExamSource | null> {
+  const [source] = await withUserContext(db, claims, (tx) =>
+    tx
+      .select({
+        importId: documentImports.id,
+        fileName: documentImports.fileName,
+        stated: documentImports.examInfo,
+        pending: countOf("pending"),
+      })
+      .from(documentImports)
+      .where(eq(documentImports.examId, examId)),
+  );
+  return source ? { ...source, stated: extractedExamSchema.parse(source.stated) } : null;
 }
 
 /** Rejecting changes nothing else, so it can be taken back. */

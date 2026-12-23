@@ -7,9 +7,13 @@ from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any
 
+NOTHING_STATED = dict.fromkeys(("title", "subject", "grade", "duration_minutes", "instructions"))
 
-def answer(questions: list[dict[str, Any]], **changes: Any) -> dict[str, Any]:
-    text = json.dumps({"questions": questions}, ensure_ascii=False)
+
+def answer(
+    questions: list[dict[str, Any]], exam: dict[str, Any] | None = None, **changes: Any
+) -> dict[str, Any]:
+    text = json.dumps({"exam": NOTHING_STATED | (exam or {}), "questions": questions}, ensure_ascii=False)
     return {
         "id": "resp_1",
         "object": "response",

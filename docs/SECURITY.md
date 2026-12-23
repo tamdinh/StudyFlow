@@ -41,6 +41,12 @@ allows it.
 - **Imported documents.** Only their owner sees them. The server decides by a file's content whether it is
   a PDF, DOCX, PNG or JPEG, and accepts up to 20 MB, 30 pages and 20 documents a day for each person. The
   worker opens files in a separate process that has no passwords or keys, and limited memory and time.
+- **Links to documents.** Registration is open, and our server fetches what people type. It connects only to
+  public addresses, by HTTP or HTTPS on their usual ports, so it cannot be used to reach its own network, other
+  containers or a cloud's metadata. The check is part of the connection, also for each of up to five
+  redirects, so a name cannot change its address in between. A download ends after 45 seconds or 20 MB. Each
+  person can run one at a time and ten in ten minutes. Everything that fails gets the same answer, so it says
+  nothing about what our server can reach.
 - **Text in a document that addresses the AI.** The model has no tools and no access to anything: all it can do
   is return questions, in a fixed structure. An answer that the document does not state is dropped, and a
   person has to approve each question. Pictures are accepted only if they come from that document.

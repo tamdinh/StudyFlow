@@ -4,6 +4,7 @@ import {
   auditLog,
   documentImportPages,
   documentImports,
+  exams,
   extractedQuestions,
   questions,
 } from "@studyflow/database/schema";
@@ -11,7 +12,9 @@ import type { ExtractedQuestion } from "@studyflow/question-schema";
 import type { UserClaims } from "@studyflow/validation/user-claims";
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { examDetailsSchema } from "@/lib/exam-schemas";
 import { MAX_IMPORTS_PER_DAY, MAX_RETRIES, type ImportRequest } from "@/lib/import-schemas";
+import { getExam, saveExam } from "@/services/exams";
 import { getCurriculumTree } from "@/services/curriculum";
 import { listStoredFiles } from "@/services/files";
 import type { Storage } from "@/services/files/storage";
@@ -21,8 +24,11 @@ import { createFamilyStudent } from "@/services/students";
 import { localDatabaseUrl } from "../../../../packages/database/test/local-database.ts";
 import {
   approveFoundQuestion,
+  approveFoundQuestions,
   createImport,
+  createImportFromLink,
   deleteImport,
+  getExamSource,
   getFoundQuestion,
   getImport,
   getImportFileLink,
@@ -59,7 +65,13 @@ function memoryStorage() {
 let details: ImportRequest["details"];
 
 const upload = (user: UserClaims, storage = memoryStorage().storage, bytes = pdf) =>
-  createImport(db, storage, user, { fileName: "Đề giữa kỳ.pdf", details }, bytes);
+  createImport(
+    db,
+    storage,
+    user,
+    { fileName: "Đề giữa kỳ.pdf", details, createExam: false },
+    bytes,
+  );
 
 async function uploaded(user: UserClaims, storage?: Storage): Promise<string> {
   const result = await upload(user, storage);
@@ -392,5 +404,143 @@ describe("other people", () => {
     expect(await getImport(db, child, importId)).toBeNull();
     expect(await approveFoundQuestion(db, child, ids[0]!)).toBeNull();
     expect(await getImport(db, parent, importId)).not.toBeNull();
+  });
+});
+
+it("approves several questions, but only complete ones of the user's own document", async () => {
+  const user = await register();
+  const other = await register();
+  const { importId, ids } = await ready(user, found(), found({ answers: [] }), found());
+  await setRejected(db, user, ids[2]!, true);
+  expect(await approveFoundQuestions(db, other, importId, ids)).toBe(0);
+  expect(await approveFoundQuestions(db, user, randomUUID(), ids)).toBe(0);
+  expect(await approveFoundQuestions(db, user, importId, ids)).toBe(1);
+  const statuses = (await getImport(db, user, importId))!.questions.map(({ status }) => status);
+  expect(statuses).toEqual(["approved", "pending", "rejected"]);
+  expect(await questionCount(user)).toBe(1);
+});
+
+describe("a draft exam", () => {
+  /** With the exam that the worker makes, still empty. */
+  async function readyWithExam(owner: UserClaims, prompts: string[]) {
+    const { importId, ids } = await ready(owner, ...prompts.map((prompt) => found({ prompt })));
+    const [exam] = await db
+      .insert(exams)
+      .values({
+        createdBy: owner.sub,
+        title: "Đề giữa kỳ",
+        subjectId: details.subjectId,
+        gradeId: details.gradeId,
+        mode: "homework",
+        maxAttempts: 1,
+        shuffleQuestions: false,
+        shuffleOptions: false,
+        resultRelease: "immediate",
+        allowReview: true,
+      })
+      .returning({ id: exams.id });
+    const stated = {
+      title: "Đề giữa kỳ",
+      subject: null,
+      grade: null,
+      durationMinutes: null,
+      instructions: null,
+    };
+    await db
+      .update(documentImports)
+      .set({ createExam: true, examId: exam!.id, examInfo: stated })
+      .where(eq(documentImports.id, importId));
+    return { importId, ids, examId: exam!.id };
+  }
+  const order = async (user: UserClaims, examId: string) =>
+    (await getExam(db, user, examId))!.sections.map(({ questions: list }) =>
+      list.map(({ excerpt }) =>
+        excerpt
+          .map((part) => ("text" in part ? part.text : ""))
+          .join("")
+          .trim(),
+      ),
+    );
+
+  it("gets approved questions in the order of the document", async () => {
+    const user = await register();
+    const { importId, ids, examId } = await readyWithExam(user, ["Một?", "Hai?", "Ba?", "Bốn?"]);
+    expect((await getImport(db, user, importId))!.exam).toMatchObject({
+      id: examId,
+      status: "draft",
+    });
+    expect(await getExamSource(db, user, examId)).toMatchObject({ importId, pending: 4 });
+
+    await approveFoundQuestion(db, user, ids[2]!);
+    await approveFoundQuestion(db, user, ids[0]!);
+    expect(await order(user, examId)).toEqual([["Một?", "Ba?"]]);
+    expect(await approveFoundQuestions(db, user, importId, [ids[3]!, ids[1]!, ids[0]!])).toBe(2);
+    expect(await order(user, examId)).toEqual([["Một?", "Hai?", "Ba?", "Bốn?"]]);
+    expect(await getExamSource(db, user, examId)).toMatchObject({ pending: 0 });
+  });
+
+  it("keeps what its owner made of it", async () => {
+    const user = await register();
+    const { ids, examId } = await readyWithExam(user, ["Một?", "Hai?", "Ba?"]);
+    await approveFoundQuestion(db, user, ids[0]!);
+    await approveFoundQuestion(db, user, ids[2]!);
+    const exam = (await getExam(db, user, examId))!;
+    const [one, three] = exam.sections[0]!.questions.map(({ id }) => id);
+    const saved = await saveExam(db, user, examId, {
+      details: examDetailsSchema.parse({ ...exam, title: "Tên mới", description: "" }),
+      sections: [
+        { title: "Phần khó", questions: [{ questionId: three!, points: 3 }] },
+        { title: "Phần dễ", questions: [{ questionId: one!, points: null }] },
+      ],
+    });
+    expect(saved).toEqual({ id: examId });
+    await approveFoundQuestion(db, user, ids[1]!);
+    expect(await order(user, examId)).toEqual([["Ba?"], ["Một?", "Hai?"]]);
+    expect(await getExam(db, user, examId)).toMatchObject({ title: "Tên mới" });
+  });
+
+  it("takes no more questions once it is published, and may be deleted", async () => {
+    const user = await register();
+    const { importId, ids, examId } = await readyWithExam(user, ["Một?", "Hai?", "Ba?"]);
+    await approveFoundQuestion(db, user, ids[0]!);
+    await db.update(exams).set({ status: "published" }).where(eq(exams.id, examId));
+    expect(await approveFoundQuestion(db, user, ids[1]!)).toHaveProperty("questionId");
+    expect(await order(user, examId)).toEqual([["Một?"]]);
+    await db.delete(exams).where(eq(exams.id, examId));
+    expect((await getImport(db, user, importId))!.exam).toBeNull();
+    expect(await approveFoundQuestion(db, user, ids[2]!)).toHaveProperty("questionId");
+  });
+});
+
+describe("a link", () => {
+  const url = "https://example.com/de.pdf";
+  const request = () => ({ url, details, createExam: true });
+  const file =
+    (content: string, isWebPage = false) =>
+    async () => ({
+      fileName: " Đề\n1.pdf ",
+      bytes: new TextEncoder().encode(content),
+      isWebPage,
+    });
+
+  it("is imported like an uploaded file", async () => {
+    const user = await register();
+    const { files, storage } = memoryStorage();
+    const result = await createImportFromLink(db, storage, user, request(), file("%PDF-1.7\n"));
+    if ("error" in result) throw new Error(result.error);
+    expect(files).toEqual(new Set([`document-imports/${user.sub}/${result.id}/original`]));
+    const [row] = await db.select().from(documentImports).where(eq(documentImports.id, result.id));
+    expect(row).toMatchObject({ fileName: "Đề 1.pdf", fileType: "pdf", createExam: true });
+  });
+
+  it("is refused when it leads to something else", async () => {
+    const user = await register();
+    const { files, storage } = memoryStorage();
+    const from = (download: Parameters<typeof createImportFromLink>[4]) =>
+      createImportFromLink(db, storage, user, request(), download);
+    expect(await from(file("<html>", true))).toEqual({ error: "webPage" });
+    expect(await from(file("hello"))).toEqual({ error: "type" });
+    expect(await from(async () => ({ error: "linkClosed" }))).toEqual({ error: "linkClosed" });
+    expect(files.size).toBe(0);
   });
 });

@@ -2,13 +2,14 @@
 
 import os
 import uuid
+from dataclasses import replace
 from urllib.parse import urlsplit
 
 import psycopg
 import pytest
 
 from document_worker import jobs
-from document_worker.model import ExtractedQuestion, FoundQuestion, Line, Page
+from document_worker.model import ExtractedExam, ExtractedQuestion, FoundQuestion, Line, Page
 
 pytestmark = pytest.mark.database
 
@@ -117,3 +118,63 @@ def test_a_deleted_import_takes_no_results(database, owner):
     job = jobs.claim(database)
     database.execute("delete from document_imports where id = %s", (import_id,))
     assert not jobs.finish(database, job, RESULT)
+
+
+def exam_of(database, import_id):
+    return database.execute(
+        """
+        select exams.title, exams.description, exams.mode::text, exams.duration_minutes, exams.status::text,
+          subjects.name, grades.level, details ->> 'topicId',
+          details ->> 'subjectId' = subjects.id::text and details ->> 'gradeId' = grades.id::text
+        from document_imports
+        join exams on exams.id = exam_id and exams.created_by = owner_id
+        join subjects on subjects.id = exams.subject_id
+        join grades on grades.id = exams.grade_id
+        where document_imports.id = %s
+        """,
+        (import_id,),
+    ).fetchone()
+
+
+def ask_for_exam(database, import_id):
+    """With "Toán", grade 1 and a topic chosen by the owner."""
+    database.execute(
+        """
+        update document_imports set create_exam = true, details = jsonb_build_object(
+          'subjectId', (select id from subjects where name = 'Toán' and owner_id is null),
+          'gradeId', (select id from grades where level = 1), 'topicId', 'some-topic', 'difficulty', 'easy')
+        where id = %s
+        """,
+        (import_id,),
+    )
+
+
+@pytest.mark.parametrize(
+    ("stated", "expected"),
+    [
+        (ExtractedExam(), ("a", None, "homework", None, "draft", "Toán", 1, "some-topic", True)),
+        (
+            ExtractedExam(
+                title="Đề số 1", subject="English", grade=4, duration_minutes=40, instructions="Đọc kỹ đề."
+            ),
+            ("Đề số 1", "Đọc kỹ đề.", "timed", 40, "draft", "Tiếng Anh", 4, None, True),
+        ),
+        # A subject that is not in the list changes nothing.
+        (
+            ExtractedExam(subject="Lịch sử"),
+            ("a", None, "homework", None, "draft", "Toán", 1, "some-topic", True),
+        ),
+    ],
+)
+def test_a_draft_exam_has_what_the_document_states(database, owner, stated, expected):
+    import_id = queue(database, owner, 1900)
+    ask_for_exam(database, import_id)
+    assert jobs.finish(database, jobs.claim(database), replace(RESULT, exam=stated))
+    assert exam_of(database, import_id) == expected
+
+
+def test_no_exam_unless_the_owner_asked_for_one(database, owner):
+    import_id = queue(database, owner, 1900)
+    assert jobs.finish(database, jobs.claim(database), replace(RESULT, exam=ExtractedExam(title="Đề số 1")))
+    assert exam_of(database, import_id) is None
+    assert database.execute("select count(*) from exams where created_by = %s", (owner,)).fetchone() == (0,)

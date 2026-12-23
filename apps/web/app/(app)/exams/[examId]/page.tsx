@@ -9,12 +9,14 @@ import { AssignForm } from "@/features/assignments/assign-form";
 import { describeAttempt } from "@/features/attempts/describe";
 import { ExamActions } from "@/features/exams/exam-actions";
 import { findExam } from "@/features/exams/find-exam";
+import { ExamSourceNote } from "@/features/imports/exam-source-note";
 import { requireAdult } from "@/lib/auth/current-user";
 import { formatDateTime } from "@/lib/dates";
 import { getDatabase } from "@/lib/db";
 import { getMessages } from "@/lib/i18n";
 import { listExamAssignments, type ExamAssignment } from "@/services/assignments";
 import { pointsOf } from "@/services/exams";
+import { getExamSource } from "@/services/imports";
 import { listFamilyStudents } from "@/services/students";
 
 const { assignments: assignmentText, exams: text, learn, questions: questionText } = getMessages();
@@ -25,9 +27,10 @@ export default async function ExamPage({ params }: PageProps<"/exams/[examId]">)
   const { claims } = await requireAdult();
   const exam = await findExam(claims, (await params).examId);
   const db = getDatabase();
-  const [assignments, students] = await Promise.all([
+  const [assignments, students, source] = await Promise.all([
     listExamAssignments(db, claims, exam.id),
     listFamilyStudents(db, claims),
+    exam.status === "draft" ? getExamSource(db, claims, exam.id) : null,
   ]);
   const questions = exam.sections.flatMap((section) => section.questions);
   const numberOf = (id: string) => questions.findIndex((question) => question.id === id) + 1;
@@ -69,6 +72,7 @@ export default async function ExamPage({ params }: PageProps<"/exams/[examId]">)
           </p>
         )}
       </div>
+      {source && <ExamSourceNote source={source} />}
       <ExamActions examId={exam.id} status={exam.status} isAssigned={assignments.length > 0} />
 
       <section aria-labelledby="assignments" className="flex flex-col gap-4">

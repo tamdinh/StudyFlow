@@ -63,6 +63,22 @@ export default async function ImportPage({ params }: PageProps<"/imports/[import
       {status === "failed" && (
         <FailedImport importId={id} errorCode={document.errorCode} canRetry={document.canRetry} />
       )}
+      {document.exam && (
+        <div className="rounded-lg border bg-card px-4 py-3">
+          <p>
+            {document.exam.status === "draft" ? text.draftExam : text.finishedExam}{" "}
+            <Link
+              href={`/exams/${document.exam.id}`}
+              className="font-medium text-primary underline wrap-anywhere"
+            >
+              {document.exam.title}
+            </Link>
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {document.exam.status === "draft" ? text.draftExamHint : text.finishedExamHint}
+          </p>
+        </div>
+      )}
       {status === "ready" && (
         <>
           {(document.method === "rules" || missing.length > 0) && (

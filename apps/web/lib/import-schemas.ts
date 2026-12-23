@@ -4,9 +4,9 @@ import { z } from "zod";
 import { questionDetailsSchema, type QuestionInput } from "./question-schemas";
 
 export const MAX_DOCUMENT_BYTES = 20 * 1024 * 1024;
-/** For each person, because reading a document can cost money. */
 /** The worker has the same limit. */
 export const MAX_PAGES = 30;
+/** For each person, because reading a document can cost money. */
 export const MAX_IMPORTS_PER_DAY = 20;
 export const MAX_RETRIES = 3;
 
@@ -28,25 +28,54 @@ export const importDetailsSchema = z.object({
 });
 export type ImportDetails = z.infer<typeof importDetailsSchema>;
 
-export const importRequestSchema = z.object({
-  fileName: z
-    .string()
-    .transform((name) =>
-      name
-        .normalize("NFC")
-        .replace(/[\p{C}\s]+/gu, " ")
-        .trim()
-        .slice(0, 200)
-        .trim(),
-    )
-    .pipe(z.string().min(1)),
+/** What someone decides about a document before it is read, wherever it comes from. */
+const importOptions = {
   details: importDetailsSchema,
-});
+  /** Whether to make a draft exam of it. */
+  createExam: z.boolean(),
+};
+export type ImportOptions = z.infer<z.ZodObject<typeof importOptions>>;
+
+export const fileNameSchema = z
+  .string()
+  .transform((name) =>
+    name
+      .normalize("NFC")
+      .replace(/[\p{C}\s]+/gu, " ")
+      .trim()
+      .slice(0, 200)
+      .trim(),
+  )
+  .pipe(z.string().min(1));
+
+export const importRequestSchema = z.object({ fileName: fileNameSchema, ...importOptions });
 export type ImportRequest = z.infer<typeof importRequestSchema>;
 /** Carries the above, as URI-encoded JSON, beside a body that is the file itself. */
 export const IMPORT_HEADER = "x-import-request";
 
-export const uploadErrors = ["type", "size", "tooMany", "storage"] as const;
+/** The body of a request to import what is behind a link. */
+export const linkRequestSchema = z.object({
+  // Some browsers find an address in any text, by encoding its spaces.
+  url: z
+    .url({ protocol: /^https?$/ })
+    .max(2000)
+    .regex(/^\S+$/),
+  ...importOptions,
+});
+export type LinkRequest = z.infer<typeof linkRequestSchema>;
+
+const linkErrors = [
+  /** Not to be reached, for whatever reason. */
+  "linkFailed",
+  /** It exists, but not for everyone. */
+  "linkClosed",
+  /** It opens a page, not a file. */
+  "webPage",
+  /** This person has tried too many links just now. */
+  "linkTooOften",
+] as const;
+export type LinkError = (typeof linkErrors)[number];
+export const uploadErrors = ["type", "size", "tooMany", "storage", ...linkErrors] as const;
 export type UploadError = (typeof uploadErrors)[number];
 export const uploadResponseSchema = z.union([
   z.object({ id: z.uuid() }),

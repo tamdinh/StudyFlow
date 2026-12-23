@@ -5,18 +5,32 @@ import pytest
 from pydantic import TypeAdapter
 
 from document_worker.check import judge, locate
-from document_worker.model import Document, ExtractedQuestion, FoundQuestion, Line, Page, Region
+from document_worker.model import (
+    Document,
+    ExtractedExam,
+    ExtractedQuestion,
+    FoundQuestion,
+    Line,
+    Page,
+    Region,
+)
 from document_worker.settings import read_settings
 
-EXAMPLE = Path(__file__).parents[3] / "packages/question-schema/src/extracted.example.json"
+EXAMPLES = Path(__file__).parents[3] / "packages/question-schema/src"
 
 
 def test_the_web_application_reads_the_same_shape():
     """The other half is in `packages/question-schema/src/extracted.test.ts`."""
-    example = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+    example = json.loads((EXAMPLES / "extracted.example.json").read_text(encoding="utf-8"))
     questions = TypeAdapter(list[ExtractedQuestion]).validate_python(example, strict=True)
     # Equal both ways, so neither side has a field that the other lacks.
     assert [question.model_dump() for question in questions] == example
+
+    example = json.loads((EXAMPLES / "extracted-exam.example.json").read_text(encoding="utf-8"))
+    fields = {
+        ("duration_minutes" if name == "durationMinutes" else name): example[name] for name in example
+    }
+    assert ExtractedExam(**fields).model_dump(by_alias=True) == example
 
 
 @pytest.mark.parametrize(

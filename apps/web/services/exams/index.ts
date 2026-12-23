@@ -23,8 +23,13 @@ import {
 } from "@studyflow/question-schema";
 import { sumScores } from "@studyflow/scoring-engine";
 import type { UserClaims } from "@studyflow/validation/user-claims";
-import { and, asc, count, desc, eq, gt, ne, sql } from "drizzle-orm";
-import type { ExamDetails, ExamInput, ExamStatus } from "@/lib/exam-schemas";
+import { and, asc, count, desc, eq, gt, gte, ne, sql } from "drizzle-orm";
+import {
+  MAX_EXAM_QUESTIONS,
+  type ExamDetails,
+  type ExamInput,
+  type ExamStatus,
+} from "@/lib/exam-schemas";
 
 export type ExamSummary = {
   id: string;
@@ -257,6 +262,67 @@ export async function lockExam(tx: UserTransaction, claims: UserClaims, id: stri
     .where(and(eq(exams.id, id), eq(exams.createdBy, claims.sub)))
     .for("update");
   return exam ?? null;
+}
+
+/**
+ * Puts a question behind the first of `after` that is in the exam, or else at the beginning. Leaves an
+ * exam alone that is no draft any more, or is full: its owner may have finished it without the question.
+ */
+export async function addToDraftExam(
+  tx: UserTransaction,
+  claims: UserClaims,
+  examId: string,
+  questionId: string,
+  after: string[],
+): Promise<void> {
+  const exam = await lockExam(tx, claims, examId);
+  if (exam?.status !== "draft") return;
+  const present = await tx
+    .select({
+      sectionId: examQuestions.sectionId,
+      questionId: examQuestions.questionId,
+      position: examQuestions.position,
+    })
+    .from(examQuestions)
+    .where(eq(examQuestions.examId, examId));
+  if (present.length >= MAX_EXAM_QUESTIONS) return;
+  const previous = after
+    .map((id) => present.find((question) => question.questionId === id))
+    .find((question) => question !== undefined);
+  let sectionId = previous?.sectionId;
+  if (!sectionId) {
+    const [first] = await tx
+      .select({ id: examSections.id })
+      .from(examSections)
+      .where(eq(examSections.examId, examId))
+      .orderBy(asc(examSections.position))
+      .limit(1);
+    sectionId = first?.id ?? randomUUID();
+    if (!first) {
+      await tx
+        .insert(examSections)
+        .values({ id: sectionId, title: null, position: 0, examId, ownerId: claims.sub });
+    }
+  }
+  const position = previous ? previous.position + 1 : 0;
+  // Users may not change these rows, only remove and add them, as when an exam is saved.
+  const later = await tx
+    .delete(examQuestions)
+    .where(and(eq(examQuestions.sectionId, sectionId), gte(examQuestions.position, position)))
+    .returning({
+      questionId: examQuestions.questionId,
+      position: examQuestions.position,
+      points: examQuestions.points,
+    });
+  const moved = later.map((question) => ({ ...question, position: question.position + 1 }));
+  await tx.insert(examQuestions).values(
+    [{ questionId, position, points: null }, ...moved].map((question) => ({
+      ...question,
+      sectionId,
+      examId,
+      ownerId: claims.sub,
+    })),
+  );
 }
 
 /** Lets the exam be assigned. Refuses one that is not complete. */

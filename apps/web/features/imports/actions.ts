@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdult } from "@/lib/auth/current-user";
 import { getDatabase } from "@/lib/db";
+import { MAX_EXAM_QUESTIONS } from "@/lib/exam-schemas";
 import type { ActionResult } from "@/lib/form-schemas";
 import { getMessages } from "@/lib/i18n";
 import {
@@ -14,6 +15,7 @@ import {
 import { getStorage } from "@/services/files/storage";
 import {
   approveFoundQuestion,
+  approveFoundQuestions,
   deleteImport,
   retryImport,
   saveFoundQuestion,
@@ -56,6 +58,21 @@ export async function approveFoundQuestionAction(foundId: string): Promise<SaveQ
   }
   revalidatePath("/", "layout");
   return { ok: true, id: result.questionId };
+}
+
+/** All at once: those that the user saw as complete. */
+export async function approveFoundQuestionsAction(
+  importId: string,
+  foundIds: string[],
+): Promise<ActionResult> {
+  const { claims } = await requireAdult();
+  const id = idSchema.safeParse(importId);
+  const ids = z.array(idSchema).min(1).max(MAX_EXAM_QUESTIONS).safeParse(foundIds);
+  return finish(
+    id.success &&
+      ids.success &&
+      (await approveFoundQuestions(getDatabase(), claims, id.data, ids.data)) > 0,
+  );
 }
 
 export async function setRejectedAction(
