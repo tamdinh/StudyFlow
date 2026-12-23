@@ -15,13 +15,13 @@ export default async function DashboardPage() {
   const students = await listFamilyStudents(getDatabase(), claims);
   return (
     <>
-      <h1 className="text-2xl font-semibold text-balance">
+      <h1 className="text-3xl font-extrabold text-balance">
         {dashboard.greeting(profile.displayName)}
       </h1>
 
       <section aria-labelledby="children" className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="children" className="text-lg font-semibold">
+          <h2 id="children" className="text-xl font-bold">
             {dashboard.children}
           </h2>
           <Link href="/students/new" className={buttonVariants()}>

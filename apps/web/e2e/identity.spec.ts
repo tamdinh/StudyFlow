@@ -35,7 +35,7 @@ test("a parent registers, manages a child's profile and opens the child's page",
 
   const child = page.getByRole("listitem", { name: "Bảo An" });
   await child.getByRole("link", { name: "Mở trang học" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Trang học của Bảo An");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Chào Bảo An!");
   await expectNoSidewaysScroll(page);
   await page.getByRole("link", { name: "Về trang phụ huynh" }).click();
 
@@ -64,7 +64,7 @@ test("a parent cannot open another family's child", async ({ page, browser }) =>
 
 test("a student has their own page and cannot open the parents' pages", async ({ page }) => {
   await register(page, "Học sinh", "Minh");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Trang học của Minh");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Chào Minh!");
   const ownUrl = page.url();
   for (const url of ["/dashboard", "/students/new"]) {
     await page.goto(url);
@@ -76,8 +76,8 @@ test("a student has their own page and cannot open the parents' pages", async ({
   await page.getByLabel("Lớp").selectOption("Lớp 7");
   await page.getByRole("button", { name: "Lưu thay đổi" }).click();
   await expect(page.getByText("Đã lưu thay đổi.")).toBeVisible();
-  await page.getByRole("link", { name: "Trang học" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Trang học của Minh Anh");
+  await page.getByRole("link", { name: "Bàn học" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Chào Minh Anh!");
   await expect(page.getByText("Lớp 7")).toBeVisible();
 });
 
@@ -91,7 +91,7 @@ test("only parents and students can register, and a parent changes their name", 
   await page.getByLabel("Họ và tên").fill("Hoa Lê");
   await page.getByRole("button", { name: "Lưu thay đổi" }).click();
   await expect(page.getByText("Đã lưu thay đổi.")).toBeVisible();
-  await page.getByRole("link", { name: "Tổng quan" }).click();
+  await page.getByRole("link", { name: "Con của bạn" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Xin chào, Hoa Lê");
 });
 

@@ -1,5 +1,7 @@
 # StudyFlow
 
+In the application itself the name is **Góc Làm Bài**.
+
 Online exam and learning platform for parents who help their own children study and revise.
 
 **Status:** Phase 4 (document import). People can register, manage student profiles, build a question

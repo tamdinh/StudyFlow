@@ -5,7 +5,7 @@ import { expectNoSidewaysScroll } from "./helpers";
 test("home page is served in Vietnamese and fits the screen", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("lang", "vi");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("StudyFlow");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Góc Làm Bài");
   await expectNoSidewaysScroll(page);
 });
 

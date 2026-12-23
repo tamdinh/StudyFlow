@@ -29,12 +29,12 @@ export default async function CurriculumPage({ searchParams }: PageProps<"/curri
   return (
     <>
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold">{text.title}</h1>
+        <h1 className="text-3xl font-extrabold">{text.title}</h1>
         <p className="max-w-2xl text-muted-foreground">{text.hint}</p>
       </div>
 
       <section aria-labelledby="curricula" className="flex max-w-2xl flex-col gap-4">
-        <h2 id="curricula" className="text-lg font-semibold">
+        <h2 id="curricula" className="text-xl font-bold">
           {text.curricula}
         </h2>
         <SubjectGradePicker
@@ -53,7 +53,7 @@ export default async function CurriculumPage({ searchParams }: PageProps<"/curri
       </section>
 
       <section aria-labelledby="subjects" className="flex max-w-2xl flex-col gap-4">
-        <h2 id="subjects" className="text-lg font-semibold">
+        <h2 id="subjects" className="text-xl font-bold">
           {text.subjects}
         </h2>
         <ul className="divide-y rounded-lg border bg-card">

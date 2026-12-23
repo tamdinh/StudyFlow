@@ -124,3 +124,32 @@ export async function gradeByTeacher(
     return true;
   });
 }
+
+/** Writes, changes or takes away the author's words about an attempt. False when not theirs to write. */
+export async function setResultNote(
+  db: Database,
+  claims: UserClaims,
+  attemptId: string,
+  note: string | null,
+): Promise<boolean> {
+  const [allowed] = await withUserContext(db, claims, (tx) =>
+    tx
+      .select({ id: examAttempts.id })
+      .from(examAttempts)
+      .where(
+        and(
+          eq(examAttempts.id, attemptId),
+          sql`${examAttempts.id} in (select app_private.graded_attempt_ids())`,
+        ),
+      ),
+  );
+  if (!allowed) return false;
+  const written = await withOwnerRights(db, claims, (tx) =>
+    tx
+      .update(examResults)
+      .set({ note })
+      .where(eq(examResults.attemptId, attemptId))
+      .returning({ id: examResults.id }),
+  );
+  return written.length > 0;
+}

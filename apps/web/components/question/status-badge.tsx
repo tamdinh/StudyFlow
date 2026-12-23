@@ -5,8 +5,8 @@ type Status = keyof Messages["questions"]["statuses"];
 
 const colors: Record<Status, string> = {
   draft: "bg-muted text-muted-foreground",
-  pending_review: "border-ring/40 bg-accent text-accent-foreground",
-  published: "border-success/40 bg-success/5 text-success",
+  pending_review: "bg-warning text-warning-foreground",
+  published: "bg-success-soft text-success",
   archived: "bg-muted text-muted-foreground",
 };
 
@@ -14,7 +14,7 @@ export function StatusBadge({ status }: { status: Status }) {
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-medium",
+        "inline-flex shrink-0 rounded-sm px-2.5 py-1 text-sm font-semibold",
         colors[status],
       )}
     >

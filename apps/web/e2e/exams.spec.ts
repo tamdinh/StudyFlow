@@ -58,20 +58,26 @@ async function assignTo(page: Page, student: string) {
 async function openAssignment(page: Page, title: string) {
   await page.goto("/dashboard");
   await page.getByRole("link", { name: "Mở trang học" }).click();
-  await page.getByRole("link", { name: `Xem bài: ${title}` }).click();
+  await page
+    .getByRole("link", { name: new RegExp(`^(Bắt đầu làm|Làm tiếp|Xem bài): ${title}$`) })
+    .click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
 }
 
 const confirm = (page: Page, name: string) =>
   page.getByRole("dialog").getByRole("button", { name }).click();
+const isMarked = (page: Page) =>
+  expect(page.getByRole("region", { name: "Kết quả" })).toBeVisible();
+/** The button is at the top, and on the last question also at the bottom. */
+const handIn = (page: Page) => page.getByRole("button", { name: "Nộp bài" }).first().click();
 async function submit(page: Page) {
-  await page.getByRole("button", { name: "Nộp bài" }).click();
-  await confirm(page, "Nộp bài");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kết quả");
+  await handIn(page);
+  await confirm(page, "Nộp luôn");
+  await isMarked(page);
 }
 const saved = (page: Page) => expect(page.getByRole("status")).toHaveText("Đã lưu");
 const question = (page: Page) => page.getByRole("region", { name: /^Câu \d/ });
-const next = (page: Page) => page.getByRole("button", { name: "Câu sau" }).click();
+const next = (page: Page) => page.getByRole("button", { name: "Câu tiếp theo" }).click();
 
 test("a child takes a timed exam on a parent's account, and the parent grades it", async ({
   page,
@@ -140,21 +146,21 @@ test("a child takes a timed exam on a parent's account, and the parent grades it
   await page.getByLabel("Câu trả lời").fill("Con mèo nhà em màu vàng.");
 
   // Not saved yet: the last answers go with the submission.
-  await page.getByRole("button", { name: "Nộp bài" }).click();
-  await expect(page.getByRole("dialog")).toContainText("Bạn đã trả lời mọi câu.");
+  await handIn(page);
+  await expect(page.getByRole("dialog")).toContainText("Em đã làm đủ 3 câu.");
   await expect(page.getByRole("dialog")).toContainText("Còn 1 câu đánh dấu xem lại.");
-  await confirm(page, "Nộp bài");
+  await confirm(page, "Nộp luôn");
   await expect(page.getByText("Kết quả sẽ hiện ở đây khi người ra đề công bố.")).toBeVisible();
   await page.goto(attemptPage);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kết quả");
+  await isMarked(page);
 
   await page.getByRole("link", { name: "Về trang phụ huynh" }).click();
-  await page.getByLabel("Mật khẩu").fill("khong-phai-mat-khau");
+  await page.getByLabel("Mật khẩu", { exact: true }).fill("khong-phai-mat-khau");
   await page.getByRole("button", { name: "Về trang phụ huynh" }).click();
   await expect(page.getByRole("alert").filter({ hasText: /./ })).toBeVisible();
-  await page.getByLabel("Mật khẩu").fill(password);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Về trang phụ huynh" }).click();
-  await expect(page).toHaveURL("/dashboard");
+  await expect(page).toHaveURL("/exams");
 
   await page.goto(examPage);
   await page.getByRole("link", { name: "Xem bài làm" }).click();
@@ -168,6 +174,9 @@ test("a child takes a timed exam on a parent's account, and the parent grades it
   await page.getByRole("button", { name: "Lưu điểm" }).last().click();
   await expect(page.getByText("1,75 / 3 điểm")).toBeVisible();
   await expect(page.getByText("Chưa đạt")).toBeVisible();
+  await page.getByLabel("Lời phê của bạn cho con").fill("Mẹ rất vui!");
+  await page.getByRole("button", { name: "Lưu lời phê" }).click();
+  await expect(page.getByText("Đã lưu lời phê.")).toBeVisible();
   await expectNoSidewaysScroll(page);
 
   await page.goto(examPage);
@@ -179,6 +188,7 @@ test("a child takes a timed exam on a parent's account, and the parent grades it
   await page.getByRole("link", { name: "Xem kết quả" }).click();
   await expect(page.getByText("1,75 / 3 điểm")).toBeVisible();
   await expect(page.getByText("Viết thêm nhé!")).toBeVisible();
+  await expect(page.getByText("Mẹ rất vui!")).toBeVisible();
   await expectNoSidewaysScroll(page);
 });
 
@@ -262,7 +272,13 @@ test("an older tab does not overwrite newer answers", async ({ page, context }) 
   await addChild(page, "Minh");
   await publishQuestions(page, [["Trả lời ngắn", "Thủ đô?", "", "", "", "Hà Nội"]]);
   await createExam(page, "Bài ngắn", ["Thủ đô"]);
-  await assignTo(page, "Minh");
+  // With one child, the list of exams can give it at once.
+  await page.goto("/exams");
+  const row = page.getByRole("row", { name: "Bài ngắn" });
+  await row.getByRole("button", { name: "Giao cho con" }).click();
+  await confirm(page, "Giao cho con");
+  await expect(row.getByText("Đã giao cho con")).toBeVisible();
+  await expectNoSidewaysScroll(page);
   await openAssignment(page, "Bài ngắn");
   await page.getByRole("button", { name: "Bắt đầu làm bài" }).click();
   const field = page.getByLabel("Câu trả lời");
@@ -282,7 +298,7 @@ test("an older tab does not overwrite newer answers", async ({ page, context }) 
 
   // The first tab notices when it saves next.
   await field.fill("Vinh");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kết quả");
+  await isMarked(page);
 
   // Only JSON from this site reaches the endpoints.
   const attempt = /attempts\/([0-9a-f-]+)/.exec(page.url())![1];
@@ -315,6 +331,6 @@ test("the exam is handed in by itself when the time is up", async ({ page }) => 
   await page.clock.fastForward("04:30");
   await expect(page.getByText("Còn 1 phút.")).toBeAttached();
   await page.clock.fastForward("00:40");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kết quả");
+  await isMarked(page);
   await expect(page.getByText("1 / 1 điểm").first()).toBeVisible();
 });

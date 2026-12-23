@@ -1,35 +1,60 @@
 @import "tailwindcss";
 @import "katex/dist/katex.min.css";
 
-/* shadcn/ui theme tokens (neutral, with a blue accent). Components use these names, never raw colours. */
+/* Fonts are served by the application, so a build and a page need no other site. */
+@import "@fontsource-variable/nunito/wght.css";
+@import "@fontsource-variable/baloo-2/wght.css";
+@import "@fontsource/patrick-hand/400.css";
+
+/*
+ * The "Góc Làm Bài" design: school blue on squared paper, and a red pen for marks. shadcn/ui token
+ * names; components use these names, never raw colours.
+ */
 :root {
-  --radius: 0.625rem;
-  --background: oklch(0.985 0.004 240);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.43 0.11 245);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.5 0 0);
-  --accent: oklch(0.955 0.02 240);
-  --accent-foreground: oklch(0.3 0.07 245);
-  --destructive: oklch(0.52 0.2 27.325);
-  --success: oklch(0.48 0.12 150);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.8 0.01 240);
-  --ring: oklch(0.55 0.11 245);
+  --radius: 1rem;
+  --background: #f1f9ff;
+  --foreground: #1b2559;
+  --card: #ffffff;
+  --card-foreground: #1b2559;
+  --popover: #ffffff;
+  --popover-foreground: #1b2559;
+  --primary: #3557e0;
+  --primary-foreground: #ffffff;
+  --primary-hover: #2440b3;
+  --primary-shadow: #1c348f;
+  --secondary: #ddf2ff;
+  --secondary-foreground: #1b2559;
+  --muted: #eaf4fd;
+  --muted-foreground: #465277;
+  --accent: #e3ebff;
+  --accent-foreground: #2440b3;
+  --destructive: #b01e27;
+  --success: #0a6257;
+  --success-soft: #eaf6f3;
+  --warning: #ffe999;
+  --warning-foreground: #523400;
+  --sun: #ffd766;
+  --pen: #d02b36;
+  --border: #b0d3ec;
+  --line: #c5e4f7;
+  --input: #6f80ae;
+  --ring: #e0a100;
+  --grid: #cbe9fb;
+  /* The coloured dots before the answers A, B, C, D. */
+  --choice-a: #ffd766;
+  --choice-b: #ffc2b8;
+  --choice-c: #a9ebd2;
+  --choice-d: #bfd3ff;
 }
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --font-sans: "Nunito Variable", "Segoe UI", sans-serif;
+  --font-heading: "Baloo 2 Variable", "Nunito Variable", sans-serif;
+  --font-hand: "Patrick Hand", cursive;
+  --radius-sm: calc(var(--radius) - 8px);
+  --radius-md: var(--radius);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) + 8px);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -38,6 +63,8 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-shadow: var(--primary-shadow);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -46,9 +73,19 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-sun: var(--sun);
+  --color-pen: var(--pen);
   --color-border: var(--border);
+  --color-line: var(--line);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-choice-a: var(--choice-a);
+  --color-choice-b: var(--choice-b);
+  --color-choice-c: var(--choice-c);
+  --color-choice-d: var(--choice-d);
 }
 
 @layer base {
@@ -58,6 +95,23 @@
   body {
     @apply bg-background font-sans text-foreground antialiased;
   }
+  h1,
+  h2 {
+    font-family: var(--font-heading);
+  }
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/* Squared exercise-book paper, behind the pages that children and visitors see. */
+@utility bg-grid-paper {
+  background-color: var(--secondary);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 28px 28px;
 }
 
 /* Structured content of questions, both in the editor and where it is shown. */
@@ -73,7 +127,7 @@
   }
   /* Shown one level lower than in the editor, because the page has its own headings. */
   .rich-text :is(h2, .level-2) {
-    @apply text-lg font-semibold;
+    @apply text-xl font-bold;
   }
   .rich-text :is(h3:not(.level-2), .level-3) {
     @apply font-semibold;

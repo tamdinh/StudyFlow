@@ -48,7 +48,7 @@ export default async function EditFoundQuestionPage({
         >
           {text.back}
         </Link>
-        <h1 className="text-2xl font-semibold">
+        <h1 className="text-3xl font-extrabold">
           {text.editTitle}: {questions.types[body.content.type]}
         </h1>
       </div>

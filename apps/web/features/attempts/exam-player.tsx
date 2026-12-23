@@ -1,6 +1,7 @@
 "use client";
 
 import { isAnswered } from "@studyflow/question-schema";
+import { Timer } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
@@ -87,6 +88,19 @@ function Player({ attemptId, title, deadline, questions, resultPath }: ExamPlaye
   ).length;
   const marked = questions.filter(({ id }) => answers[id]?.markedForReview).length;
   const hasConflict = status === "conflict";
+  const finish = !isTimeUp && !hasConflict && (
+    <ConfirmAction
+      variant="default"
+      tone="dark"
+      label={text.submit}
+      title={text.submitTitle(unanswered, questions.length)}
+      hint={text.submitHint(marked)}
+      confirmLabel={text.submitNow}
+      cancelLabel={text.keepWorking}
+      action={confirmSubmit}
+      returnTo={resultPath}
+    />
+  );
   return (
     <ExamView
       title={title}
@@ -125,19 +139,8 @@ function Player({ attemptId, title, deadline, questions, resultPath }: ExamPlaye
           {isTimeUp && !hasConflict && <Alert>{text.timeUp}</Alert>}
         </>
       }
-      finish={
-        !isTimeUp &&
-        !hasConflict && (
-          <ConfirmAction
-            variant="default"
-            label={text.submit}
-            title={text.submitTitle}
-            hint={text.submitHint(unanswered, marked)}
-            action={confirmSubmit}
-            returnTo={resultPath}
-          />
-        )
-      }
+      finish={finish}
+      lastStep={finish}
     />
   );
 }
@@ -178,8 +181,12 @@ function Countdown({ deadline, onTimeUp }: { deadline: number; onTimeUp: () => v
       <span
         role="timer"
         aria-label={text.timeLeft}
-        className={cn("font-semibold tabular-nums", warning && "text-destructive")}
+        className={cn(
+          "flex items-center gap-2 text-2xl font-bold tabular-nums",
+          warning && "text-destructive",
+        )}
       >
+        <Timer aria-hidden className="size-6" />
         {shown}
       </span>
       <span aria-live="polite" className="sr-only">

@@ -15,6 +15,6 @@ it.each([
   `//example.com/invite/${token}`,
   `/invite/${token}/../../account`,
   "/invite/short",
-])("goes to the dashboard instead of %j", (next) => {
-  expect(pathAfterLogin(next)).toBe("/dashboard");
+])("goes to the start instead of %j", (next) => {
+  expect(pathAfterLogin(next)).toBe("/start");
 });

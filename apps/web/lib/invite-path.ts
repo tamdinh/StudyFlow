@@ -9,5 +9,5 @@ export const invitePath = (token: string) => `/invite/${token}`;
  */
 export function pathAfterLogin(next: unknown): string {
   const token = typeof next === "string" ? next.replace(/^\/invite\//, "") : "";
-  return isInviteToken(token) && next === invitePath(token) ? invitePath(token) : "/dashboard";
+  return isInviteToken(token) && next === invitePath(token) ? invitePath(token) : "/start";
 }

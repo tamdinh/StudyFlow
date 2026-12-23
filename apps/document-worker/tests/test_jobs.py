@@ -178,3 +178,20 @@ def test_no_exam_unless_the_owner_asked_for_one(database, owner):
     assert jobs.finish(database, jobs.claim(database), replace(RESULT, exam=ExtractedExam(title="Đề số 1")))
     assert exam_of(database, import_id) is None
     assert database.execute("select count(*) from exams where created_by = %s", (owner,)).fetchone() == (0,)
+
+
+def test_what_the_owner_typed_wins_over_the_document(database, owner):
+    import_id = queue(database, owner, 1900)
+    ask_for_exam(database, import_id)
+    database.execute(
+        """
+        update document_imports
+        set details = details || '{"examTitle": "Ôn cuối tuần", "durationMinutes": 25}'::jsonb
+        where id = %s
+        """,
+        (import_id,),
+    )
+    stated = ExtractedExam(title="Đề số 1", duration_minutes=40)
+    assert jobs.finish(database, jobs.claim(database), replace(RESULT, exam=stated))
+    title, _, mode, minutes, *_ = exam_of(database, import_id)
+    assert (title, mode, minutes) == ("Ôn cuối tuần", "timed", 25)

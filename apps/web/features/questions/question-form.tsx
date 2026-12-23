@@ -172,7 +172,7 @@ export function QuestionForm({
     >
       <div className="grid items-start gap-8 @4xl:grid-cols-[1fr_20rem]">
         <section aria-labelledby={contentId} className="flex min-w-0 flex-col gap-5">
-          <h2 id={contentId} className="text-lg font-semibold">
+          <h2 id={contentId} className="text-xl font-bold">
             {text.content}
           </h2>
           <RichTextTools imagesAllowed={imagesAllowed}>
@@ -212,7 +212,7 @@ export function QuestionForm({
           aria-labelledby={detailsId}
           className="flex flex-col gap-4 rounded-lg border bg-card p-5"
         >
-          <h2 id={detailsId} className="text-lg font-semibold">
+          <h2 id={detailsId} className="text-xl font-bold">
             {text.details}
           </h2>
           <Classification details={details} curriculum={curriculum} onChange={changeDetails} />

@@ -22,7 +22,7 @@ export default async function EditQuestionPage({
   const { subjectId, gradeId, curriculumId, topicId, subtopicId } = question;
   return (
     <>
-      <h1 className="text-2xl font-semibold">
+      <h1 className="text-3xl font-extrabold">
         {text.editTitle}: {text.types[question.type]}
       </h1>
       <QuestionForm

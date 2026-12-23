@@ -66,7 +66,7 @@ export async function createImport(
   db: Database,
   storage: Storage,
   claims: UserClaims,
-  { fileName, details, createExam }: ImportRequest,
+  { fileName, details, createExam, examTitle, durationMinutes }: ImportRequest,
   bytes: Uint8Array<ArrayBuffer>,
 ): Promise<{ id: string } | { error: UploadError }> {
   if (bytes.byteLength > MAX_DOCUMENT_BYTES) return { error: "size" };
@@ -89,7 +89,8 @@ export async function createImport(
         fileType,
         byteSize: bytes.byteLength,
         storageKey,
-        details,
+        // With what the owner said about the exam, which the worker reads when it makes it.
+        details: { ...details, examTitle, durationMinutes },
         createExam,
       });
       return true;
@@ -139,6 +140,7 @@ const summaryColumns = {
   pending: countOf("pending"),
   approved: countOf("approved"),
   rejected: countOf("rejected"),
+  examId: documentImports.examId,
 };
 export type ImportSummary = {
   id: string;
@@ -148,6 +150,8 @@ export type ImportSummary = {
   pending: number;
   approved: number;
   rejected: number;
+  /** The draft exam that was made of it. */
+  examId: string | null;
 };
 
 /** The user's documents, newest first. */
@@ -396,6 +400,8 @@ export type ExamSource = {
   stated: ExtractedExam;
   /** Questions of the document that wait for a decision. */
   pending: number;
+  /** What the owner said about the exam when uploading, so the document need not state it. */
+  given: ("title" | "durationMinutes")[];
 };
 
 /** The document that a draft exam was made of. */
@@ -411,11 +417,22 @@ export async function getExamSource(
         fileName: documentImports.fileName,
         stated: documentImports.examInfo,
         pending: countOf("pending"),
+        details: documentImports.details,
       })
       .from(documentImports)
       .where(eq(documentImports.examId, examId)),
   );
-  return source ? { ...source, stated: extractedExamSchema.parse(source.stated) } : null;
+  if (!source) return null;
+  const { details, ...rest } = source;
+  const own = details as { examTitle?: string; durationMinutes?: number };
+  return {
+    ...rest,
+    stated: extractedExamSchema.parse(source.stated),
+    given: [
+      ...(own.examTitle ? ["title" as const] : []),
+      ...(own.durationMinutes ? ["durationMinutes" as const] : []),
+    ],
+  };
 }
 
 /** Rejecting changes nothing else, so it can be taken back. */

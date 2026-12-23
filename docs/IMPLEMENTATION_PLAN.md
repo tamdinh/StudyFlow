@@ -114,3 +114,17 @@ Not built:
 - Without OpenAI: reading passages as one question with parts, and in photos all formulas except simple
   fractions. "÷" is often read as "+" there. In PDF files, fractions, roots and lines above letters work.
 - Formulas made with MathType in Word files.
+
+## The "Góc Làm Bài" design
+
+The screens follow the design the product owner made: its colours and type, the list of exams with what
+each one waits for, the results of the children, one question at a time when an imported document is
+checked, a mark out of 10 and the parent's words on a marked paper.
+
+In the design but not built, because each needs data or behaviour that the application does not have:
+
+- Children who sign in with a user name that a parent chose.
+- Photographing with the edges of the page found automatically, cutting the picture of a question by
+  hand, HEIC files, and a separate file of answers.
+- Adding a question by hand while checking a document.
+- An administrator's page that approves and locks accounts.
