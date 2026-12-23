@@ -4,6 +4,7 @@ import { aiProviders, appSettings, auditLog } from "@studyflow/database/schema";
 import type { UserClaims } from "@studyflow/validation/user-claims";
 import { eq, sql } from "drizzle-orm";
 import type { AiChoice, AiProviderId, AiProviderInput } from "@/lib/ai-providers";
+import { readSecret, storeSecret } from "./vault";
 
 /*
  * Which language model the document worker uses. A key goes into Supabase Vault and is never sent to
@@ -42,29 +43,6 @@ const hintOf = (key: string) => (key.length >= 12 ? key.slice(-4) : null);
 
 const findProvider = async (tx: Database | UserTransaction, provider: AiProviderId) =>
   (await tx.select().from(aiProviders).where(eq(aiProviders.provider, provider)))[0];
-
-const readSecret = async (tx: Database | UserTransaction, id: string) => {
-  const [row] = await tx.execute<{ key: string | null }>(
-    sql`select decrypted_secret as key from vault.decrypted_secrets where id = ${id}`,
-  );
-  return row?.key ?? null;
-};
-
-/** Returns the secret's id. */
-async function storeSecret(tx: UserTransaction, id: string | null, key: string): Promise<string> {
-  try {
-    if (id) {
-      await tx.execute(sql`select vault.update_secret(${id}::uuid, ${key})`);
-      return id;
-    }
-    const [row] = await tx.execute<{ id: string }>(sql`select vault.create_secret(${key}) as id`);
-    return row!.id;
-  } catch (error) {
-    // A failed query's message lists its values, and this one must not reach a log.
-    const cause = error instanceof Error ? error.cause : undefined;
-    throw new Error("Could not store the key in Supabase Vault", { cause });
-  }
-}
 
 /**
  * The key to use with what was entered: the typed one, or else the stored one. The stored key stays

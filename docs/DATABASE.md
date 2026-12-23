@@ -29,6 +29,7 @@ PostgreSQL 17 on Supabase, accessed with Drizzle ORM.
 | `student_sessions`                                       | Logins that a parent handed to a child. Never changed or deleted by users      |
 | `app_settings`                                           | One row: registration and the AI choice. Server only                           |
 | `ai_providers`                                           | Model, address and Vault id of the key, for each AI provider. Server only      |
+| `backup_settings`, `backup_runs`                         | Where and when to back up, and the queue and history of backups. Server only   |
 | `audit_log`                                              | Who changed which columns of the tables above. Nobody can read it by API       |
 
 Triggers do what must happen whoever writes:
@@ -126,4 +127,6 @@ Use a separate Supabase project for each environment. `pnpm db:migrate` applies 
 Use the session pooler or the direct connection for migrations, and the transaction pooler for the
 application.
 
-Backups and a restore test are not set up yet. They have to be in place before real student data is.
+Backups are set up on the admin page: see `docs/BACKUPS.md`. They have to be running, and a restore tried,
+before real student data is in the database. A new table is in them without doing anything, unless it
+has a sequence or must stay out (`LEFT_OUT` in the worker's `backup.py`).

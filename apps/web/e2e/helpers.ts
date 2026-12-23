@@ -1,8 +1,26 @@
+import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { promisify } from "node:util";
 import { expect, type Page } from "@playwright/test";
 
 // The local Supabase stack's mail catcher.
 const mailpit = "http://127.0.0.1:54324/api/v1";
+
+const root = join(import.meta.dirname, "../../..");
+
+/**
+ * Reads all documents and makes all backups that are waiting, without AI. The worker itself is tested
+ * in Python.
+ */
+export async function runWorker() {
+  if (existsSync(join(root, ".env"))) process.loadEnvFile(join(root, ".env"));
+  await promisify(execFile)(process.env.PYTHON ?? "python3", ["-m", "document_worker", "--once"], {
+    cwd: join(root, "apps/document-worker/src"),
+    env: { ...process.env, AI_PROVIDER: "", OPENAI_API_KEY: "" },
+  });
+}
 
 export const password = "mat-khau-thu-nghiem";
 export const newEmail = () => `e2e-${randomUUID()}@example.com`;

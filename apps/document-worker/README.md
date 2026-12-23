@@ -36,6 +36,11 @@ set -a; source ../../.env; set +a
 cd src && python -m document_worker      # --once stops when no document is waiting
 ```
 
+## Backups
+
+The same worker makes the backups that the admin page asks for or schedules, and needs `gpg` for that.
+`python -m document_worker.restore` puts one back: see `docs/BACKUPS.md`.
+
 ## Check it
 
 From this folder. None of the tests calls an AI provider or costs anything.

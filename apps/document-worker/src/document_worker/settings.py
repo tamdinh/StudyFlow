@@ -23,6 +23,7 @@ class StorageSettings:
     bucket: str
     access_key_id: str
     secret_access_key: str
+    region: str = "auto"
 
 
 @dataclass(frozen=True)

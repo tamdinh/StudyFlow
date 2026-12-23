@@ -1,24 +1,13 @@
-import { execFile } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import { expect, test, type Page } from "@playwright/test";
-import { expectNoSidewaysScroll, register } from "./helpers";
+import { expectNoSidewaysScroll, register, runWorker } from "./helpers";
 
 const root = join(import.meta.dirname, "../../..");
 const worker = join(root, "apps/document-worker");
 const exam = join(worker, "tests/fixtures/exam.pdf");
 
 const confirmed = "Xác nhận câu này đã đúng";
-
-/** Reads all documents that are waiting, without AI. The worker itself is tested in Python. */
-async function runWorker() {
-  if (existsSync(join(root, ".env"))) process.loadEnvFile(join(root, ".env"));
-  await promisify(execFile)(process.env.PYTHON ?? "python3", ["-m", "document_worker", "--once"], {
-    cwd: join(worker, "src"),
-    env: { ...process.env, AI_PROVIDER: "", OPENAI_API_KEY: "" },
-  });
-}
 
 async function upload(
   page: Page,

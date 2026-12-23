@@ -4,7 +4,7 @@
 FROM ubuntu:24.04 AS base
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
-    ca-certificates python3 python3-venv tesseract-ocr tesseract-ocr-vie \
+    ca-certificates gpg gpg-agent python3 python3-venv tesseract-ocr tesseract-ocr-vie \
   && rm -rf /var/lib/apt/lists/*
 ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 

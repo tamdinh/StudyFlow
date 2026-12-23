@@ -241,20 +241,9 @@ version before it. To remove a column, stop using it in one release and drop it 
 
 ## Backups
 
-- **Pro plan:** Supabase makes a backup every day and keeps seven days.
-- **Free plan:** there are no automatic backups to rely on, and the project pauses after a week with
-  little activity. Do not keep real student data on it without your own backups.
-
-To make one yourself, with Docker running and the session pooler string in `BACKUP_URL`:
-
-```bash
-pnpm supabase db dump --db-url "$BACKUP_URL" -f schema.sql
-pnpm supabase db dump --db-url "$BACKUP_URL" --data-only --use-copy -f data.sql
-```
-
-The data file contains personal data and password hashes. Store it encrypted, and never in Git. The
-dump was tested locally, but **a restore has not been tested**. Restore into a separate project
-before real students use the platform, and repeat that from time to time.
+Set them up on the admin page before real students use the platform: see `docs/BACKUPS.md`. The worker
+makes them, so it has to be running. Supabase's Pro plan also makes a daily backup of the database and
+keeps seven days; the Free plan has none to rely on, and neither covers the files in R2.
 
 ## When something is wrong
 
