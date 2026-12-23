@@ -4,9 +4,6 @@ import { authenticatedRole, authUid } from "drizzle-orm/supabase";
 import { primaryId, timestamps } from "./columns.ts";
 import { managedStudentIds, profiles, studentProfiles } from "./identity.ts";
 
-/** True once a parent has handed the device to a child. Policies use it to hide the parent's data. */
-export const inStudentMode = sql`(select app_private.in_student_mode())`;
-
 /**
  * Logins that a parent has handed to a child who has none. A row locks that one login (Supabase's
  * `session_id`) for good: nobody can delete it, and the parent gets out by entering their password,
@@ -39,12 +36,3 @@ export const studentSessions = pgTable(
     }),
   ],
 );
-
-/** For tables that a child must not reach from a parent's login, whatever other policies allow. */
-export const hiddenInStudentMode = (tableName: string) =>
-  pgPolicy(`${tableName}_not_in_student_mode`, {
-    as: "restrictive",
-    for: "all",
-    to: authenticatedRole,
-    using: sql`not ${inStudentMode}`,
-  });

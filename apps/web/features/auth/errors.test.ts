@@ -10,6 +10,7 @@ it.each([
   // Both as answered by Supabase Auth 2.199.
   [{ ...failure, message: "Error sending confirmation email" }, auth.errors.emailNotSent],
   [{ ...failure, message: "Database error saving new user" }, auth.errors.serverError],
+  [{ code: "reauthentication_needed", status: 400 }, auth.errors.loginAgain],
   // No answer at all.
   [{ status: 0, message: "Failed to fetch" }, form.requestFailed],
 ])("explains %j", (error, message) => {

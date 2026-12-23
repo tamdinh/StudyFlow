@@ -54,7 +54,9 @@ passwords and Dokploy services.
    - In URL Configuration, set the **Site URL** to `https://<domain>`, and add
      `https://<domain>/auth/callback/*` to the **Redirect URLs**. Without them, links in emails lead to
      the wrong place.
-   - In the Email provider's settings, keep **Confirm email** on and set the minimum password length to 8.
+   - In the Email provider's settings, keep **Confirm email** on, set the minimum password length to 8 and
+     turn on **Secure password change**, so that a login older than a day cannot set a new password without
+     signing in again.
    - Set up **custom SMTP** with an email service. Supabase's built-in one sends only to members of your
      Supabase organization, two emails an hour, so nobody else can register or reset a password. See
      [Supabase's guide](https://supabase.com/docs/guides/auth/auth-smtp).

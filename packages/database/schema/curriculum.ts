@@ -3,6 +3,7 @@ import { check, index, pgPolicy, pgTable, smallint, text, unique, uuid } from "d
 import { authenticatedRole, authUid } from "drizzle-orm/supabase";
 import { isTrimmed, primaryId, timestamps } from "./columns.ts";
 import { profiles } from "./identity.ts";
+import { unchangeableInStudentMode } from "./student-mode-policies.ts";
 
 /**
  * Subject and grade -> curriculum -> topic -> subtopic. Rows without an owner are shared: migrations
@@ -44,6 +45,7 @@ export const subjects = pgTable(
       to: authenticatedRole,
       using: sql`${table.ownerId} = ${authUid}`,
     }),
+    ...unchangeableInStudentMode("subjects"),
   ],
 );
 
@@ -106,6 +108,7 @@ export const curricula = pgTable(
       to: authenticatedRole,
       using: sql`${table.ownerId} = ${authUid}`,
     }),
+    ...unchangeableInStudentMode("curricula"),
   ],
 );
 
@@ -148,6 +151,7 @@ export const topics = pgTable(
       to: authenticatedRole,
       using: sql`${table.curriculumId} in ${ownCurriculumIds}`,
     }),
+    ...unchangeableInStudentMode("topics"),
   ],
 );
 
@@ -189,5 +193,6 @@ export const subtopics = pgTable(
       to: authenticatedRole,
       using: sql`${table.topicId} in ${ownTopicIds}`,
     }),
+    ...unchangeableInStudentMode("subtopics"),
   ],
 );

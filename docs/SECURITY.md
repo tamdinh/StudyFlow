@@ -32,8 +32,8 @@ allows it.
   subjects, curricula and pictures.
 - **Student mode.** A parent hands their login to a child, by a button or by starting an exam. That login
   then opens only the child's pages, and RLS hides questions, answer keys and exam contents from it, also
-  through Supabase's API. Nothing can undo it for that login: getting out means entering the password,
-  which makes a new one.
+  through Supabase's API, and lets that login change nothing about the family or the account. Nothing can
+  undo it for that login: getting out means entering the password, which makes a new one.
 - **Exams.** Only the student can start, answer and submit an attempt: their own login, or a parent's in
   student mode. The server decides times, scores and attempts. Browsers have no right to write attempts,
   answers, results or grades, and no right at all to read an attempt's answer keys.
@@ -88,7 +88,8 @@ allows it.
   mode. Pages under `/learn/<student>` start with `requireLearner()`. A handler that uses
   `getCurrentUser()` has to look at `studentMode` itself.
 - A table with something that a child must not see needs a restrictive policy with
-  `app_private.in_student_mode()`.
+  `app_private.in_student_mode()`. So does every table that a signed-in user can write: see
+  `packages/database/schema/student-mode-policies.ts`. A test fails without it.
 - Every table needs a restrictive policy with `app_private.is_locked()`. A test fails without it.
 - Never grant access because of a role: anyone can register as a parent.
 - Nothing a client sends is trusted for scores, times, ownership or roles.
@@ -97,14 +98,14 @@ allows it.
 
 ## Not in place yet
 
-| Gap                                                                                                                     | When                                      |
-| ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| In student mode, someone with developer tools can still reach a parent's other data and password through Supabase's API | Before launch                             |
-| A password saved in the browser opens the parent's pages                                                                | Tell parents; the browser decides         |
-| Email service, see DEPLOYMENT.md                                                                                        | Before others register                    |
-| Pictures uploaded but never used in a question stay stored                                                              | When storage use matters                  |
-| Rate limits on uploading pictures                                                                                       | Before many people use it                 |
-| A limit on the cost of AI for all users together. Registration is open, and each account may import 20 documents a day  | Set a budget at the provider with the key |
-| A virus scan of imported documents. Only their owner can download them                                                  | When documents are shared                 |
-| Content-Security-Policy                                                                                                 | Before launch; needs the editors first    |
-| Database backups and a restore test                                                                                     | Before real student data                  |
+| Gap                                                                                                                      | When                                      |
+| ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
+| In student mode the login is still the parent's: with developer tools a child can read family data and use Supabase Auth | Before launch: a login of the child's own |
+| A password saved in the browser opens the parent's pages                                                                 | Tell parents; the browser decides         |
+| Email service, see DEPLOYMENT.md                                                                                         | Before others register                    |
+| Pictures uploaded but never used in a question stay stored                                                               | When storage use matters                  |
+| Rate limits on uploading pictures                                                                                        | Before many people use it                 |
+| A limit on the cost of AI for all users together. Registration is open, and each account may import 20 documents a day   | Set a budget at the provider with the key |
+| A virus scan of imported documents. Only their owner can download them                                                   | When documents are shared                 |
+| Content-Security-Policy                                                                                                  | Before launch; needs the editors first    |
+| Database backups and a restore test                                                                                      | Before real student data                  |
