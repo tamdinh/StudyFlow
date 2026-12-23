@@ -17,18 +17,10 @@ export const studentSchema = z.object({
 });
 export type StudentInput = z.infer<typeof studentSchema>;
 
-export const adultAccountSchema = z.object({
-  displayName: displayNameSchema,
-  // In this order: the database accepts only one spelling of "both".
-  roles: z
-    .array(z.enum(["parent", "teacher"]))
-    .min(1, validation.role)
-    .transform((roles) => (["parent", "teacher"] as const).filter((role) => roles.includes(role))),
-});
+export const adultAccountSchema = z.object({ displayName: displayNameSchema });
 export type AdultAccountInput = z.infer<typeof adultAccountSchema>;
 
-export const groupSchema = z.object({ name: displayNameSchema });
-export type GroupInput = z.infer<typeof groupSchema>;
+export const nameSchema = z.object({ name: displayNameSchema });
 
 /** What a Server Action reports back to its form. */
 export type ActionResult = { ok: true } | { ok: false; error: string };

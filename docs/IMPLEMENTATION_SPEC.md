@@ -7,13 +7,20 @@
 **Target:** Family and friends  
 **Development model:** Solo developer + AI Coding Agents
 
+> **Scope change, 2026-12-22.** The MVP is for parents who help their own children study and revise.
+> Teachers are out of scope: no teacher role, no teacher-student relationships, no learning groups and no
+> invitations from teachers. Where this document still gives something to a teacher, such as writing
+> questions, building exams or grading, a parent does it. Where it describes something that only teachers
+> need, it does not apply. The next priority is importing exams from PDF files and pictures accurately.
+> This note wins over the rest of the document.
+
 ---
 
 # 1. PRODUCT OVERVIEW
 
 ## 1.1. Product vision
 
-Build a web-based online examination and learning platform that allows parents and teachers to create, manage, assign, and evaluate online tests for students.
+Build a web-based online examination and learning platform that allows parents to create, manage, assign, and evaluate online tests for their children.
 
 The platform must support both manually authored questions and AI-assisted question extraction from uploaded documents.
 
@@ -25,12 +32,9 @@ The MVP is intended for a small group of family members and friends. The archite
 
 Initial roles:
 
-- **Parent:** Manage children, assign exercises, monitor progress, view reports.
-- **Teacher:** Create questions, build exams, manage assignments, grade submissions.
+- **Parent:** Manage children, create questions, build exams, assign and grade them, monitor progress.
 - **Student:** Take exams, practice questions, view results and learning history.
 - **Platform Admin:** Manage platform-level configuration and users.
-
-A user may have multiple roles. A parent may also be a teacher.
 
 ## 1.3. Initial subjects
 
@@ -57,11 +61,10 @@ The system must support additional subjects, grades, curricula, and topics witho
 Implement:
 
 - User registration and login.
-- Parent/teacher account profiles.
+- Parent account profiles.
 - Student profiles.
 - Parent-child relationships.
-- Teacher-student relationships.
-- Invitations to join a family or learning group.
+- Invitations to join a family.
 - Role-based access control.
 - User profile management.
 

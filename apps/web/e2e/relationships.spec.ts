@@ -51,53 +51,6 @@ test("a second parent joins the family through a link that works once", async ({
   await context.close();
 });
 
-test("a teacher invites a child into a group, and the parent can end it", async ({
-  page,
-  browser,
-}) => {
-  await register(page, "Giáo viên", "Cô Hoa");
-  await page.getByRole("link", { name: "Giảng dạy", exact: true }).click();
-  await page.getByLabel("Tên nhóm mới").fill("Toán 5");
-  await page.getByRole("button", { name: "Tạo nhóm" }).click();
-  const group = page.getByRole("region", { name: "Toán 5" });
-  await expect(group.getByText("Nhóm chưa có học sinh.")).toBeVisible();
-  const link = await invite(page, "Tạo liên kết mời vào nhóm");
-  await expectNoSidewaysScroll(page);
-
-  const context = await browser.newContext();
-  const parent = await context.newPage();
-  await register(parent, "Phụ huynh", "Lan");
-  await addChild(parent, "An");
-  await addChild(parent, "Bình");
-  await parent.goto(link);
-  await expect(parent.getByText("Cô Hoa mời học sinh vào nhóm Toán 5.")).toBeVisible();
-  await parent.getByLabel("Chọn học sinh").selectOption("Bình");
-  await parent.getByRole("button", { name: "Chấp nhận lời mời" }).click();
-  await expect(heading(parent)).toHaveText("Xin chào, Lan");
-
-  await page.reload();
-  await expect(page.getByRole("listitem", { name: "Bình" })).toBeVisible();
-  await expect(group.getByRole("listitem")).toContainText("Bình");
-  await expect(page.getByText("An", { exact: true })).toHaveCount(0);
-
-  await group.getByRole("button", { name: "Bỏ khỏi nhóm" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Bỏ khỏi nhóm" }).click();
-  await expect(group.getByText("Nhóm chưa có học sinh.")).toBeVisible();
-  await group.getByRole("button", { name: "Thêm", exact: true }).click();
-  await expect(group.getByRole("listitem")).toContainText("Bình");
-
-  await parent
-    .getByRole("listitem", { name: "Bình" })
-    .getByRole("link", { name: "Sửa hồ sơ" })
-    .click();
-  await parent.getByRole("button", { name: "Ngừng liên kết" }).click();
-  await parent.getByRole("dialog").getByRole("button", { name: "Ngừng liên kết" }).click();
-  await expect(parent.getByText("Chưa có giáo viên nào xem được hồ sơ này.")).toBeVisible();
-  await page.reload();
-  await expect(page.getByText("Chưa có học sinh nào")).toBeVisible();
-  await context.close();
-});
-
 test("a student with a login joins and leaves a family", async ({ page, browser }) => {
   await register(page, "Phụ huynh", "Lan");
   await addChild(page, "An");

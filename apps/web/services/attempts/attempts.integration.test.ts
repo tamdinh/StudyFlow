@@ -13,6 +13,7 @@ import {
   questions,
   questionVersions,
   studentSessions,
+  teacherStudentRelationships,
 } from "@studyflow/database/schema";
 import { emptyBody, richTextFromPlain, type QuestionBody } from "@studyflow/question-schema";
 import type { UserClaims } from "@studyflow/validation/user-claims";
@@ -33,7 +34,6 @@ import { getQuestionImageLink } from "@/services/files";
 import type { Storage } from "@/services/files/storage";
 import { gradeByTeacher } from "@/services/grading";
 import { deleteAccount } from "@/services/identity";
-import { acceptInvitation, createInvitation } from "@/services/invitations";
 import {
   createQuestion,
   listPublishedQuestions,
@@ -42,7 +42,6 @@ import {
 } from "@/services/questions";
 import { enterStudentMode, getStudentMode } from "@/services/student-mode";
 import { createFamilyStudent } from "@/services/students";
-import { endTeaching } from "@/services/teaching";
 import { localDatabaseUrl } from "../../../../packages/database/test/local-database.ts";
 import {
   getOpenAttempt,
@@ -182,7 +181,7 @@ const answer = (questionId: string, value = true, sequence = 1): AnswerSave => (
 const minutes = (count: number, from = new Date()) => new Date(from.getTime() + count * 60_000);
 
 beforeAll(async () => {
-  const { subjects, grades } = await getCurriculumTree(db, await register("teacher"));
+  const { subjects, grades } = await getCurriculumTree(db, await register("parent"));
   place = { subjectId: subjects[0]!.id, gradeId: grades[0]!.id };
 });
 
@@ -241,7 +240,7 @@ describe("student mode", () => {
 
 describe("exams", () => {
   it("accepts only the author's own published questions", async () => {
-    const [author, other] = [await register("teacher"), await register("teacher")];
+    const [author, other] = [await register("parent"), await register("parent")];
     const own = await publishedQuestion(author);
     const foreign = await publishedQuestion(other);
     const draft = (await createQuestion(db, author, questionInput(trueFalse())))!;
@@ -262,7 +261,7 @@ describe("exams", () => {
   });
 
   it("is not published empty", async () => {
-    const author = await register("teacher");
+    const author = await register("parent");
     const saved = (await saveExam(db, author, null, examInput([]))) as { id: string };
     expect(await publishExam(db, author, saved.id)).toBeInstanceOf(Array);
     expect((await getExam(db, author, saved.id))?.status).toBe("draft");
@@ -270,7 +269,7 @@ describe("exams", () => {
 
   it("is given only to the author's own students, and not deleted then", async () => {
     const { parent, studentId, examId, assignmentId } = await assigned();
-    const stranger = await register("teacher");
+    const stranger = await register("parent");
     const theirs = await publishedExam(stranger, [await publishedQuestion(stranger)]);
     const give = (user: UserClaims, exam: string) =>
       assignExam(db, user, exam, { studentIds: [studentId], dueAt: null, maxAttempts: null });
@@ -307,7 +306,7 @@ describe("taking an exam", () => {
     expect(new Set(results.map((result) => JSON.stringify(result))).size).toBe(1);
     expect(results[0]).toHaveProperty("attemptId");
     // The parent's own login only looks. A stranger does not even see it.
-    for (const user of [parent, await register("teacher")]) {
+    for (const user of [parent, await register("parent")]) {
       expect(await startAttempt(db, user, assignmentId)).toEqual({ refused: "notFound" });
     }
   });
@@ -442,12 +441,12 @@ describe("taking an exam", () => {
     const { id, ids } = await start(child, assignmentId);
     const sibling = newLogin(parent);
     await enterStudentMode(db, sibling, await addChild(parent, "Bình"));
-    for (const user of [parent, sibling, await register("teacher")]) {
+    for (const user of [parent, sibling, await register("parent")]) {
       expect(await getOpenAttempt(db, user, id)).toBeNull();
       expect(await saveAnswers(db, user, id, [answer(ids[0]!)])).toBe("notFound");
       expect(await submitAttempt(db, user, id, [])).toBe("notFound");
     }
-    await withUserContext(db, await register("teacher"), async (tx) => {
+    await withUserContext(db, await register("parent"), async (tx) => {
       for (const table of [
         examAttempts,
         examAnswers,
@@ -524,7 +523,7 @@ describe("pictures", () => {
     expect(await see(child)).toEqual([true, false]);
     await submitAttempt(db, child, id, []);
     expect(await see(child)).toEqual([true, true]);
-    expect(await see(await register("teacher"))).toEqual([false, false]);
+    expect(await see(await register("parent"))).toEqual([false, false]);
   });
 });
 
@@ -571,7 +570,7 @@ describe("results", () => {
     const grade = (user: UserClaims, score: number) =>
       gradeByTeacher(db, user, record, { score, comment: "Tốt" });
     expect(await grade(child, 2)).toBe(false);
-    expect(await grade(await register("teacher"), 2)).toBe(false);
+    expect(await grade(await register("parent"), 2)).toBe(false);
     expect(await grade(parent, 2.5)).toBe(false);
     expect(await grade(parent, 1.5)).toBe(true);
     expect(await getReview(db, child, id, "student")).toMatchObject({
@@ -580,36 +579,27 @@ describe("results", () => {
     });
   });
 
-  it("belong to the teacher while they teach, and go with their account", async () => {
+  it("are closed to a teacher, also one linked before the platform was for families only", async () => {
     const parent = await register("parent");
-    const studentId = await addChild(parent);
+    const childId = await addChild(parent);
     const teacher = await register("teacher");
-    const token = await createInvitation(db, teacher, { kind: "teacher", groupId: null });
-    expect(await acceptInvitation(db, parent, token, studentId)).toBe("accepted");
     const examId = await publishedExam(teacher, [await publishedQuestion(teacher)]);
-    await assignExam(db, teacher, examId, {
-      studentIds: [studentId],
-      dueAt: null,
-      maxAttempts: null,
-    });
-    const child = newLogin(parent);
-    await enterStudentMode(db, child, studentId);
-    const [assignment] = await listStudentAssignments(db, child, studentId);
-    const { id } = await start(child, assignment!.id);
-    await submitAttempt(db, child, id, []);
-    expect(await getReview(db, teacher, id, "author")).not.toBeNull();
-    expect(await listExamAssignments(db, teacher, examId)).toHaveLength(1);
-    // The parent sees the result, but it is not theirs to grade.
-    expect(await getReview(db, parent, id, "student")).not.toBeNull();
-    expect(await getReview(db, parent, id, "author")).toBeNull();
+    const assignment = { studentIds: [childId], dueAt: null, maxAttempts: null };
+    await db
+      .insert(teacherStudentRelationships)
+      .values({ teacherId: teacher.sub, studentId: childId });
+    await expect(assignExam(db, teacher, examId, assignment)).rejects.toThrow();
 
-    await endTeaching(db, parent, teacher.sub, studentId);
+    // What such a teacher assigned back then still works for the child.
+    await db.insert(examAssignments).values({ examId, studentId: childId, createdBy: teacher.sub });
+    const child = newLogin(parent);
+    await enterStudentMode(db, child, childId);
+    const [assigned] = await listStudentAssignments(db, child, childId);
+    const { id } = await start(child, assigned!.id);
+    await submitAttempt(db, child, id, []);
+    expect(await getReview(db, parent, id, "student")).not.toBeNull();
     expect(await getReview(db, teacher, id, "author")).toBeNull();
     expect(await listExamAssignments(db, teacher, examId)).toEqual([]);
-    expect(await getReview(db, parent, id, "student")).not.toBeNull();
-
-    await deleteAccount(db, teacher);
-    expect(await db.select().from(examAttempts).where(eq(examAttempts.id, id))).toEqual([]);
   });
 
   it("are deleted with the family's account", async () => {

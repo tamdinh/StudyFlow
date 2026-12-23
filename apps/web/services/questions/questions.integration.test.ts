@@ -49,7 +49,7 @@ import {
 const { db, close } = createDatabase(localDatabaseUrl(), { maxConnections: 5 });
 const users: string[] = [];
 
-async function register(role = "teacher"): Promise<UserClaims> {
+async function register(role = "parent"): Promise<UserClaims> {
   const id = randomUUID();
   users.push(id);
   await db.execute(sql`
@@ -114,38 +114,38 @@ afterAll(async () => {
 
 describe("the life of a question", () => {
   it("keeps every published version as it was", async () => {
-    const teacher = await register();
-    const id = (await createQuestion(db, teacher, input(trueFalse("Một"))))!;
-    expect(await getQuestion(db, teacher, id)).toMatchObject({ status: "draft", version: 1 });
+    const author = await register();
+    const id = (await createQuestion(db, author, input(trueFalse("Một"))))!;
+    expect(await getQuestion(db, author, id)).toMatchObject({ status: "draft", version: 1 });
 
     // A draft changes in place.
-    expect(await updateQuestion(db, teacher, id, input(trueFalse("Hai")))).toBe(true);
-    expect((await getQuestion(db, teacher, id))?.versions).toHaveLength(1);
-    expect(await publishQuestion(db, teacher, id)).toBe("published");
+    expect(await updateQuestion(db, author, id, input(trueFalse("Hai")))).toBe(true);
+    expect((await getQuestion(db, author, id))?.versions).toHaveLength(1);
+    expect(await publishQuestion(db, author, id)).toBe("published");
 
     // Changing only the details makes no new version. Changing the content does.
-    await updateQuestion(db, teacher, id, input(trueFalse("Hai"), { difficulty: "hard" }));
-    expect(await getQuestion(db, teacher, id)).toMatchObject({
+    await updateQuestion(db, author, id, input(trueFalse("Hai"), { difficulty: "hard" }));
+    expect(await getQuestion(db, author, id)).toMatchObject({
       difficulty: "hard",
       latestVersion: 1,
     });
-    await updateQuestion(db, teacher, id, input(trueFalse("Ba")));
-    expect(await getQuestion(db, teacher, id)).toMatchObject({
+    await updateQuestion(db, author, id, input(trueFalse("Ba")));
+    expect(await getQuestion(db, author, id)).toMatchObject({
       status: "published",
       latestVersion: 2,
       publishedVersion: 1,
     });
-    expect(await search(teacher, { q: "ba" })).toEqual(["Ba"]);
-    expect((await getQuestion(db, teacher, id, 1))?.body).toEqual(trueFalse("Hai"));
+    expect(await search(author, { q: "ba" })).toEqual(["Ba"]);
+    expect((await getQuestion(db, author, id, 1))?.body).toEqual(trueFalse("Hai"));
 
-    expect(await discardDraft(db, teacher, id)).toBe(true);
-    expect(await discardDraft(db, teacher, id)).toBe(false);
-    expect(await getQuestion(db, teacher, id)).toMatchObject({ latestVersion: 1 });
-    expect(await search(teacher, { q: "hai" })).toEqual(["Hai"]);
+    expect(await discardDraft(db, author, id)).toBe(true);
+    expect(await discardDraft(db, author, id)).toBe(false);
+    expect(await getQuestion(db, author, id)).toMatchObject({ latestVersion: 1 });
+    expect(await search(author, { q: "hai" })).toEqual(["Hai"]);
 
-    await updateQuestion(db, teacher, id, input(trueFalse("Bốn")));
-    expect(await publishQuestion(db, teacher, id)).toBe("published");
-    expect((await getQuestion(db, teacher, id))?.versions.map((v) => v.version)).toEqual([2, 1]);
+    await updateQuestion(db, author, id, input(trueFalse("Bốn")));
+    expect(await publishQuestion(db, author, id)).toBe("published");
+    expect((await getQuestion(db, author, id))?.versions.map((v) => v.version)).toEqual([2, 1]);
 
     // Not even the owner of the database can change or remove what was published.
     const version = eq(questionVersions.questionId, id);
@@ -153,69 +153,69 @@ describe("the life of a question", () => {
       true,
     );
     expect(await isRefused(db.delete(questionVersions).where(version))).toBe(true);
-    expect(await deleteQuestion(db, teacher, id)).toBe(false);
+    expect(await deleteQuestion(db, author, id)).toBe(false);
   });
 
   it("does not publish an unfinished question", async () => {
-    const teacher = await register();
-    const id = (await createQuestion(db, teacher, input(trueFalse("", null))))!;
-    expect(await publishQuestion(db, teacher, id)).toEqual([
+    const author = await register();
+    const id = (await createQuestion(db, author, input(trueFalse("", null))))!;
+    expect(await publishQuestion(db, author, id)).toEqual([
       { code: "promptEmpty" },
       { code: "noCorrectAnswer" },
     ]);
-    expect(await getQuestion(db, teacher, id)).toMatchObject({ status: "draft" });
-    expect(await deleteQuestion(db, teacher, id)).toBe(true);
-    expect(await getQuestion(db, teacher, id)).toBeNull();
+    expect(await getQuestion(db, author, id)).toMatchObject({ status: "draft" });
+    expect(await deleteQuestion(db, author, id)).toBe(true);
+    expect(await getQuestion(db, author, id)).toBeNull();
   });
 
   it("makes one new version when two changes arrive together", async () => {
-    const teacher = await register();
-    const id = (await createQuestion(db, teacher, input(trueFalse("Một"))))!;
-    await publishQuestion(db, teacher, id);
+    const author = await register();
+    const id = (await createQuestion(db, author, input(trueFalse("Một"))))!;
+    await publishQuestion(db, author, id);
     const results = await Promise.all(
       ["Hai", "Ba", "Bốn"].map((prompt) =>
-        updateQuestion(db, teacher, id, input(trueFalse(prompt))),
+        updateQuestion(db, author, id, input(trueFalse(prompt))),
       ),
     );
     expect(results).toEqual([true, true, true]);
-    expect((await getQuestion(db, teacher, id))?.versions).toHaveLength(2);
+    expect((await getQuestion(db, author, id))?.versions).toHaveLength(2);
   });
 
   it("moves only between states that make sense", async () => {
-    const teacher = await register();
-    const id = (await createQuestion(db, teacher, input(trueFalse("Một"))))!;
-    const status = async () => (await getQuestion(db, teacher, id))?.status;
-    expect(await changeStatus(db, teacher, id, "backToDraft")).toBe(false);
-    expect(await changeStatus(db, teacher, id, "requestReview")).toBe(true);
-    expect(await changeStatus(db, teacher, id, "archive")).toBe(true);
-    expect(await updateQuestion(db, teacher, id, input(trueFalse("Hai")))).toBe(false);
-    expect(await publishQuestion(db, teacher, id)).toBe("notFound");
-    expect(await search(teacher)).toEqual([]);
-    expect(await search(teacher, { status: "archived" })).toEqual(["Một"]);
-    await changeStatus(db, teacher, id, "restore");
+    const author = await register();
+    const id = (await createQuestion(db, author, input(trueFalse("Một"))))!;
+    const status = async () => (await getQuestion(db, author, id))?.status;
+    expect(await changeStatus(db, author, id, "backToDraft")).toBe(false);
+    expect(await changeStatus(db, author, id, "requestReview")).toBe(true);
+    expect(await changeStatus(db, author, id, "archive")).toBe(true);
+    expect(await updateQuestion(db, author, id, input(trueFalse("Hai")))).toBe(false);
+    expect(await publishQuestion(db, author, id)).toBe("notFound");
+    expect(await search(author)).toEqual([]);
+    expect(await search(author, { status: "archived" })).toEqual(["Một"]);
+    await changeStatus(db, author, id, "restore");
     expect(await status()).toBe("draft");
-    await publishQuestion(db, teacher, id);
-    await changeStatus(db, teacher, id, "archive");
-    await changeStatus(db, teacher, id, "restore");
+    await publishQuestion(db, author, id);
+    await changeStatus(db, author, id, "archive");
+    await changeStatus(db, author, id, "restore");
     expect(await status()).toBe("published");
   });
 
   it("copies a question into a separate draft", async () => {
-    const teacher = await register();
-    const id = (await createQuestion(db, teacher, input(trueFalse("Một"), { tags: ["ôn tập"] })))!;
-    await publishQuestion(db, teacher, id);
-    const copy = (await duplicateQuestion(db, teacher, id))!;
-    expect(await getQuestion(db, teacher, copy)).toMatchObject({
+    const author = await register();
+    const id = (await createQuestion(db, author, input(trueFalse("Một"), { tags: ["ôn tập"] })))!;
+    await publishQuestion(db, author, id);
+    const copy = (await duplicateQuestion(db, author, id))!;
+    expect(await getQuestion(db, author, copy)).toMatchObject({
       status: "draft",
       tags: ["ôn tập"],
       body: trueFalse("Một"),
     });
-    await updateQuestion(db, teacher, copy, input(trueFalse("Hai")));
-    expect((await getQuestion(db, teacher, id))?.body).toEqual(trueFalse("Một"));
+    await updateQuestion(db, author, copy, input(trueFalse("Hai")));
+    expect((await getQuestion(db, author, id))?.body).toEqual(trueFalse("Một"));
   });
 
   it("scores a passage as the sum of its questions", async () => {
-    const teacher = await register();
+    const author = await register();
     const child = trueFalse("a");
     const reading = emptyBody("reading");
     const body = {
@@ -234,46 +234,46 @@ describe("the life of a question", () => {
         ],
       },
     } as QuestionBody;
-    const id = (await createQuestion(db, teacher, input(body, { score: 50 })))!;
-    expect((await getQuestion(db, teacher, id))?.score).toBe(0.3);
+    const id = (await createQuestion(db, author, input(body, { score: 50 })))!;
+    expect((await getQuestion(db, author, id))?.score).toBe(0.3);
   });
 });
 
 describe("finding questions", () => {
   it("searches without accents and combines filters", async () => {
-    const teacher = await register();
+    const author = await register();
     const [first, second] = shared.grades;
-    await createQuestions(db, teacher, [
+    await createQuestions(db, author, [
       input(trueFalse("Phân số bằng nhau"), { tags: ["ôn tập", "chương 1"] }),
       input(trueFalse("Số nguyên tố"), { tags: ["ôn tập"], difficulty: "hard" }),
       input(trueFalse("100% đúng"), { gradeId: second!.id }),
     ]);
-    expect(await search(teacher)).toHaveLength(3);
-    expect(await search(teacher, { q: "PHAN so" })).toEqual(["Phân số bằng nhau"]);
-    expect(await search(teacher, { q: "số" })).toHaveLength(2);
+    expect(await search(author)).toHaveLength(3);
+    expect(await search(author, { q: "PHAN so" })).toEqual(["Phân số bằng nhau"]);
+    expect(await search(author, { q: "số" })).toHaveLength(2);
     // Characters that mean something to LIKE are only characters.
-    expect(await search(teacher, { q: "%" })).toEqual(["100% đúng"]);
-    expect(await search(teacher, { q: "_" })).toEqual([]);
-    expect(await search(teacher, { q: "số", difficulty: "hard" })).toEqual(["Số nguyên tố"]);
-    expect(await search(teacher, { grade: first!.id })).toHaveLength(2);
-    expect(await search(teacher, { type: "essay" })).toEqual([]);
+    expect(await search(author, { q: "%" })).toEqual(["100% đúng"]);
+    expect(await search(author, { q: "_" })).toEqual([]);
+    expect(await search(author, { q: "số", difficulty: "hard" })).toEqual(["Số nguyên tố"]);
+    expect(await search(author, { grade: first!.id })).toHaveLength(2);
+    expect(await search(author, { type: "essay" })).toEqual([]);
 
-    const tags = await listTags(db, teacher);
+    const tags = await listTags(db, author);
     expect(tags.map(({ name }) => name)).toEqual(["chương 1", "ôn tập"]);
-    expect(await search(teacher, { tag: tags[0]!.id })).toEqual(["Phân số bằng nhau"]);
+    expect(await search(author, { tag: tags[0]!.id })).toEqual(["Phân số bằng nhau"]);
   });
 
   it("gives pages of twenty and forgets unused tags", async () => {
-    const teacher = await register();
+    const author = await register();
     const many = Array.from({ length: 23 }, (_, index) =>
       input(trueFalse(`Câu ${index}`), { tags: index === 0 ? ["cũ"] : [] }),
     );
-    const ids = (await createQuestions(db, teacher, many))!;
-    const page = await listQuestions(db, teacher, filters({ page: "2" }));
+    const ids = (await createQuestions(db, author, many))!;
+    const page = await listQuestions(db, author, filters({ page: "2" }));
     expect(page.total).toBe(23);
     expect(page.questions.map(({ id }) => id)).toEqual(ids.slice(20));
-    await updateQuestion(db, teacher, ids[0]!, input(trueFalse("Câu 0"), { tags: ["mới"] }));
-    expect((await listTags(db, teacher)).map(({ name }) => name)).toEqual(["mới"]);
+    await updateQuestion(db, author, ids[0]!, input(trueFalse("Câu 0"), { tags: ["mới"] }));
+    expect((await listTags(db, author)).map(({ name }) => name)).toEqual(["mới"]);
   });
 });
 
@@ -288,28 +288,28 @@ describe("the curriculum", () => {
   });
 
   it("lets people add their own, which others do not see", async () => {
-    const teacher = await register();
+    const author = await register();
     const other = await register();
     const add = (user: UserClaims, entry: Parameters<typeof addToCurriculum>[2]) =>
       addToCurriculum(db, user, entry);
-    expect(await add(teacher, { kind: "subject", name: "Lịch sử" })).toBe("done");
-    expect(await add(teacher, { kind: "subject", name: "Lịch sử" })).toBe("exists");
+    expect(await add(author, { kind: "subject", name: "Lịch sử" })).toBe("done");
+    expect(await add(author, { kind: "subject", name: "Lịch sử" })).toBe("exists");
     expect(await add(other, { kind: "subject", name: "Lịch sử" })).toBe("done");
 
-    const subject = (await getCurriculumTree(db, teacher)).subjects.find(({ isOwn }) => isOwn)!;
+    const subject = (await getCurriculumTree(db, author)).subjects.find(({ isOwn }) => isOwn)!;
     const gradeId = shared.grades[0]!.id;
     const entry = { kind: "curriculum", name: "Sách mới", subjectId: subject.id, gradeId } as const;
-    expect(await add(teacher, entry)).toBe("done");
+    expect(await add(author, entry)).toBe("done");
     expect(await isRefused(add(other, entry))).toBe(true);
     const own = async () =>
-      (await getCurriculumTree(db, teacher)).curricula.find(({ isOwn }) => isOwn)!;
+      (await getCurriculumTree(db, author)).curricula.find(({ isOwn }) => isOwn)!;
     const curriculumId = (await own()).id;
-    await add(teacher, { kind: "topic", name: "Thời Lý", curriculumId });
-    await add(teacher, { kind: "topic", name: "Thời Trần", curriculumId });
+    await add(author, { kind: "topic", name: "Thời Lý", curriculumId });
+    await add(author, { kind: "topic", name: "Thời Trần", curriculumId });
     expect(await isRefused(add(other, { kind: "topic", name: "X", curriculumId }))).toBe(true);
     const topic = (await own()).topics[0]!;
     expect(topic.name).toBe("Thời Lý");
-    await add(teacher, { kind: "subtopic", name: "Dời đô", topicId: topic.id });
+    await add(author, { kind: "subtopic", name: "Dời đô", topicId: topic.id });
     expect(await isRefused(add(other, { kind: "subtopic", name: "X", topicId: topic.id }))).toBe(
       true,
     );
@@ -318,39 +318,39 @@ describe("the curriculum", () => {
 
     // What a question uses stays.
     const details = { subjectId: subject.id, gradeId, curriculumId, topicId: topic.id };
-    const id = (await createQuestion(db, teacher, input(trueFalse("Một"), details)))!;
-    expect(await getQuestion(db, teacher, id)).toMatchObject({ topic: "Thời Lý" });
+    const id = (await createQuestion(db, author, input(trueFalse("Một"), details)))!;
+    expect(await getQuestion(db, author, id)).toMatchObject({ topic: "Thời Lý" });
     for (const [kind, target] of [
       ["topic", topic.id],
       ["curriculum", curriculumId],
       ["subject", subject.id],
     ] as const) {
-      expect(await deleteFromCurriculum(db, teacher, kind, target)).toBe("inUse");
+      expect(await deleteFromCurriculum(db, author, kind, target)).toBe("inUse");
       expect(await deleteFromCurriculum(db, other, kind, target)).toBe("notFound");
       expect(await renameInCurriculum(db, other, kind, target, "X")).toBe("notFound");
     }
-    await deleteQuestion(db, teacher, id);
-    expect(await deleteFromCurriculum(db, teacher, "curriculum", curriculumId)).toBe("done");
-    expect(await deleteFromCurriculum(db, teacher, "subject", subject.id)).toBe("done");
+    await deleteQuestion(db, author, id);
+    expect(await deleteFromCurriculum(db, author, "curriculum", curriculumId)).toBe("done");
+    expect(await deleteFromCurriculum(db, author, "subject", subject.id)).toBe("done");
   });
 
   it("cannot be changed where it is shared", async () => {
-    const teacher = await register();
+    const author = await register();
     const { id: curriculumId, topics: list } = shared.curricula[0]!;
-    expect(await deleteFromCurriculum(db, teacher, "subject", shared.subjects[0]!.id)).toBe(
+    expect(await deleteFromCurriculum(db, author, "subject", shared.subjects[0]!.id)).toBe(
       "notFound",
     );
-    expect(await renameInCurriculum(db, teacher, "topic", list[0]!.id, "X")).toBe("notFound");
+    expect(await renameInCurriculum(db, author, "topic", list[0]!.id, "X")).toBe("notFound");
     expect(
-      await isRefused(addToCurriculum(db, teacher, { kind: "topic", name: "X", curriculumId })),
+      await isRefused(addToCurriculum(db, author, { kind: "topic", name: "X", curriculumId })),
     ).toBe(true);
   });
 
   it("accepts a question only where the levels belong together", async () => {
-    const teacher = await register();
+    const author = await register();
     const [a, b] = shared.curricula;
     const place = (details: Partial<QuestionInput["details"]>) =>
-      createQuestion(db, teacher, input(trueFalse("Một"), details));
+      createQuestion(db, author, input(trueFalse("Một"), details));
     const { subjectId, gradeId } = a!;
     const right = { subjectId, gradeId, curriculumId: a!.id, topicId: a!.topics[0]!.id };
     expect(await place(right)).not.toBeNull();
@@ -361,10 +361,10 @@ describe("the curriculum", () => {
 
 describe("access", () => {
   it("shows a question, its answers and its tags to nobody else", async () => {
-    const teacher = await register();
-    const id = (await createQuestion(db, teacher, input(trueFalse("Một"), { tags: ["mật"] })))!;
-    await publishQuestion(db, teacher, id);
-    for (const role of ["teacher", "parent", "student"]) {
+    const author = await register();
+    const id = (await createQuestion(db, author, input(trueFalse("Một"), { tags: ["mật"] })))!;
+    await publishQuestion(db, author, id);
+    for (const role of ["parent", "student"]) {
       const other = await register(role);
       expect(await getQuestion(db, other, id)).toBeNull();
       expect(await search(other)).toEqual([]);
@@ -383,11 +383,11 @@ describe("access", () => {
   });
 
   it("stops forged owners, versions and references", async () => {
-    const teacher = await register();
+    const author = await register();
     const victim = await register();
     const id = (await createQuestion(db, victim, input(trueFalse("Một"))))!;
     const as = (work: Parameters<typeof withUserContext>[2]) =>
-      isRefused(withUserContext(db, teacher, work));
+      isRefused(withUserContext(db, author, work));
     const row = {
       type: "true_false",
       difficulty: "easy",
@@ -395,7 +395,7 @@ describe("access", () => {
       gradeId: shared.grades[0]!.id,
       searchText: "",
     } as const;
-    const { sub } = teacher;
+    const { sub } = author;
     expect(
       await as((tx) =>
         tx.insert(questions).values({ ...row, createdBy: victim.sub, updatedBy: victim.sub }),
@@ -427,7 +427,7 @@ describe("access", () => {
       await isRefused(
         createQuestion(
           db,
-          teacher,
+          author,
           input(trueFalse("X"), { subjectId, gradeId, curriculumId: curriculum!.id }),
         ),
       ),
@@ -435,7 +435,7 @@ describe("access", () => {
   });
 
   it("accepts only the user's own pictures", async () => {
-    const teacher = await register();
+    const author = await register();
     const other = await register();
     const assetId = randomUUID();
     await withUserContext(db, other, (tx) =>
@@ -453,27 +453,27 @@ describe("access", () => {
       content: [{ type: "image", attrs: { assetId, alt: "" } }],
     };
     const withPicture = input({ ...body, content: { ...body.content, prompt } } as QuestionBody);
-    expect(await createQuestion(db, teacher, withPicture)).toBeNull();
+    expect(await createQuestion(db, author, withPicture)).toBeNull();
     expect(await createQuestion(db, other, withPicture)).not.toBeNull();
   });
 
   it("removes everything with the account", async () => {
-    const teacher = await register();
-    await addToCurriculum(db, teacher, { kind: "subject", name: "Riêng" });
-    const subject = (await getCurriculumTree(db, teacher)).subjects.find(({ isOwn }) => isOwn)!;
+    const author = await register();
+    await addToCurriculum(db, author, { kind: "subject", name: "Riêng" });
+    const subject = (await getCurriculumTree(db, author)).subjects.find(({ isOwn }) => isOwn)!;
     const gradeId = shared.grades[0]!.id;
     const place = { subjectId: subject.id, gradeId };
-    await addToCurriculum(db, teacher, { kind: "curriculum", name: "Riêng", ...place });
-    const { id: curriculumId } = (await getCurriculumTree(db, teacher)).curricula.find(
+    await addToCurriculum(db, author, { kind: "curriculum", name: "Riêng", ...place });
+    const { id: curriculumId } = (await getCurriculumTree(db, author)).curricula.find(
       ({ isOwn }) => isOwn,
     )!;
-    await addToCurriculum(db, teacher, { kind: "topic", name: "Riêng", curriculumId });
+    await addToCurriculum(db, author, { kind: "topic", name: "Riêng", curriculumId });
     const [topic] = await db.select().from(topics).where(eq(topics.curriculumId, curriculumId));
     const details = { ...place, curriculumId, topicId: topic!.id, tags: ["riêng"] };
-    const id = (await createQuestion(db, teacher, input(trueFalse("Một"), details)))!;
-    await publishQuestion(db, teacher, id);
+    const id = (await createQuestion(db, author, input(trueFalse("Một"), details)))!;
+    await publishQuestion(db, author, id);
 
-    await deleteAccount(db, teacher);
+    await deleteAccount(db, author);
     expect(await db.select().from(questions).where(eq(questions.id, id))).toEqual([]);
     expect(
       await db.select().from(questionVersions).where(eq(questionVersions.questionId, id)),

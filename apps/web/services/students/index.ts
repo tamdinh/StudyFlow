@@ -12,8 +12,7 @@ import type { UserClaims } from "@studyflow/validation/user-claims";
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { StudentInput } from "@/lib/form-schemas";
 
-// Every query runs as the user, so Row Level Security applies. It also lets a teacher read the
-// students linked to them, so queries here ask for the students the user is responsible for.
+// Every query runs as the user, so Row Level Security applies.
 const isManaged = sql`${studentProfiles.id} in ${managedStudentIds}`;
 
 const studentColumns = {
@@ -35,17 +34,6 @@ export function listFamilyStudents(db: Database, claims: UserClaims): Promise<St
       .innerJoin(familyMembers, eq(familyMembers.familyId, studentProfiles.familyId))
       .where(eq(familyMembers.userId, claims.sub))
       .orderBy(asc(studentProfiles.createdAt), asc(studentProfiles.id)),
-  );
-}
-
-/** The user's own student profile, if any, and their families' children. */
-export function listManagedStudents(db: Database, claims: UserClaims): Promise<Student[]> {
-  return withUserContext(db, claims, (tx) =>
-    tx
-      .select(studentColumns)
-      .from(studentProfiles)
-      .where(isManaged)
-      .orderBy(asc(studentProfiles.displayName)),
   );
 }
 

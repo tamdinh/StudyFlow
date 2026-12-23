@@ -14,12 +14,12 @@ import {
   type InvitationTarget,
 } from "@/services/invitations";
 
-const targetSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.enum(["family_parent", "family_student"]), familyId: z.uuid() }),
-  z.object({ kind: z.literal("teacher"), groupId: z.uuid().nullable() }),
-]);
+const targetSchema = z.object({
+  kind: z.enum(["family_parent", "family_student"]),
+  familyId: z.uuid(),
+});
 
-/** The token of the new link, or null. The database checks that the family or group is theirs. */
+/** The token of the new link, or null. The database checks that the family is theirs. */
 export async function createInvitationAction(input: InvitationTarget): Promise<string | null> {
   const { claims } = await requireAdult();
   const target = targetSchema.safeParse(input);
@@ -38,16 +38,11 @@ export async function revokeInvitationAction(id: string): Promise<ActionResult> 
   return { ok: true };
 }
 
-export async function acceptInvitationAction(
-  token: string,
-  studentId: string | null,
-): Promise<ActionResult> {
+export async function acceptInvitationAction(token: string): Promise<ActionResult> {
   const { claims } = await requireUser();
   const { failures } = getMessages().invite;
-  if (!isInviteToken(token) || !z.uuid().nullable().safeParse(studentId).success) {
-    return { ok: false, error: failures.invalid };
-  }
-  const result = await acceptInvitation(getDatabase(), claims, token, studentId);
+  if (!isInviteToken(token)) return { ok: false, error: failures.invalid };
+  const result = await acceptInvitation(getDatabase(), claims, token);
   if (result !== "accepted" && result !== "already") return { ok: false, error: failures[result] };
   revalidatePath("/", "layout");
   return { ok: true };

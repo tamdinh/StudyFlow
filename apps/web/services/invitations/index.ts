@@ -1,15 +1,15 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { withUserContext, type Database } from "@studyflow/database";
-import { invitations, learningGroups } from "@studyflow/database/schema";
+import { invitations } from "@studyflow/database/schema";
 import type { UserClaims } from "@studyflow/validation/user-claims";
-import { asc, eq, gt, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
 
-export type InvitationTarget =
-  | { kind: "family_parent" | "family_student"; familyId: string }
-  | { kind: "teacher"; groupId: string | null };
+// The database also knows "teacher", from before the platform was only for families.
+const kinds = ["family_parent", "family_student"] as const;
+type Kind = (typeof kinds)[number];
 
-type Kind = InvitationTarget["kind"];
+export type InvitationTarget = { kind: Kind; familyId: string };
 
 export const INVITATION_DAYS = 7;
 
@@ -38,7 +38,6 @@ export type OpenInvitation = {
   id: string;
   kind: Kind;
   familyId: string | null;
-  groupName: string | null;
   expiresAt: Date;
 };
 
@@ -48,14 +47,12 @@ export function listOpenInvitations(db: Database, claims: UserClaims): Promise<O
     tx
       .select({
         id: invitations.id,
-        kind: invitations.kind,
+        kind: sql<Kind>`${invitations.kind}`,
         familyId: invitations.familyId,
-        groupName: learningGroups.name,
         expiresAt: invitations.expiresAt,
       })
       .from(invitations)
-      .leftJoin(learningGroups, eq(learningGroups.id, invitations.groupId))
-      .where(gt(invitations.expiresAt, sql`now()`))
+      .where(and(inArray(invitations.kind, kinds), gt(invitations.expiresAt, sql`now()`)))
       .orderBy(asc(invitations.createdAt)),
   );
 }
@@ -71,7 +68,7 @@ export async function revokeInvitation(
   return revoked.length > 0;
 }
 
-export type InvitationOffer = { kind: Kind; inviterName: string; targetName: string | null };
+export type InvitationOffer = { kind: Kind; inviterName: string; familyName: string };
 
 /** Null when the link is unknown, used, revoked or expired. */
 export async function findInvitation(
@@ -81,7 +78,7 @@ export async function findInvitation(
 ): Promise<InvitationOffer | null> {
   const [offer] = await withUserContext(db, claims, (tx) =>
     tx.execute<InvitationOffer>(sql`
-      select kind, inviter_name as "inviterName", target_name as "targetName"
+      select kind, inviter_name as "inviterName", target_name as "familyName"
       from app_private.find_invitation(${hashToken(token)})`),
   );
   return offer ?? null;
@@ -89,16 +86,14 @@ export async function findInvitation(
 
 export type AcceptResult = "accepted" | "already" | "invalid" | "wrong_account" | "has_family";
 
-/** `studentId` is needed for a teacher's invitation: the student whom the teacher will see. */
 export async function acceptInvitation(
   db: Database,
   claims: UserClaims,
   token: string,
-  studentId: string | null,
 ): Promise<AcceptResult> {
   const [row] = await withUserContext(db, claims, (tx) =>
     tx.execute<{ result: AcceptResult }>(sql`
-      select app_private.accept_invitation(${hashToken(token)}, ${studentId}::uuid) as result`),
+      select app_private.accept_invitation(${hashToken(token)}, null) as result`),
   );
   return row!.result;
 }

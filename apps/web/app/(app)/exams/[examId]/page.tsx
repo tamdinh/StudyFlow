@@ -16,7 +16,6 @@ import { getMessages } from "@/lib/i18n";
 import { listExamAssignments, type ExamAssignment } from "@/services/assignments";
 import { pointsOf } from "@/services/exams";
 import { listFamilyStudents } from "@/services/students";
-import { getTeaching } from "@/services/teaching";
 
 const { assignments: assignmentText, exams: text, learn, questions: questionText } = getMessages();
 
@@ -26,15 +25,10 @@ export default async function ExamPage({ params }: PageProps<"/exams/[examId]">)
   const { claims } = await requireAdult();
   const exam = await findExam(claims, (await params).examId);
   const db = getDatabase();
-  const [assignments, children, teaching] = await Promise.all([
+  const [assignments, students] = await Promise.all([
     listExamAssignments(db, claims, exam.id),
     listFamilyStudents(db, claims),
-    getTeaching(db, claims),
   ]);
-  // A parent can also be the teacher of their own child.
-  const students = [...children, ...teaching.students].filter(
-    ({ id }, index, all) => all.findIndex((other) => other.id === id) === index,
-  );
   const questions = exam.sections.flatMap((section) => section.questions);
   const numberOf = (id: string) => questions.findIndex((question) => question.id === id) + 1;
   const isKeptBack = assignments.some(({ attempts }) =>
@@ -111,7 +105,6 @@ export default async function ExamPage({ params }: PageProps<"/exams/[examId]">)
             <AssignForm
               examId={exam.id}
               students={students.map(({ id, displayName }) => ({ id, displayName }))}
-              groups={teaching.groups.filter(({ studentIds }) => studentIds.length > 0)}
             />
           ))}
       </section>

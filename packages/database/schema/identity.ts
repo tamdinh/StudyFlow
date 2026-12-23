@@ -29,7 +29,7 @@ export const familyRole = pgEnum("family_role", ["owner", "parent"]);
 const currentFamilyIds = sql`(select app_private.current_family_ids())`;
 /** The current user and the people they deal with: other adults of a family, a child's teachers. */
 const visibleProfileIds = sql`(select app_private.visible_profile_ids())`;
-/** Students who are linked to the current user as their teacher. */
+/** Students that a teacher may see. None since the platform is for families only. */
 export const taughtStudentIds = sql`(select app_private.taught_student_ids())`;
 /** Students the current user is responsible for: their own profile and their families' children. */
 export const managedStudentIds = sql`(select app_private.managed_student_ids())`;
@@ -175,8 +175,9 @@ export const studentProfiles = pgTable(
 );
 
 /**
- * Lets a teacher see a student. Exists only because the student, or a parent, accepted the
- * teacher's invitation, and either side can end it.
+ * A teacher and a student whose side accepted their invitation. Not used since the platform is for
+ * families only: a link gives no access, and the application never reads or writes one. This table,
+ * the two below and the role stay because removing them would delete data.
  */
 export const teacherStudentRelationships = pgTable(
   "teacher_student_relationships",
@@ -209,7 +210,7 @@ export const teacherStudentRelationships = pgTable(
   ],
 );
 
-/** A teacher's group, such as a class. */
+/** A teacher's group, such as a class. Not used, see above. */
 export const learningGroups = pgTable(
   "learning_groups",
   {
@@ -234,7 +235,7 @@ export const learningGroups = pgTable(
 );
 
 /**
- * The students of a group. The foreign keys allow only the group's own teacher, and only students
+ * The students of a group. Not used, see above. The foreign keys allow only the group's own teacher, and only students
  * linked to that teacher; ending the link also takes the student out of the group.
  */
 export const groupMembers = pgTable(
@@ -278,8 +279,8 @@ export const invitationKind = pgEnum("invitation_kind", [
 ]);
 
 /**
- * A link that someone sends to the person they invite. Only a hash of its token is stored. A family
- * link works once, because it can open children's data; a teacher's link works for a whole class.
+ * A link that someone sends to the person they invite. Only a hash of its token is stored. It works
+ * once, because it can open children's data. Links of the kind `teacher` no longer work.
  */
 export const invitations = pgTable(
   "invitations",
@@ -290,7 +291,7 @@ export const invitations = pgTable(
       .notNull()
       .references(() => profiles.id, { onDelete: "cascade" }),
     familyId: uuid("family_id").references(() => families.id, { onDelete: "cascade" }),
-    /** Optional: students who accept a teacher's invitation also join this group. */
+    /** Only in a teacher's invitation. */
     groupId: uuid("group_id"),
     tokenHash: text("token_hash").notNull().unique(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),

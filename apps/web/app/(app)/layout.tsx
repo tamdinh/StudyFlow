@@ -8,7 +8,6 @@ import { getMessages } from "@/lib/i18n";
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const user = await requireLogin();
   const { nav, studentMode: text } = getMessages();
-  const { roles } = user.profile;
   const account = { href: "/account", label: nav.account };
   const links = user.studentMode
     ? [
@@ -19,8 +18,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       ? [{ href: "/learn", label: nav.learn }, account]
       : [
           { href: "/dashboard", label: nav.dashboard },
-          ...(roles.includes("parent") ? [{ href: "/family", label: nav.family }] : []),
-          ...(roles.includes("teacher") ? [{ href: "/teaching", label: nav.teaching }] : []),
+          { href: "/family", label: nav.family },
           { href: "/questions", label: nav.questions },
           { href: "/exams", label: nav.exams },
           account,
