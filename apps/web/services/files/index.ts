@@ -88,6 +88,7 @@ export async function listStoredFiles(db: Database, claims: UserClaims): Promise
   const keys = await withUserContext(db, claims, async (tx) => [
     ...(await tx.select({ key: questionAssets.storageKey }).from(questionAssets)),
     ...(await tx.select({ key: documentImports.storageKey }).from(documentImports)),
+    ...(await tx.select({ key: documentImports.answersStorageKey }).from(documentImports)),
     ...(await tx.select({ key: documentImportPages.imageKey }).from(documentImportPages)),
   ]);
   return keys.flatMap(({ key }) => key ?? []);

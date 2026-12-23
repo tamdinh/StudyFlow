@@ -97,6 +97,10 @@ Decided on 2026-12-22: Tesseract reads scanned pages, not PaddleOCR. See
   and rejecting. One button approves all questions that are complete, after asking. Only
   approving puts a question into the question bank.
 - Import from a link to such a file, also a share link of Google Drive, Google Docs or Dropbox.
+- On a phone, a camera that says when all four corners of the page are in view. The worker still cuts the
+  sheet out of the full photo. An iPhone's HEIC photos are converted in the browser, but not from a link.
+- A second file with the answers. Its pages follow those of the exam, and no questions are taken from them.
+- Cutting the picture of a question out of the page by hand, and taking it away, while reviewing.
 - A draft exam of the document, if wanted, with the title, subject, grade, time and instructions that it
   prints. Approved questions join it in order.
 
@@ -124,7 +128,6 @@ checked, a mark out of 10 and the parent's words on a marked paper.
 In the design but not built, because each needs data or behaviour that the application does not have:
 
 - Children who sign in with a user name that a parent chose.
-- Photographing with the edges of the page found automatically, cutting the picture of a question by
-  hand, HEIC files, and a separate file of answers.
+- A third choice "I will type the answers" at upload. It would do nothing that reviewing does not.
 - Adding a question by hand while checking a document.
 - An administrator's page that approves and locks accounts.

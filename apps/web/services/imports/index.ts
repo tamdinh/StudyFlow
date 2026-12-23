@@ -41,7 +41,7 @@ import {
   type UploadError,
 } from "@/lib/import-schemas";
 import { questionInputSchema, totalScore, type QuestionInput } from "@/lib/question-schemas";
-import { detectDocumentType, mimeTypes } from "@/services/files/document-type";
+import { detectDocumentType, mimeTypes, type DocumentType } from "@/services/files/document-type";
 import type { Storage } from "@/services/files/storage";
 import { addToDraftExam } from "@/services/exams";
 import { createPublishedQuestion } from "@/services/questions";
@@ -68,17 +68,28 @@ export async function createImport(
   db: Database,
   storage: Storage,
   claims: UserClaims,
-  { fileName, details, createExam, examTitle, durationMinutes }: ImportRequest,
-  bytes: Uint8Array<ArrayBuffer>,
+  { fileName, details, createExam, examTitle, durationMinutes, answersSize }: ImportRequest,
+  body: Uint8Array<ArrayBuffer>,
 ): Promise<{ id: string } | { error: UploadError }> {
-  if (bytes.byteLength > MAX_DOCUMENT_BYTES) return { error: "size" };
+  if (body.byteLength > MAX_DOCUMENT_BYTES) return { error: "size" };
+  const bytes = answersSize ? body.slice(0, Math.max(0, body.byteLength - answersSize)) : body;
   const fileType = detectDocumentType(bytes);
   if (!fileType) return { error: "type" };
   const id = randomUUID();
   const storageKey = `document-imports/${claims.sub}/${id}/original`;
+  let answers: { key: string; type: DocumentType; content: Uint8Array<ArrayBuffer> } | undefined;
+  if (answersSize) {
+    const content = body.slice(bytes.byteLength);
+    const type = detectDocumentType(content);
+    if (!type) return { error: "answersType" };
+    answers = { key: `document-imports/${claims.sub}/${id}/answers`, type, content };
+  }
+  const keys = [storageKey, ...(answers ? [answers.key] : [])];
+  const discard = () => Promise.all(keys.map((key) => storage.delete(key)));
 
   await storage.put(storageKey, bytes, mimeTypes[fileType]);
   try {
+    if (answers) await storage.put(answers.key, answers.content, mimeTypes[answers.type]);
     // Users have no right to insert, because the worker trusts the storage key.
     const isQueued = await withOwnerRights(db, claims, async (tx) => {
       // One at a time for each person, so that parallel uploads cannot pass the limit together.
@@ -91,6 +102,8 @@ export async function createImport(
         fileType,
         byteSize: bytes.byteLength,
         storageKey,
+        answersFileType: answers?.type,
+        answersStorageKey: answers?.key,
         // With what the owner said about the exam, which the worker reads when it makes it.
         details: { ...details, examTitle, durationMinutes },
         createExam,
@@ -99,10 +112,10 @@ export async function createImport(
     });
     if (isQueued) return { id };
   } catch (error) {
-    await storage.delete(storageKey);
+    await discard();
     throw error;
   }
-  await storage.delete(storageKey);
+  await discard();
   return { error: "tooMany" };
 }
 
@@ -549,11 +562,13 @@ export async function deleteImport(
       .select({ key: documentImportPages.imageKey })
       .from(documentImportPages)
       .where(eq(documentImportPages.importId, id));
-    const [deleted] = await tx
-      .delete(documentImports)
-      .where(eq(documentImports.id, id))
-      .returning({ key: documentImports.storageKey });
-    return deleted && [deleted, ...pages].flatMap(({ key }) => key ?? []);
+    const [deleted] = await tx.delete(documentImports).where(eq(documentImports.id, id)).returning({
+      key: documentImports.storageKey,
+      answersKey: documentImports.answersStorageKey,
+    });
+    return (
+      deleted && [deleted, { key: deleted.answersKey }, ...pages].flatMap(({ key }) => key ?? [])
+    );
   });
   if (!keys) return false;
   const results = await Promise.allSettled(keys.map((key) => storage?.delete(key)));

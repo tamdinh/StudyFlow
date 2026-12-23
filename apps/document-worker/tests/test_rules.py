@@ -211,3 +211,26 @@ def test_the_heading_of_the_next_exam_is_not_part_of_an_option():
     )
     found = find_questions(Document(pages=[first, second], pictures={}))
     assert [question.data.options for question in found] == [["a", "b", "c"], ["d", "e", "f"]]
+
+
+def test_answers_from_a_separate_file():
+    exam = "\n".join(f"Câu {n}. Hỏi {n}?\nA. a B. b C. c D. d" for n in range(1, 5))
+    for key in [
+        "ĐÁP ÁN\n1.A 2.B 3.C 4.D",
+        "| Câu | 1 | 2 | 3 | 4 |\n| Đáp án | A | B | C | D |",
+        "Câu 1.\nĐáp án: A\nCâu 2. Đáp án: B\nCâu 3. Ta thử từng số.\nChọn C.\nCâu 4: D",
+    ]:
+        # A table is one line.
+        answers = [key] if key.startswith("|") else key.split("\n")
+        document = Document(
+            pages=[
+                Page(number=1, lines=[Line(text=line) for line in exam.split("\n")]),
+                Page(number=2, lines=[Line(text=line) for line in answers], is_answers=True),
+            ],
+            pictures={},
+        )
+        found = find_questions(document)
+        assert [q.data.answers for q in found] == [["A"], ["B"], ["C"], ["D"]], key
+        # Nothing of that file becomes a question or part of one.
+        assert [q.page for q in found] == [1, 1, 1, 1]
+        assert found[3].data.options == ["a", "b", "c", "d"]

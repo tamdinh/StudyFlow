@@ -73,7 +73,10 @@ class _Draft:
 
 
 def find_questions(document: Document) -> list[FoundQuestion]:
-    found = [question for exam in _split_exams(_lines_of(document)) for question in _find_in(exam)]
+    exams = list(_split_exams(_lines_of(document)))
+    # With several exams in one file, a number of the file of answers could mean any of them.
+    from_file = _read_answer_file(_lines_of(document, answers=True)) if len(exams) == 1 else {}
+    found = [question for exam in exams for question in _find_in(exam, from_file)]
     # Some files contain a page twice, or a page was photographed twice.
     unique: list[FoundQuestion] = []
     for question in found:
@@ -82,10 +85,12 @@ def find_questions(document: Document) -> list[FoundQuestion]:
     return unique
 
 
-def _lines_of(document: Document) -> list[tuple[int, str]]:
+def _lines_of(document: Document, *, answers: bool = False) -> list[tuple[int, str]]:
+    """Those of the exam, or those of the separate file of answers."""
     return [
         (page.number, part)
         for page in document.pages
+        if page.is_answers == answers
         for line in page.lines
         # A table is one line with several rows, and has to stay together.
         for part in ([line.text] if line.text.startswith("|") else line.text.split("\n"))
@@ -111,10 +116,27 @@ def _is_same(one: FoundQuestion, other: FoundQuestion) -> bool:
     )
 
 
-def _find_in(lines: list[tuple[int, str]]) -> list[FoundQuestion]:
+def _read_answer_file(lines: list[tuple[int, str]]) -> dict[int, str]:
+    """A table or a list of answers, or solutions that say "Đáp án: B" below each number."""
+    texts = [text for _, text in lines]
+    key = _read_key(texts)
+    number = None
+    for text in texts:
+        plain = without_tags(text).strip()
+        if start := _named_start.match(plain) or _plain_start.match(plain):
+            number = int(start[1])
+            plain = plain[start.end() :]
+        if number is not None and (found := _answer_line.match(plain)):
+            if answer := plain[found.end() :].strip(" ."):
+                key[number] = answer
+    return key
+
+
+def _find_in(lines: list[tuple[int, str]], from_file: dict[int, str]) -> list[FoundQuestion]:
     body, key_lines = _split_off_key(lines)
     drafts = _read_drafts(body)
-    key = _read_key([text for _, text in key_lines])
+    # The file of answers was chosen for this, so it wins over a list in the exam itself.
+    key = _read_key([text for _, text in key_lines]) | from_file
     # In a document whose numbers start again in each part, a list of answers is ambiguous.
     repeated = {number for number, count in Counter(d.number for d in drafts).items() if count > 1}
     return [

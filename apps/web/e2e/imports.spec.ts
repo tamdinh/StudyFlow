@@ -192,6 +192,31 @@ test("a photo in the format of an iPhone becomes questions", async ({ page }) =>
   await runWorker();
   await expect(page.getByText("2 chờ duyệt")).toBeVisible({ timeout: 15_000 });
   await expect(card(page, 1)).toContainText("Một cộng một bằng mấy?");
+  // The photo states no answers, and none is made up.
+  await expect(page.getByRole("button", { name: /^Duyệt 2 câu/ })).toBeHidden();
+
+  // With a file of answers, both questions are complete.
+  await page.goto("/imports");
+  await page.getByRole("radio", { name: "Tệp đáp án riêng" }).check();
+  await page.getByRole("button", { name: "Tải lên và tìm câu hỏi" }).click();
+  await expect(page.getByText("Hãy chọn tệp hoặc chụp ảnh đề.")).toBeVisible();
+  const fixtures = join(worker, "../web/e2e/fixtures");
+  await page
+    .getByLabel("Tài liệu (PDF, DOCX hoặc ảnh chụp)")
+    .setInputFiles(join(fixtures, "page.heic"));
+  await page.getByRole("button", { name: "Tải lên và tìm câu hỏi" }).click();
+  await expect(page.getByText("Hãy chọn tệp đáp án.")).toBeVisible();
+  await page
+    .getByLabel("Tệp đáp án (PDF, DOCX hoặc ảnh chụp)")
+    .setInputFiles(join(fixtures, "answers.png"));
+  await expectNoSidewaysScroll(page);
+  await page.getByRole("button", { name: "Tải lên và tìm câu hỏi" }).click();
+  await expect(page).toHaveURL(/\/imports\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+  await runWorker();
+  await expect(page.getByRole("button", { name: /^Duyệt 2 câu/ })).toBeVisible({ timeout: 15_000 });
+  await expect(
+    page.getByRole("navigation", { name: "Phân trang" }).getByRole("button"),
+  ).toHaveCount(2);
 });
 
 test("a draft exam is made of a document", async ({ page }) => {

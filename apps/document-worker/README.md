@@ -16,6 +16,9 @@ Reads the exams that people import, and finds the questions in them. How it fits
 | `check.py`                    | Compares the result with the document: place, answers, warnings          |
 | `model.py`                    | The data, the same as `packages/question-schema/src/extracted.ts`        |
 
+An import may come with a second file of answers. Its pages are added after those of the exam, marked
+so that neither the rules nor the model take questions from them.
+
 ## Run it
 
 It needs Python 3.12 or later, and [Tesseract](https://tesseract-ocr.github.io/tessdoc/Installation.html)

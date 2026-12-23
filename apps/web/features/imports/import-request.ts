@@ -9,6 +9,7 @@ import { getStorage, type Storage } from "@/services/files/storage";
 const statuses: Record<UploadError, number> = {
   size: 413,
   type: 422,
+  answersType: 422,
   tooMany: 429,
   storage: 503,
   linkFailed: 422,

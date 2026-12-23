@@ -73,6 +73,8 @@ Answers
 - `answer_quote`: copy, exactly, the line of the paper that states the answer, together with the number of
   the question. For an option that is only marked, copy that option. null without an answer.
 - `explanation`: only one that the paper prints.
+- Some papers come with a separate file of answers, on pages that are marked so. Take answers and
+  explanations from it for the questions with the same numbers. Return no questions from those pages.
 
 Notation inside texts
 - Formulas: LaTeX between single dollar signs, $\frac{1}{2}$. The text of a page often breaks formulas
@@ -135,6 +137,8 @@ def _content(document: Document, folder: Path) -> ResponseInputMessageContentLis
     content: ResponseInputMessageContentListParam = []
     for page in document.pages:
         source = "read by text recognition, with mistakes" if page.scanned_accuracy else "from the file"
+        if page.is_answers:
+            source += ", of the separate file of answers"
         # JSON, so that nothing in the text can look like the end of the page.
         text = json.dumps("\n".join(line.text for line in page.lines), ensure_ascii=False)
         content.append({"type": "input_text", "text": f"Page {page.number}, {source}: {text}"})

@@ -178,6 +178,40 @@ describe("uploading", () => {
     expect(await getImportFileLink(db, storage, parent, id, 1)).toBeNull();
   });
 
+  it("keeps a file of answers beside the exam, and deletes both", async () => {
+    const parent = await register();
+    const { files, storage } = memoryStorage();
+    const body = new Uint8Array([...pdf, ...png]);
+    const send = (answersSize: number) =>
+      createImport(
+        db,
+        storage,
+        parent,
+        { fileName: "de.pdf", details, createExam: false, answersSize },
+        body,
+      );
+
+    // What the second part is, its first bytes decide, as with the exam.
+    for (const wrong of [3, body.byteLength, body.byteLength + 1]) {
+      expect(await send(wrong)).toHaveProperty("error");
+    }
+    expect([...files]).toEqual([]);
+
+    const result = await send(png.byteLength);
+    if ("error" in result) throw new Error(result.error);
+    const prefix = `document-imports/${parent.sub}/${result.id}`;
+    expect([...files].sort()).toEqual([`${prefix}/answers`, `${prefix}/original`]);
+    expect((await listStoredFiles(db, parent)).sort()).toEqual([...files].sort());
+    const [row] = await db.select().from(documentImports).where(eq(documentImports.id, result.id));
+    expect(row).toMatchObject({
+      fileType: "pdf",
+      byteSize: pdf.byteLength,
+      answersFileType: "png",
+    });
+    expect(await deleteImport(db, storage, parent, result.id)).toBe(true);
+    expect([...files]).toEqual([]);
+  });
+
   it("refuses other kinds of files, whatever their name", async () => {
     const { files, storage } = memoryStorage();
     const program = new TextEncoder().encode("MZ not a document");

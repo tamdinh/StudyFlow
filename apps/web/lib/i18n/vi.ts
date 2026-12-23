@@ -767,6 +767,14 @@ export const vi = {
     },
     fileMissing: "Hãy chọn tệp hoặc chụp ảnh đề.",
     removeFile: (name: string) => `Bỏ ${name}`,
+    answers: {
+      legend: "Đáp án lấy từ đâu?",
+      inFile: "Có sẵn trong tệp đề, hoặc tôi tự nhập khi xem lại",
+      separate: "Tệp đáp án riêng",
+      file: "Tệp đáp án (PDF, DOCX hoặc ảnh chụp)",
+      hint: "Bảng đáp án, danh sách như 1.A 2.C, hoặc lời giải có ghi số câu.",
+      missing: "Hãy chọn tệp đáp án.",
+    },
     about: "Thông tin đề",
     examName: "Tên đề",
     examNameHint: "Để trống thì lấy tên ghi trong đề.",
@@ -799,6 +807,7 @@ export const vi = {
     unavailable: "Chưa thể nhập tài liệu vì máy chủ chưa được cài đặt nơi lưu trữ tệp.",
     uploadErrors: {
       type: "Tệp này không phải PDF, DOCX, JPG hoặc PNG.",
+      answersType: "Tệp đáp án không phải PDF, DOCX, JPG hoặc PNG.",
       size: "Tệp lớn hơn 20 MB. Hãy tách thành nhiều tệp nhỏ hơn.",
       tooMany: "Bạn đã nhập 20 tài liệu trong 24 giờ qua. Hãy thử lại sau.",
       storage: "Chưa thể nhập tài liệu vì máy chủ chưa được cài đặt nơi lưu trữ tệp.",
@@ -826,6 +835,8 @@ export const vi = {
       "Tài liệu đã chờ hơn hai phút. Có thể máy chủ đang bận, hoặc chương trình đọc tài liệu (document-worker) chưa chạy.",
     failures: {
       damaged: "Không mở được tệp. Tệp có thể bị hỏng.",
+      answersFile:
+        "Không đọc được tệp đáp án. Hãy xóa tài liệu này rồi tải lên lại với tệp đáp án khác.",
       password: "Tệp có mật khẩu. Hãy bỏ mật khẩu rồi tải lên lại.",
       tooManyPages: "Tệp có hơn 30 trang. Hãy tách thành nhiều tệp nhỏ hơn.",
       noText: "Không tìm thấy chữ nào trong tài liệu. Hãy thử ảnh chụp rõ hơn.",

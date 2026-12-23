@@ -59,6 +59,8 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
   const [source, setSource] = useState<"file" | "link">("file");
   const [files, setFiles] = useState<File[]>([]);
   const [isAiming, setAiming] = useState(false);
+  const [hasAnswersFile, setHasAnswersFile] = useState(false);
+  const [answerFiles, setAnswerFiles] = useState<File[]>([]);
   const [examTitle, setExamTitle] = useState("");
   const [minutes, setMinutes] = useState("");
   const [url, setUrl] = useState("");
@@ -91,6 +93,22 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
     if (!isMorePages || tags === "") setTags(tagFrom(all[0]!.name));
     setFiles(all);
     setError(undefined);
+  };
+
+  /** The chosen files as the one file that is uploaded, or what is wrong with them. */
+  const asOneDocument = async (chosen: File[]) => {
+    const first = chosen[0]!;
+    if (chosen.length > 1 && !chosen.every(isPhoto)) return text.onlyPhotosTogether;
+    if (chosen.length > MAX_PAGES) return text.failures.tooManyPages;
+    if (chosen.length === 1 && (!isPhoto(first) || /^image\/(jpeg|png)$/.test(first.type))) {
+      return { document: first as Blob, fileName: first.name };
+    }
+    try {
+      const fileName = `${first.name.replace(/\.[^.]*$/, "")}.pdf`;
+      return { document: await combinePhotos(chosen), fileName };
+    } catch {
+      return text.uploadErrors.type;
+    }
   };
 
   const submit = () =>
@@ -126,28 +144,25 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
           body: JSON.stringify(link.data),
         });
       }
-      const [first] = files;
-      if (!first) return setError(text.fileMissing);
-      let document: Blob = first;
-      let fileName = first.name;
-      if (files.length > 1 && !files.every(isPhoto)) return setError(text.onlyPhotosTogether);
-      if (files.length > MAX_PAGES) return setError(text.failures.tooManyPages);
-      if (files.length > 1 || (isPhoto(first) && !/^image\/(jpeg|png)$/.test(first.type))) {
-        try {
-          document = await combinePhotos(files);
-        } catch {
-          return setError(text.uploadErrors.type);
-        }
-        fileName = `${fileName.replace(/\.[^.]*$/, "")}.pdf`;
-      }
-      if (document.size > MAX_DOCUMENT_BYTES) return setError(text.uploadErrors.size);
-      const request: ImportRequest = { ...options, fileName };
+      if (files.length === 0) return setError(text.fileMissing);
+      if (hasAnswersFile && answerFiles.length === 0) return setError(text.answers.missing);
+      const exam = await asOneDocument(files);
+      if (typeof exam === "string") return setError(exam);
+      const answers = hasAnswersFile ? await asOneDocument(answerFiles) : null;
+      if (typeof answers === "string") return setError(answers);
+      const body = answers ? new Blob([exam.document, answers.document]) : exam.document;
+      if (body.size > MAX_DOCUMENT_BYTES) return setError(text.uploadErrors.size);
+      const request: ImportRequest = {
+        ...options,
+        fileName: exam.fileName,
+        answersSize: answers?.document.size,
+      };
       return send("/api/v1/document-imports", {
         headers: {
           "Content-Type": "application/octet-stream",
           [IMPORT_HEADER]: encodeURIComponent(JSON.stringify(request)),
         },
-        body: document,
+        body,
       });
     });
 
@@ -192,6 +207,8 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
                 onChange={() => {
                   setSource(each);
                   setFiles([]);
+                  setHasAnswersFile(false);
+                  setAnswerFiles([]);
                   setTags("");
                   setError(undefined);
                 }}
@@ -286,6 +303,43 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
               />
             )}
           </FormField>
+        )}
+        {source === "file" && (
+          <fieldset className="flex flex-col gap-1">
+            <legend className="mb-1 font-semibold">{text.answers.legend}</legend>
+            {[false, true].map((separate) => (
+              <label key={String(separate)} className="flex min-h-11 items-center gap-3">
+                <input
+                  type="radio"
+                  name="answers"
+                  className="size-5 shrink-0 accent-primary"
+                  checked={hasAnswersFile === separate}
+                  onChange={() => {
+                    setHasAnswersFile(separate);
+                    setError(undefined);
+                  }}
+                />
+                {separate ? text.answers.separate : text.answers.inFile}
+              </label>
+            ))}
+            {hasAnswersFile && (
+              <FormField label={text.answers.file} hint={text.answers.hint}>
+                {(control) => (
+                  <Input
+                    {...control}
+                    type="file"
+                    multiple
+                    accept=".pdf,.docx,image/*,.heic,.heif"
+                    className="h-auto py-2"
+                    onChange={(event) => {
+                      setAnswerFiles([...(event.target.files ?? [])].sort(inOrder));
+                      setError(undefined);
+                    }}
+                  />
+                )}
+              </FormField>
+            )}
+          </fieldset>
         )}
         <p className="text-sm text-muted-foreground">{text.privacy}</p>
       </div>

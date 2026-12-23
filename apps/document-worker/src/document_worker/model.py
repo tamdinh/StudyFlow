@@ -48,6 +48,8 @@ class Page(BaseModel):
     """File name of a picture of the page."""
     scanned_accuracy: float | None = None
     """From 0 to 1, as the text recognition judges itself. None when the text was in the file."""
+    is_answers: bool = False
+    """From the separate file of answers: no questions are in it."""
 
 
 class Document(BaseModel):
