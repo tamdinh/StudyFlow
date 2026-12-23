@@ -1,0 +1,64 @@
+[
+  {
+    "prompt": "Tính $\\frac{1}{2} + \\frac{1}{4}$.",
+    "options": ["$\\frac{3}{4}$", "$\\frac{2}{6}$", "1"],
+    "left": [],
+    "right": [],
+    "unit": "",
+    "answers": ["A"],
+    "explanation": "Quy đồng mẫu số.",
+    "score": 0.5,
+    "number": "1",
+    "type": "single_choice",
+    "questions": []
+  },
+  {
+    "prompt": "Nối con vật với tiếng Anh.",
+    "options": [],
+    "left": ["mèo", "chó"],
+    "right": ["dog", "cat"],
+    "unit": "",
+    "answers": ["2", "1"],
+    "explanation": null,
+    "score": null,
+    "number": null,
+    "type": "matching",
+    "questions": []
+  },
+  {
+    "prompt": "Lan has a <u>cat</u>.",
+    "options": [],
+    "left": [],
+    "right": [],
+    "unit": "",
+    "answers": [],
+    "explanation": null,
+    "score": null,
+    "number": "3",
+    "type": "reading",
+    "questions": [
+      {
+        "prompt": "Lan has a ___.",
+        "options": [],
+        "left": [],
+        "right": [],
+        "unit": "",
+        "answers": ["cat|kitten"],
+        "explanation": null,
+        "score": 2.0,
+        "type": "fill_blank"
+      },
+      {
+        "prompt": "Lan has a dog.",
+        "options": [],
+        "left": [],
+        "right": [],
+        "unit": "",
+        "answers": ["false"],
+        "explanation": null,
+        "score": null,
+        "type": "true_false"
+      }
+    ]
+  }
+]

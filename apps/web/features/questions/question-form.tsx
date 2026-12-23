@@ -29,6 +29,7 @@ import {
   questionInputSchema,
   totalScore,
   type QuestionDraft,
+  type SaveQuestionResult,
 } from "@/lib/question-schemas";
 import type { CurriculumTree } from "@/services/curriculum";
 import { publishQuestionAction, saveQuestionAction } from "./actions";
@@ -47,6 +48,26 @@ type Details = Omit<QuestionDraft["details"], "score" | "tags" | "source"> & {
   source: string;
 };
 
+/** Where the form puts a question. The functions are Server Actions, or call one. */
+export type Destination = {
+  save: (draft: QuestionDraft) => Promise<SaveQuestionResult>;
+  publish: (id: string) => Promise<SaveQuestionResult>;
+  publishLabel: string;
+  /** The page to open afterwards. Null when nothing was saved. */
+  pathAfter: (id: string | null) => string;
+};
+
+const questionBank = (questionId: string | null): Destination => ({
+  save: (draft) => saveQuestionAction(questionId, draft),
+  publish: publishQuestionAction,
+  publishLabel: getMessages().questions.saveAndPublish,
+  // If publishing failed, the question's page still offers it and says what is missing.
+  pathAfter: (id) => {
+    const target = id ?? questionId;
+    return target ? `/questions/${target}` : "/questions";
+  },
+});
+
 type QuestionFormProps = {
   /** Null for a new question. */
   questionId: string | null;
@@ -54,6 +75,8 @@ type QuestionFormProps = {
   initialBody: QuestionBody;
   curriculum: CurriculumTree;
   imagesAllowed: boolean;
+  /** The question bank, unless told otherwise. */
+  destination?: Destination;
 };
 
 /**
@@ -67,6 +90,7 @@ export function QuestionForm({
   initialBody,
   curriculum,
   imagesAllowed,
+  destination = questionBank(questionId),
 }: QuestionFormProps) {
   const { form, questions: text } = getMessages();
   const router = useRouter();
@@ -120,16 +144,17 @@ export function QuestionForm({
       const missing = publish ? findProblems(tidy) : [];
       if (missing.length > 0) return fail(undefined, missing);
       const failed = () => ({ ok: false, error: form.failed }) as const;
-      const saved = await saveQuestionAction(questionId, {
-        details: draft.details,
-        // The editor's objects have no prototype, and React refuses to send those. These are copies.
-        body: parsed.data.body,
-      }).catch(failed);
+      const saved = await destination
+        .save({
+          details: draft.details,
+          // The editor's objects have no prototype, and React refuses to send those. These are copies.
+          body: parsed.data.body,
+        })
+        .catch(failed);
       if (!saved.ok) return fail(saved.error);
       setIsDirty(false);
-      if (publish) await publishQuestionAction(saved.id).catch(failed);
-      // If publishing failed, the question's page still offers it and says what is missing.
-      router.push(`/questions/${saved.id}`);
+      if (publish) await destination.publish(saved.id).catch(failed);
+      router.push(destination.pathAfter(saved.id));
     });
 
   const { content, answerKey } = body;
@@ -138,13 +163,14 @@ export function QuestionForm({
     <form
       method="post"
       noValidate
-      className="flex flex-col gap-8"
+      // The page of an imported question leaves the form less room, so its own width decides.
+      className="@container flex flex-col gap-8"
       onSubmit={(event) => {
         event.preventDefault();
         save(false);
       }}
     >
-      <div className="grid items-start gap-8 lg:grid-cols-[1fr_20rem]">
+      <div className="grid items-start gap-8 @4xl:grid-cols-[1fr_20rem]">
         <section aria-labelledby={contentId} className="flex min-w-0 flex-col gap-5">
           <h2 id={contentId} className="text-lg font-semibold">
             {text.content}
@@ -260,12 +286,9 @@ export function QuestionForm({
       <div className="flex flex-wrap gap-3">
         <SubmitButton pending={pending}>{form.save}</SubmitButton>
         <Button variant="outline" disabled={pending} onClick={() => save(true)}>
-          {text.saveAndPublish}
+          {destination.publishLabel}
         </Button>
-        <Link
-          href={questionId ? `/questions/${questionId}` : "/questions"}
-          className={buttonVariants({ variant: "outline" })}
-        >
+        <Link href={destination.pathAfter(null)} className={buttonVariants({ variant: "outline" })}>
           {form.cancel}
         </Link>
       </div>

@@ -1,0 +1,82 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { requireAdult } from "@/lib/auth/current-user";
+import { getDatabase } from "@/lib/db";
+import type { ActionResult } from "@/lib/form-schemas";
+import { getMessages } from "@/lib/i18n";
+import {
+  questionInputSchema,
+  type QuestionDraft,
+  type SaveQuestionResult,
+} from "@/lib/question-schemas";
+import { getStorage } from "@/services/files/storage";
+import {
+  approveFoundQuestion,
+  deleteImport,
+  retryImport,
+  saveFoundQuestion,
+  setRejected,
+} from "@/services/imports";
+
+const idSchema = z.uuid();
+
+function finish(succeeded: boolean): ActionResult {
+  if (!succeeded) return { ok: false, error: getMessages().form.failed };
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+export async function saveFoundQuestionAction(
+  foundId: string,
+  draft: QuestionDraft,
+): Promise<SaveQuestionResult> {
+  const { claims } = await requireAdult();
+  const { form, questions } = getMessages();
+  const id = idSchema.safeParse(foundId);
+  const input = questionInputSchema.safeParse(draft);
+  if (!id.success || !input.success) return { ok: false, error: questions.invalid };
+  if (!(await saveFoundQuestion(getDatabase(), claims, id.data, input.data))) {
+    return { ok: false, error: form.failed };
+  }
+  revalidatePath("/", "layout");
+  return { ok: true, id: id.data };
+}
+
+/** The id in the answer is that of the new question in the question bank. */
+export async function approveFoundQuestionAction(foundId: string): Promise<SaveQuestionResult> {
+  const { claims } = await requireAdult();
+  const { form, questions } = getMessages();
+  const id = idSchema.safeParse(foundId);
+  const result = id.success ? await approveFoundQuestion(getDatabase(), claims, id.data) : null;
+  if (!result) return { ok: false, error: form.failed };
+  if ("problems" in result) {
+    return { ok: false, error: questions.problemsTitle, problems: result.problems };
+  }
+  revalidatePath("/", "layout");
+  return { ok: true, id: result.questionId };
+}
+
+export async function setRejectedAction(
+  foundId: string,
+  isRejected: boolean,
+): Promise<ActionResult> {
+  const { claims } = await requireAdult();
+  const id = idSchema.safeParse(foundId);
+  return finish(
+    id.success && (await setRejected(getDatabase(), claims, id.data, isRejected === true)),
+  );
+}
+
+export async function retryImportAction(importId: string): Promise<ActionResult> {
+  const { claims } = await requireAdult();
+  const id = idSchema.safeParse(importId);
+  return finish(id.success && (await retryImport(getDatabase(), claims, id.data)));
+}
+
+export async function deleteImportAction(importId: string): Promise<ActionResult> {
+  const { claims } = await requireAdult();
+  const id = idSchema.safeParse(importId);
+  return finish(id.success && (await deleteImport(getDatabase(), getStorage(), claims, id.data)));
+}

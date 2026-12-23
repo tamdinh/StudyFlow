@@ -22,7 +22,7 @@ services:
         NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:?}
     environment:
       DATABASE_URL: ${DATABASE_URL:?}
-      # File storage, optional: without it questions cannot have pictures.
+      # File storage, optional: without it there are no pictures in questions and no document import.
       R2_ENDPOINT: ${R2_ENDPOINT:-}
       R2_BUCKET: ${R2_BUCKET:-}
       R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
@@ -35,3 +35,27 @@ services:
       - "3000"
     init: true
     restart: unless-stopped
+
+  # Reads uploaded exams and finds the questions in them.
+  worker:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/worker.Dockerfile
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?}
+      R2_ENDPOINT: ${R2_ENDPOINT:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      # Optional: without a key, simple rules find the questions, less well.
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    init: true
+    restart: unless-stopped
+    # A hostile or huge file must not take the web application down with it.
+    mem_limit: 2g
+    # Puts the document it is reading back into the queue.
+    stop_grace_period: 30s

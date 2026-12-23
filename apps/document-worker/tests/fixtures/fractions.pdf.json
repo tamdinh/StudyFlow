@@ -1,0 +1,32 @@
+[
+  {
+    "number": 1,
+    "prompt": "Số thích hợp để điền vào chỗ chấm: 3 tấn 50 kg = ........ kg",
+    "options": ["350", "3 050", "3 500", "30 050"],
+    "answer": "B"
+  },
+  {
+    "number": 2,
+    "prompt": "Biểu đồ dưới đây cho biết số cây các lớp đã trồng. Lớp nào trồng nhiều nhất?",
+    "options": ["Lớp 4A", "Lớp 4B", "Lớp 4C"],
+    "answer": "B"
+  },
+  {
+    "number": 3,
+    "prompt": "Rút gọn phân số 18/24 ta được phân số tối giản là:",
+    "options": ["9/12", "6/8", "3/4", "2/3"],
+    "answer": "C"
+  },
+  {
+    "number": 4,
+    "prompt": "Tìm x, biết: x + 2/7 = 5/7",
+    "options": [],
+    "answer": null
+  },
+  {
+    "number": 5,
+    "prompt": "Một mảnh vườn hình chữ nhật có nửa chu vi là 48 m, chiều dài hơn chiều rộng 12 m. Tính diện tích mảnh vườn đó.",
+    "options": [],
+    "answer": null
+  }
+]

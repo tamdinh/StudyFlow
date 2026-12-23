@@ -484,33 +484,56 @@ export function updateQuestion(
 
 export type PublishResult = "published" | "notFound" | Problem[];
 
+async function publishLatest(
+  tx: UserTransaction,
+  claims: UserClaims,
+  id: string,
+): Promise<PublishResult> {
+  const locked = await lockQuestion(tx, id);
+  if (!locked || locked.question.status === "archived") return "notFound";
+  const { question, latest } = locked;
+  if (latest.publishedAt !== null) return "published";
+  const problems = findProblems(questionBodySchema.parse(latest));
+  if (problems.length > 0) return problems;
+  await tx
+    .update(questionVersions)
+    .set({ publishedAt: new Date() })
+    .where(eq(questionVersions.id, latest.id));
+  await tx
+    .update(questions)
+    .set({
+      status: "published",
+      publishedVersion: question.latestVersion,
+      updatedBy: claims.sub,
+    })
+    .where(eq(questions.id, id));
+  return "published";
+}
+
 /** Makes the newest version final and gives it to new exams. Refuses an unfinished question. */
 export function publishQuestion(
   db: Database,
   claims: UserClaims,
   id: string,
 ): Promise<PublishResult> {
-  return withUserContext(db, claims, async (tx) => {
-    const locked = await lockQuestion(tx, id);
-    if (!locked || locked.question.status === "archived") return "notFound";
-    const { question, latest } = locked;
-    if (latest.publishedAt !== null) return "published";
-    const problems = findProblems(questionBodySchema.parse(latest));
-    if (problems.length > 0) return problems;
-    await tx
-      .update(questionVersions)
-      .set({ publishedAt: new Date() })
-      .where(eq(questionVersions.id, latest.id));
-    await tx
-      .update(questions)
-      .set({
-        status: "published",
-        publishedVersion: question.latestVersion,
-        updatedBy: claims.sub,
-      })
-      .where(eq(questions.id, id));
-    return "published";
-  });
+  return withUserContext(db, claims, (tx) => publishLatest(tx, claims, id));
+}
+
+/**
+ * Creates a question that is published at once, as part of a larger change in the user's own
+ * transaction. Creates nothing when it is unfinished, or uses a picture that is not theirs.
+ */
+export async function createPublishedQuestion(
+  tx: UserTransaction,
+  claims: UserClaims,
+  input: QuestionInput,
+): Promise<{ id: string } | { problems: Problem[] } | null> {
+  const problems = findProblems(input.body);
+  if (problems.length > 0) return { problems };
+  if (!(await ownsImages(tx, [input.body]))) return null;
+  const [id] = await insertQuestions(tx, claims, [input]);
+  await publishLatest(tx, claims, id!);
+  return { id: id! };
 }
 
 export type StatusChange = "requestReview" | "backToDraft" | "archive" | "restore";

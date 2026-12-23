@@ -45,6 +45,9 @@ export default async function QuestionsPage({ searchParams }: PageProps<"/questi
           <Link href="/questions/import" className={buttonVariants({ variant: "outline" })}>
             {text.import}
           </Link>
+          <Link href="/imports" className={buttonVariants({ variant: "outline" })}>
+            {text.importDocument}
+          </Link>
           <Link href="/questions/new" className={buttonVariants()}>
             {text.create}
           </Link>

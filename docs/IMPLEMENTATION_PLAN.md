@@ -11,9 +11,9 @@ removed. The next priority is importing exams from PDF files and pictures accura
 | ---------------------------------- | ----------- |
 | 0. Foundation                      | Done        |
 | 1. Identity and student management | Done        |
-| 2. Question bank                   | In review   |
-| 3. Exam engine                     | In review   |
-| 4. Document import                 | Not started |
+| 2. Question bank                   | Done        |
+| 3. Exam engine                     | Done        |
+| 4. Document import                 | In review   |
 | 5. Learning analytics              | Not started |
 | 6. Improvements                    | Not started |
 
@@ -81,3 +81,28 @@ Not built:
 - One page with the assignments of all exams. Each exam shows its own.
 - Sharing an exam with another parent.
 - Listening exercises, which are in Phase 6.
+
+## Phase 4
+
+Decided on 2026-12-22: Tesseract reads scanned pages, not PaddleOCR. See
+[ARCHITECTURE.md](ARCHITECTURE.md).
+
+- Import of PDF, DOCX, JPG and PNG files, which wait in a queue for a Python worker.
+- Text, tables, pictures, fractions and Word formulas from the file; text recognition for scanned pages.
+- Photos: the sheet is cut out, turned upright, straightened and evenly lit before it is read. Several photos
+  chosen together become one document. Pages with two columns, drawings in scans, and options that are drawings.
+- Finding questions, options, answers, points and explanations with OpenAI, or with rules when there is no key.
+- Checks against the document: answers that it does not state are dropped, and doubts are shown.
+- Review beside the original: a frame around the source of each question, editing, another type, approving
+  and rejecting one by one. Only approving puts a question into the question bank.
+
+Tested with an imitation of OpenAI only. How well the real model reads real exams has to be tried with a key.
+
+Not built:
+
+- Old Word files (.doc). Save them as DOCX.
+- Pictures of the pages of a Word file. Its text is shown instead.
+- Without OpenAI: reading passages as one question with parts, and in photos all formulas except simple
+  fractions. "÷" is often read as "+" there. In PDF files, fractions, roots and lines above letters work.
+- Formulas made with MathType in Word files.
+- Approving several questions with one click, on purpose.
