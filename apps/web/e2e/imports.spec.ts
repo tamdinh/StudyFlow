@@ -149,9 +149,12 @@ test("a draft exam is made of a document", async ({ page }) => {
   await expect(card(page, 4).getByText("Đã duyệt")).toBeVisible();
   await card(page, 1).getByRole("button", { name: "Duyệt" }).click();
   await expect(card(page, 1).getByText("Đã duyệt")).toBeVisible();
+  await card(page, 2).getByRole("button", { name: "Từ chối" }).click();
+  await expect(card(page, 2).getByText("Đã từ chối")).toBeVisible();
 
   // The document names no title, so the file does. What it leaves open is listed, not made up.
-  await page.getByRole("link", { name: "exam", exact: true }).click();
+  const draft = page.getByRole("link", { name: "exam", exact: true });
+  await draft.click();
   await expect(page.getByRole("heading", { name: "exam", level: 1 })).toBeVisible();
   await expect(page.getByText("Bản nháp")).toBeVisible();
   await expect(page.getByText(/^2 câu · /)).toBeVisible();
@@ -159,8 +162,18 @@ test("a draft exam is made of a document", async ({ page }) => {
     "Số nào lớn nhất",
   );
   await expect(page.getByText("Thời gian làm bài (đang để trống)")).toBeVisible();
-  await expect(page.getByText("Còn 5 câu trong tài liệu")).toBeVisible();
+  await expect(page.getByText("Còn 4 câu trong tài liệu")).toBeVisible();
   await expectNoSidewaysScroll(page);
+
+  // The rest at once.
+  await page.getByRole("link", { name: "Duyệt câu hỏi" }).click();
+  const all = page.getByRole("button", { name: "Duyệt 4 câu đã đủ đáp án" });
+  await all.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Duyệt 4 câu" }).click();
+  await expect(page.getByText("0 chờ duyệt · 6 đã duyệt · 1 đã từ chối")).toBeVisible();
+  await expect(all).toBeHidden();
+  await draft.click();
+  await expect(page.getByText(/^6 câu · /)).toBeVisible();
   await page.getByRole("link", { name: "Sửa", exact: true }).click();
   await expect(page.getByLabel("Thời gian làm bài (phút)")).toHaveValue("");
 });

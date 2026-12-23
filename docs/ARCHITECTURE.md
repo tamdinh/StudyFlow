@@ -51,8 +51,8 @@ person -> compares each with the document -> edits, rejects or approves -> quest
 
 - The database is the queue. The worker asks for a waiting row every three seconds, and `skip locked` lets
   several workers share the work. A document gets three attempts, and its owner can ask again three times.
-- The worker cannot publish. It writes `extracted_questions`; only `approveFoundQuestion` in
-  `services/imports` makes a question of one, for its owner, and only if nothing is missing.
+- The worker cannot publish. It writes `extracted_questions`; only approving, in
+  `services/imports`, makes a question of one, for its owner, and only if nothing is missing.
 - With an OpenAI key, a language model gets the text and pictures of the pages, and returns questions in a
   fixed structure. Without one, rules look for "Câu 1", "A.", "B." and a list of answers.
 - An answer counts only if the document states it. The model has to quote the line, and the worker looks

@@ -2,13 +2,18 @@
 
 import Link from "next/link";
 import { useId, useRef, useState, useTransition } from "react";
+import { ConfirmAction } from "@/components/confirm-action";
 import { QuestionView } from "@/components/question/question-view";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { getMessages } from "@/lib/i18n";
 import type { FoundQuestion } from "@/lib/import-schemas";
 import { cn } from "@/lib/utils";
-import { approveFoundQuestionAction, setRejectedAction } from "./actions";
+import {
+  approveFoundQuestionAction,
+  approveFoundQuestionsAction,
+  setRejectedAction,
+} from "./actions";
 import { SourcePage, type SourcePageData } from "./source-page";
 
 type ReviewProps = { importId: string; pages: SourcePageData[]; questions: FoundQuestion[] };
@@ -24,6 +29,13 @@ export function Review({ importId, pages, questions }: ReviewProps) {
   const foundId = useId();
   const page = pages.find(({ number }) => number === shown.page) ?? pages[0];
   const chosen = questions.find(({ id }) => id === shown.questionId);
+
+  const complete = questions.filter(
+    ({ status, problems }) => status === "pending" && problems.length === 0,
+  );
+  const doubtful = complete.filter(
+    ({ warnings, confidence }) => warnings.length > 0 || confidence !== "high",
+  ).length;
 
   const show = (question: FoundQuestion) => {
     setShown({ page: question.pageNumber, questionId: question.id });
@@ -81,6 +93,19 @@ export function Review({ importId, pages, questions }: ReviewProps) {
         <h2 id={foundId} className="font-semibold">
           {text.found}
         </h2>
+        {complete.length > 1 && (
+          <ConfirmAction
+            variant="default"
+            label={text.approveAll(complete.length)}
+            title={text.approveAllTitle(complete.length)}
+            hint={text.approveAllHint(doubtful)}
+            action={approveFoundQuestionsAction.bind(
+              null,
+              importId,
+              complete.map(({ id }) => id),
+            )}
+          />
+        )}
         <ol className="flex flex-col gap-4">
           {questions.map((question, index) => (
             <FoundCard

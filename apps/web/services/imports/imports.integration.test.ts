@@ -24,6 +24,7 @@ import { createFamilyStudent } from "@/services/students";
 import { localDatabaseUrl } from "../../../../packages/database/test/local-database.ts";
 import {
   approveFoundQuestion,
+  approveFoundQuestions,
   createImport,
   createImportFromLink,
   deleteImport,
@@ -406,6 +407,19 @@ describe("other people", () => {
   });
 });
 
+it("approves several questions, but only complete ones of the user's own document", async () => {
+  const user = await register();
+  const other = await register();
+  const { importId, ids } = await ready(user, found(), found({ answers: [] }), found());
+  await setRejected(db, user, ids[2]!, true);
+  expect(await approveFoundQuestions(db, other, importId, ids)).toBe(0);
+  expect(await approveFoundQuestions(db, user, randomUUID(), ids)).toBe(0);
+  expect(await approveFoundQuestions(db, user, importId, ids)).toBe(1);
+  const statuses = (await getImport(db, user, importId))!.questions.map(({ status }) => status);
+  expect(statuses).toEqual(["approved", "pending", "rejected"]);
+  expect(await questionCount(user)).toBe(1);
+});
+
 describe("a draft exam", () => {
   /** With the exam that the worker makes, still empty. */
   async function readyWithExam(owner: UserClaims, prompts: string[]) {
@@ -460,8 +474,7 @@ describe("a draft exam", () => {
     await approveFoundQuestion(db, user, ids[2]!);
     await approveFoundQuestion(db, user, ids[0]!);
     expect(await order(user, examId)).toEqual([["Một?", "Ba?"]]);
-    await approveFoundQuestion(db, user, ids[3]!);
-    await approveFoundQuestion(db, user, ids[1]!);
+    expect(await approveFoundQuestions(db, user, importId, [ids[3]!, ids[1]!, ids[0]!])).toBe(2);
     expect(await order(user, examId)).toEqual([["Một?", "Hai?", "Ba?", "Bốn?"]]);
     expect(await getExamSource(db, user, examId)).toMatchObject({ pending: 0 });
   });

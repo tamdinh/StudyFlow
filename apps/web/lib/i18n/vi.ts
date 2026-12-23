@@ -780,6 +780,12 @@ export const vi = {
     show: "Xem trong tài liệu",
     backToQuestion: "Quay lại câu hỏi",
     approve: "Duyệt",
+    approveAll: (count: number) => `Duyệt ${count} câu đã đủ đáp án`,
+    approveAllTitle: (count: number) => `Duyệt cùng lúc ${count} câu?`,
+    approveAllHint: (doubtful: number) =>
+      (doubtful > 0
+        ? `Trong đó có ${doubtful} câu máy chưa chắc chắn, bạn nên so với tài liệu trước. `
+        : "") + "Các câu này sẽ vào ngân hàng câu hỏi. Câu còn thiếu đáp án vẫn chờ bạn bổ sung.",
     edit: "Sửa",
     reject: "Từ chối",
     undoReject: "Xem xét lại",

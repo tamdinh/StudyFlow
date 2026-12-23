@@ -23,7 +23,7 @@ import {
   type QuestionType,
 } from "@studyflow/question-schema";
 import type { UserClaims } from "@studyflow/validation/user-claims";
-import { and, asc, count, desc, eq, gt, lt, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import type { ExamStatus } from "@/lib/exam-schemas";
 import { getMessages } from "@/lib/i18n";
 import {
@@ -316,10 +316,35 @@ export async function saveFoundQuestion(
   return saved.length > 0;
 }
 
+async function approve(tx: UserTransaction, claims: UserClaims, row: FoundRow) {
+  const created = await createPublishedQuestion(tx, claims, inputOf(row));
+  if (!created || "problems" in created) return created;
+  const { id: questionId } = created;
+  await tx
+    .update(extractedQuestions)
+    .set({ status: "approved", reviewedAt: new Date(), questionId })
+    .where(eq(extractedQuestions.id, row.id));
+  if (row.examId) {
+    const earlier = await tx
+      .select({ id: extractedQuestions.questionId })
+      .from(extractedQuestions)
+      .where(
+        and(
+          eq(extractedQuestions.importId, row.importId),
+          lt(extractedQuestions.position, row.position),
+        ),
+      )
+      .orderBy(desc(extractedQuestions.position));
+    const earlierIds = earlier.flatMap((each) => each.id ?? []);
+    await addToDraftExam(tx, claims, row.examId, questionId, earlierIds);
+  }
+  return { questionId };
+}
+
 /**
  * Puts a question into the question bank, published, and into the draft exam of its document, if there
- * is one. This is the only way there, and it takes a person: the worker never calls it. Refuses a
- * question without an answer.
+ * is one. Only this and `approveFoundQuestions` do, and both take a person: the worker never calls them.
+ * Refuses a question without an answer.
  */
 export function approveFoundQuestion(
   db: Database,
@@ -330,29 +355,37 @@ export function approveFoundQuestion(
     const [row] = await selectFound(tx)
       .where(isPending(id))
       .for("update", { of: extractedQuestions });
-    const created = row ? await createPublishedQuestion(tx, claims, inputOf(row)) : null;
-    if (!row || !created) return null;
-    if ("problems" in created) return created;
-    const { id: questionId } = created;
-    await tx
-      .update(extractedQuestions)
-      .set({ status: "approved", reviewedAt: new Date(), questionId })
-      .where(eq(extractedQuestions.id, id));
-    if (row.examId) {
-      const earlier = await tx
-        .select({ id: extractedQuestions.questionId })
-        .from(extractedQuestions)
-        .where(
-          and(
-            eq(extractedQuestions.importId, row.importId),
-            lt(extractedQuestions.position, row.position),
-          ),
-        )
-        .orderBy(desc(extractedQuestions.position));
-      const earlierIds = earlier.flatMap((each) => each.id ?? []);
-      await addToDraftExam(tx, claims, row.examId, questionId, earlierIds);
+    return row ? approve(tx, claims, row) : null;
+  });
+}
+
+/**
+ * The same for several questions of one document. Those that are not complete, or were decided on
+ * meanwhile, stay as they are. Returns how many were approved.
+ */
+export function approveFoundQuestions(
+  db: Database,
+  claims: UserClaims,
+  importId: string,
+  ids: string[],
+): Promise<number> {
+  return withUserContext(db, claims, async (tx) => {
+    const rows = await selectFound(tx)
+      .where(
+        and(
+          eq(extractedQuestions.importId, importId),
+          inArray(extractedQuestions.id, ids),
+          eq(extractedQuestions.status, "pending"),
+        ),
+      )
+      .orderBy(asc(extractedQuestions.position))
+      .for("update", { of: extractedQuestions });
+    let approved = 0;
+    for (const row of rows) {
+      const result = await approve(tx, claims, row);
+      if (result && "questionId" in result) approved += 1;
     }
-    return { questionId };
+    return approved;
   });
 }
 

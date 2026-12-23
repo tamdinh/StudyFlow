@@ -94,7 +94,8 @@ Decided on 2026-12-22: Tesseract reads scanned pages, not PaddleOCR. See
 - Finding questions, options, answers, points and explanations with OpenAI, or with rules when there is no key.
 - Checks against the document: answers that it does not state are dropped, and doubts are shown.
 - Review beside the original: a frame around the source of each question, editing, another type, approving
-  and rejecting one by one. Only approving puts a question into the question bank.
+  and rejecting. One button approves all questions that are complete, after asking. Only
+  approving puts a question into the question bank.
 - Import from a link to such a file, also a share link of Google Drive, Google Docs or Dropbox.
 - A draft exam of the document, if wanted, with the title, subject, grade, time and instructions that it
   prints. Approved questions join it in order.
@@ -113,4 +114,3 @@ Not built:
 - Without OpenAI: reading passages as one question with parts, and in photos all formulas except simple
   fractions. "÷" is often read as "+" there. In PDF files, fractions, roots and lines above letters work.
 - Formulas made with MathType in Word files.
-- Approving several questions with one click, on purpose.
