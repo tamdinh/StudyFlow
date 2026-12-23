@@ -441,6 +441,25 @@ def _longest_run(start: re.Pattern[str], lines: list[tuple[int, str]]) -> int:
     return best
 
 
+def begins_answers(plain: str) -> bool:
+    """The heading of the list of answers at the end, or that list itself in one line."""
+    if (found := _inline_key.match(plain)) and len(_read_key([found[1]])) >= 2:
+        return True
+    # "Đáp án: B" is the answer to one question.
+    return _key_heading.match(plain) is not None and not re.search(r":\s*\S|\b[A-F]\W*$", plain)
+
+
+def question_starts(texts: list[str]) -> dict[int, int]:
+    """The lines where questions begin, each with its number. A caption under a drawing is not one."""
+    found: dict[int, int] = {}
+    previous = None
+    for index, start in sorted(_starts([(0, text) for text in texts]).items()):
+        rest = without_emphasis(texts[index])[start.end :]
+        if start.number != previous or without_tags(rest).strip():
+            found[index] = previous = start.number
+    return found
+
+
 def begins_part(plain: str) -> bool:
     """ "Phần II" or "Questions 11 to 20"."""
     return bool(_section.match(plain) or _range.match(plain))
