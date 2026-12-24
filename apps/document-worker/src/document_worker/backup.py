@@ -1,5 +1,5 @@
 """
-Backups of the database and of the uploaded files, encrypted, to a place that speaks the S3 protocol.
+Backups of the database and of the uploaded files, encrypted, to S3 storage or to Google Drive.
 The admin page sets where and when; the queue and the history are the table `backup_runs`.
 
 At the destination, inside the folder that the administrator chose:
@@ -20,12 +20,13 @@ import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 import psycopg
 from psycopg import sql
 from psycopg.rows import class_row
 
+from .drive import DriveFailure, GoogleDrive
 from .encryption import Cipher
 from .errors import TemporaryFailure
 from .jobs import Connection
@@ -44,24 +45,48 @@ LEFT_OUT = ["backup_settings", "backup_runs", "student_sessions"]
 """The backups' own tables, whose secrets stay in this project's Vault, and sessions."""
 
 
+class Place(Protocol):
+    """Where the backups go."""
+
+    def keys(self, prefix: str) -> list[str]: ...
+
+    def put_file(self, path: Path, key: str) -> None: ...
+
+    def delete(self, key: str) -> None: ...
+
+
 @dataclass(frozen=True)
 class Destination:
-    endpoint: str
-    region: str
-    bucket: str
+    """What the admin page stores. The fields of the kind that is not chosen do not matter."""
+
+    destination: str
     folder: str
-    access_key_id: str
-    secret_access_key: str | None
     password: str | None
     password_version: uuid.UUID
     keep: int
+    endpoint: str | None
+    region: str | None
+    bucket: str | None
+    access_key_id: str | None
+    secret_access_key: str | None
+    google_client_id: str | None
+    google_client_secret: str | None
+    google_refresh_token: str | None
 
-    def storage(self) -> Storage:
-        if self.secret_access_key is None:
+    def place(self) -> Place:
+        if self.destination == "google_drive":
+            if not (self.google_client_id and self.google_client_secret and self.google_refresh_token):
+                raise BackupFailed("google_auth")
+            return GoogleDrive(self.google_client_id, self.google_client_secret, self.google_refresh_token)
+        if not (self.endpoint and self.bucket and self.access_key_id and self.secret_access_key):
             raise BackupFailed("setup")
         return Storage(
             StorageSettings(
-                self.endpoint, self.bucket, self.access_key_id, self.secret_access_key, self.region
+                self.endpoint,
+                self.bucket,
+                self.access_key_id,
+                self.secret_access_key,
+                self.region or "auto",
             )
         )
 
@@ -78,6 +103,9 @@ class BackupFailed(Exception):
 def _stage(code: str) -> Iterator[None]:
     try:
         yield
+    except DriveFailure as error:
+        # Google says more than that it did not work.
+        raise BackupFailed(error.code or code) from error
     except (TemporaryFailure, psycopg.Error) as error:
         raise BackupFailed(code) from error
 
@@ -124,12 +152,15 @@ def read_destination(connection: Connection) -> Destination | None:
     with connection.cursor(row_factory=class_row(Destination)) as cursor:
         return cursor.execute(
             """
-            select s.endpoint, s.region, s.bucket, s.folder, s.access_key_id,
-              k.decrypted_secret as secret_access_key, p.decrypted_secret as password,
-              s.password_version, s.keep
+            select s.destination, s.folder, p.decrypted_secret as password, s.password_version, s.keep,
+              s.endpoint, s.region, s.bucket, s.access_key_id, k.decrypted_secret as secret_access_key,
+              s.google_client_id, c.decrypted_secret as google_client_secret,
+              t.decrypted_secret as google_refresh_token
             from backup_settings s
-            left join vault.decrypted_secrets k on k.id = s.secret_key_id
             left join vault.decrypted_secrets p on p.id = s.password_id
+            left join vault.decrypted_secrets k on k.id = s.secret_key_id
+            left join vault.decrypted_secrets c on c.id = s.google_client_secret_id
+            left join vault.decrypted_secrets t on t.id = s.google_token_id
             """
         ).fetchone()
 
@@ -190,7 +221,7 @@ def dump(connection: Connection, folder: Path) -> dict[str, Any]:
 
 
 def _mirror(
-    source: Storage, destination: Storage, cipher: Cipher, prefix: str, folder: Path
+    source: Storage, destination: Place, cipher: Cipher, prefix: str, folder: Path
 ) -> dict[str, str]:
     """Copies the files that the destination does not have yet. Returns where each one is."""
     with _stage("destination"):
@@ -204,11 +235,11 @@ def _mirror(
         if target not in there:
             with _stage("source"):
                 found = source.fetch(key, plain)
-            if found is None:  # Deleted in the meantime.
+            if not found:  # Deleted in the meantime.
                 continue
             cipher.encrypt(plain, sealed)
             with _stage("destination"):
-                destination.put_file(sealed, target, metadata={"type": found[0]})
+                destination.put_file(sealed, target)
         files[key] = target
     return files
 
@@ -217,9 +248,9 @@ def _create(
     connection: Connection, source: Storage | None, settings: Destination
 ) -> tuple[str, int, list[str]]:
     """Returns the archive's key, its size, and the files that belong to it."""
-    if settings.secret_access_key is None or settings.password is None:
+    if settings.password is None:
         raise BackupFailed("setup")
-    destination = settings.storage()
+    destination = settings.place()
     now = datetime.datetime.now(datetime.UTC)
     key = f"{settings.folder}/database/{now:%Y-%m-%dT%H-%M-%SZ}.tar.gz.gpg"
     with tempfile.TemporaryDirectory(prefix="backup-") as temporary, Cipher(settings.password) as cipher:
@@ -242,7 +273,7 @@ def _create(
         return key, sealed.stat().st_size, sorted(files.values())
 
 
-def prune(connection: Connection, destination: Storage, keep: int) -> None:
+def prune(connection: Connection, destination: Place, keep: int) -> None:
     """Deletes the backups beyond the newest `keep`, and the files that only they had."""
     connection.execute(
         "delete from backup_runs where status = 'failed' and created_at < now() - interval '90 days'"
@@ -288,7 +319,7 @@ def run(connection: Connection, source: StorageSettings | None, run_id: uuid.UUI
         )
         log.info("Backup %s: %d bytes of rows, %d files", run_id, size, len(files))
         try:
-            prune(connection, settings.storage(), settings.keep)
+            prune(connection, settings.place(), settings.keep)
         except TemporaryFailure:
             # The next backup tries again.
             log.exception("Old backups could not be deleted")

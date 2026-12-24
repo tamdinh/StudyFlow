@@ -32,3 +32,7 @@ export async function storeSecret(
     throw new Error("Could not store a secret in Supabase Vault", { cause });
   }
 }
+
+export const deleteSecret = async (tx: UserTransaction, id: string) => {
+  await tx.execute(sql`delete from vault.secrets where id = ${id}`);
+};

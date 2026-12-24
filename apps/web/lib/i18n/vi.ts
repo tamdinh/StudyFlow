@@ -186,7 +186,7 @@ export const vi = {
     backup: {
       title: "Sao lưu",
       intro:
-        "Cơ sở dữ liệu và các tệp đã tải lên được mã hoá rồi chép đến nơi lưu trữ bạn chọn (mọi dịch vụ tương thích S3, ví dụ Cloudflare R2, Amazon S3, Backblaze B2). Nên dùng một bucket riêng, khoá riêng.",
+        "Cơ sở dữ liệu và các tệp đã tải lên được mã hoá rồi chép đến nơi lưu trữ bạn chọn: một dịch vụ tương thích S3 (Cloudflare R2, Amazon S3, Backblaze B2…) hoặc Google Drive.",
       restoreHint:
         "Cách khôi phục nằm trong docs/BACKUPS.md. Hãy thử khôi phục vào một dự án khác trước khi tin vào bản sao lưu.",
       never: "Chưa có bản sao lưu nào.",
@@ -200,11 +200,35 @@ export const vi = {
       busy: "Đang có một bản sao lưu chờ hoặc đang chạy.",
       settings: "Cài đặt sao lưu",
       destination: "Nơi lưu trữ",
+      kind: "Loại",
+      kinds: { s3: "S3 tương thích", google_drive: "Google Drive" },
+      driveSteps:
+        "Trong Google Cloud Console: bật Google Drive API, đặt màn hình đồng ý ở trạng thái In production (ở Testing, quyền hết hạn sau 7 ngày), rồi tạo OAuth client loại Web application với Authorized redirect URI dưới đây. Ứng dụng chỉ thấy các tệp do chính nó tạo.",
+      clientId: "Client ID",
+      clientSecret: "Client secret",
+      clientSecretRequired: "Vui lòng nhập Client secret.",
+      googleAccount: "Tài khoản Google",
+      connected: (email: string) => `Đã kết nối: ${email}`,
+      notConnected: "Chưa kết nối tài khoản Google, nên chưa sao lưu được.",
+      connect: "Kết nối với Google",
+      reconnect: "Kết nối lại",
+      disconnect: "Ngắt kết nối",
+      disconnected: "Đã ngắt kết nối.",
+      connectFailed:
+        "Chưa kết nối được. Kiểm tra Client ID, secret, redirect URI và Google Drive API đã bật, rồi thử lại.",
+      googleOk: "Kết nối được: Google cho phép ghi vào Drive.",
+      googleChecks: {
+        not_connected: "Hãy kết nối tài khoản Google trước.",
+        reconnect: "Google không còn chấp nhận quyền đã cấp. Hãy kết nối lại.",
+        no_answer: "Không kết nối được với Google Drive. Hãy thử lại.",
+      },
       endpoint: "Địa chỉ (endpoint)",
       endpointHint: "Ví dụ với R2: https://<account id>.r2.cloudflarestorage.com",
       bucket: "Tên bucket",
       folder: "Thư mục",
       folderHint: "Mọi thứ được ghi bên trong thư mục này.",
+      driveFolderHint: "Được tạo ở gốc Drive của bạn, nếu chưa có.",
+      badDriveFolder: "Vui lòng nhập một tên thư mục, không có dấu gạch chéo.",
       region: "Vùng (region)",
       regionHint: "R2 dùng auto. Amazon S3 cần đúng vùng của bucket.",
       accessKeyId: "Access Key ID",
@@ -251,6 +275,8 @@ export const vi = {
       errors: {
         setup: "Không đọc được cài đặt. Hãy nhập lại khoá và mật khẩu rồi lưu.",
         database: "Không đọc được cơ sở dữ liệu.",
+        google_auth: "Google không cho phép ghi. Hãy kết nối lại tài khoản.",
+        drive_full: "Google Drive đã đầy.",
         source: "Không đọc được các tệp đã tải lên.",
         destination: "Không ghi được vào nơi lưu trữ. Hãy bấm Kiểm tra kết nối.",
         interrupted: "Bị ngắt giữa chừng.",

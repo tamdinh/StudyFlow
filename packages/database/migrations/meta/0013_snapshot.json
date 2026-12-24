@@ -1,5 +1,5 @@
 {
-  "id": "db09e01b-64a0-4477-b181-d6c4e3b57baa",
+  "id": "54603311-d444-4b93-8d7d-929da0ccd808",
   "prevId": "4d592a51-2b48-4a28-a69f-599c3a9aabc2",
   "version": "7",
   "dialect": "postgresql",
@@ -277,6 +277,13 @@
           "notNull": true,
           "default": true
         },
+        "destination": {
+          "name": "destination",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'s3'"
+        },
         "frequency": {
           "name": "frequency",
           "type": "text",
@@ -298,41 +305,65 @@
           "notNull": true,
           "default": 14
         },
-        "endpoint": {
-          "name": "endpoint",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "region": {
-          "name": "region",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "bucket": {
-          "name": "bucket",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
         "folder": {
           "name": "folder",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
+        "endpoint": {
+          "name": "endpoint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "region": {
+          "name": "region",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bucket": {
+          "name": "bucket",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "access_key_id": {
           "name": "access_key_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "secret_key_id": {
           "name": "secret_key_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "google_client_id": {
+          "name": "google_client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "google_client_secret_id": {
+          "name": "google_client_secret_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "google_token_id": {
+          "name": "google_token_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "google_email": {
+          "name": "google_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "password_id": {
           "name": "password_id",
@@ -385,6 +416,18 @@
         "backup_settings_singleton_check": {
           "name": "backup_settings_singleton_check",
           "value": "\"backup_settings\".\"singleton\""
+        },
+        "backup_settings_destination_check": {
+          "name": "backup_settings_destination_check",
+          "value": "\"backup_settings\".\"destination\" in ('s3', 'google_drive')"
+        },
+        "backup_settings_s3_check": {
+          "name": "backup_settings_s3_check",
+          "value": "\"backup_settings\".\"destination\" <> 's3' or num_nulls(\"backup_settings\".\"endpoint\", \"backup_settings\".\"region\", \"backup_settings\".\"bucket\", \"backup_settings\".\"access_key_id\", \"backup_settings\".\"secret_key_id\") = 0"
+        },
+        "backup_settings_google_drive_check": {
+          "name": "backup_settings_google_drive_check",
+          "value": "\"backup_settings\".\"destination\" <> 'google_drive' or num_nulls(\"backup_settings\".\"google_client_id\", \"backup_settings\".\"google_client_secret_id\") = 0"
         },
         "backup_settings_frequency_check": {
           "name": "backup_settings_frequency_check",

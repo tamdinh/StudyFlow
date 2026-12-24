@@ -87,6 +87,7 @@ test("an administrator finds where the AI is set up", async ({ page }, testInfo)
   await expectNoSidewaysScroll(page);
 });
 
+// One test for both destinations: there is one row of settings.
 test("an administrator backs everything up", async ({ page }, testInfo) => {
   // One database, and one backup of it at a time.
   test.skip(testInfo.project.name !== "desktop");
@@ -100,6 +101,8 @@ test("an administrator backs everything up", async ({ page }, testInfo) => {
   // The local stack's storage stands in for the destination. The worker's `.env` has the same keys.
   if (existsSync(env)) process.loadEnvFile(env);
   const form = page.getByRole("form", { name: "Cài đặt sao lưu" });
+  // An earlier run may have left Google Drive chosen.
+  await form.getByLabel("Loại").selectOption("s3");
   await form.getByLabel("Địa chỉ (endpoint)").fill(process.env.R2_ENDPOINT!);
   await form.getByLabel("Tên bucket").fill("backups");
   await form.getByLabel("Access Key ID").fill(process.env.R2_ACCESS_KEY_ID!);
@@ -124,4 +127,26 @@ test("an administrator backs everything up", async ({ page }, testInfo) => {
     timeout: 30_000,
   });
   await expectNoSidewaysScroll(page);
+
+  // Google itself cannot be reached from a test, so this stops where the browser would leave for it.
+  await form.getByLabel("Loại").selectOption("google_drive");
+  await expect(form.getByText("/admin/backup/google")).toBeVisible();
+  await form.getByLabel("Thư mục").fill("StudyFlow");
+  await form.getByLabel("Client ID").fill("e2e-client.apps.googleusercontent.com");
+  await form.getByLabel("Client secret").fill("e2e-secret");
+  await form.getByLabel("Mật khẩu mã hoá").fill("mat-khau-sao-luu-thu");
+  await form.getByRole("button", { name: "Lưu" }).click();
+  await expect(form.getByRole("status")).toContainText("Đã lưu");
+
+  await page.route("https://accounts.google.com/**", (route) => route.fulfill({ body: "Google" }));
+  await page.getByRole("button", { name: "Kết nối với Google" }).click();
+  await page.waitForURL("https://accounts.google.com/**");
+  const asked = new URL(page.url()).searchParams;
+  expect(asked.get("client_id")).toBe("e2e-client.apps.googleusercontent.com");
+  expect(asked.get("redirect_uri")).toMatch(/\/admin\/backup\/google$/);
+
+  // A refusal, as when the administrator presses Cancel there.
+  await page.goto(`/admin/backup/google?error=access_denied&state=${asked.get("state")}`);
+  await expect(page).toHaveURL(/\/admin\/backup\?google=failed/);
+  await expect(page.getByRole("alert").filter({ hasText: "Chưa kết nối được" })).toBeVisible();
 });

@@ -77,8 +77,8 @@ export const aiProviders = pgTable(
 
 /**
  * Where and when the document worker backs everything up, in one row that the first save inserts. It
- * has no policies or grants: only the server and the worker read it. The destination's secret key and
- * the password that encrypts the backups are in Supabase Vault.
+ * has no policies or grants: only the server and the worker read it. Every secret is in Supabase
+ * Vault: the S3 secret key, Google's client secret and token, and the password of the backups.
  */
 export const backupSettings = pgTable(
   "backup_settings",
@@ -86,17 +86,27 @@ export const backupSettings = pgTable(
     id: primaryId(),
     /** Always true, and unique, so that there is only one row. */
     singleton: boolean("singleton").notNull().default(true),
+    /** "s3" or "google_drive". The other one's columns keep what was entered for it. */
+    destination: text("destination").notNull().default("s3"),
     frequency: text("frequency").notNull().default("off"),
     /** Of the day, in Vietnam, where everyone here lives. */
     hour: integer("hour").notNull().default(2),
     /** How many successful backups stay at the destination. */
     keep: integer("keep").notNull().default(14),
-    endpoint: text("endpoint").notNull(),
-    region: text("region").notNull(),
-    bucket: text("bucket").notNull(),
+    /** The folder in the bucket, or the name of the folder in Google Drive. */
     folder: text("folder").notNull(),
-    accessKeyId: text("access_key_id").notNull(),
-    secretKeyId: uuid("secret_key_id").notNull(),
+    endpoint: text("endpoint"),
+    region: text("region"),
+    bucket: text("bucket"),
+    accessKeyId: text("access_key_id"),
+    secretKeyId: uuid("secret_key_id"),
+    /** Of the OAuth client that the administrator made in Google Cloud. */
+    googleClientId: text("google_client_id"),
+    googleClientSecretId: uuid("google_client_secret_id"),
+    /** The refresh token. Null until the administrator has connected an account. */
+    googleTokenId: uuid("google_token_id"),
+    /** Of the connected account, to show which one it is. */
+    googleEmail: text("google_email"),
     passwordId: uuid("password_id").notNull(),
     /** New with every new password, so that the files are copied again under it. */
     passwordVersion: uuid("password_version").notNull().defaultRandom(),
@@ -107,6 +117,15 @@ export const backupSettings = pgTable(
   (table) => [
     unique("backup_settings_singleton_unique").on(table.singleton),
     check("backup_settings_singleton_check", sql`${table.singleton}`),
+    check("backup_settings_destination_check", sql`${table.destination} in ('s3', 'google_drive')`),
+    check(
+      "backup_settings_s3_check",
+      sql`${table.destination} <> 's3' or num_nulls(${table.endpoint}, ${table.region}, ${table.bucket}, ${table.accessKeyId}, ${table.secretKeyId}) = 0`,
+    ),
+    check(
+      "backup_settings_google_drive_check",
+      sql`${table.destination} <> 'google_drive' or num_nulls(${table.googleClientId}, ${table.googleClientSecretId}) = 0`,
+    ),
     check("backup_settings_frequency_check", sql`${table.frequency} in ('off', 'daily', 'weekly')`),
     check("backup_settings_hour_check", sql`${table.hour} between 0 and 23`),
     check("backup_settings_keep_check", sql`${table.keep} between 1 and 90`),

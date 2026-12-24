@@ -2,9 +2,9 @@ import "server-only";
 import { withOwnerRights, type Database, type UserTransaction } from "@studyflow/database";
 import { aiProviders, appSettings, auditLog } from "@studyflow/database/schema";
 import type { UserClaims } from "@studyflow/validation/user-claims";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { AiChoice, AiProviderId, AiProviderInput } from "@/lib/ai-providers";
-import { readSecret, storeSecret } from "./vault";
+import { deleteSecret, readSecret, storeSecret } from "./vault";
 
 /*
  * Which language model the document worker uses. A key goes into Supabase Vault and is never sent to
@@ -114,7 +114,7 @@ export async function removeAiProvider(
       .where(eq(aiProviders.provider, provider))
       .returning({ id: aiProviders.id, secretId: aiProviders.secretId });
     if (!row) return;
-    if (row.secretId) await tx.execute(sql`delete from vault.secrets where id = ${row.secretId}`);
+    if (row.secretId) await deleteSecret(tx, row.secretId);
     await tx
       .update(appSettings)
       .set({ aiProvider: "none" })

@@ -47,7 +47,10 @@ class Storage:
             raise TemporaryFailure from error
 
     def delete(self, key: str) -> None:
-        self._client.delete_object(Bucket=self._bucket, Key=key)
+        try:
+            self._client.delete_object(Bucket=self._bucket, Key=key)
+        except (BotoCoreError, ClientError) as error:
+            raise TemporaryFailure from error
 
     def keys(self, prefix: str = "") -> list[str]:
         try:
@@ -58,8 +61,8 @@ class Storage:
         except (BotoCoreError, ClientError) as error:
             raise TemporaryFailure from error
 
-    def fetch(self, key: str, path: Path) -> tuple[str, dict[str, str]] | None:
-        """Writes the object to `path`, however large. Its type and metadata, or None if it is gone."""
+    def fetch(self, key: str, path: Path) -> bool:
+        """Writes the object to `path`, however large. False if it is gone."""
         try:
             response = self._client.get_object(Bucket=self._bucket, Key=key)
             with path.open("wb") as file:
@@ -67,22 +70,15 @@ class Storage:
                     file.write(block)
         except ClientError as error:
             if error.response.get("Error", {}).get("Code") == "NoSuchKey":
-                return None
+                return False
             raise TemporaryFailure from error
         except BotoCoreError as error:
             raise TemporaryFailure from error
-        return response.get("ContentType", "application/octet-stream"), response.get("Metadata", {})
+        return True
 
-    def put_file(
-        self,
-        path: Path,
-        key: str,
-        content_type: str = "application/octet-stream",
-        metadata: dict[str, str] | None = None,
-    ) -> None:
+    def put_file(self, path: Path, key: str, content_type: str = "application/octet-stream") -> None:
         """As `upload`, but of any type and size."""
-        extra = {"ContentType": content_type, "Metadata": metadata or {}}
         try:
-            self._client.upload_file(str(path), self._bucket, key, ExtraArgs=extra)
+            self._client.upload_file(str(path), self._bucket, key, ExtraArgs={"ContentType": content_type})
         except (Boto3Error, BotoCoreError, ClientError) as error:
             raise TemporaryFailure from error

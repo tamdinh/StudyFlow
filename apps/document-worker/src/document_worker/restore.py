@@ -8,11 +8,12 @@ import argparse
 import getpass
 import json
 import os
+import shutil
 import subprocess
 import tarfile
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from psycopg import sql
 
@@ -60,15 +61,66 @@ def restore_rows(connection: Connection, folder: Path, manifest: dict[str, Any])
         connection.execute("update app_settings set ai_provider = null")
 
 
-def restore_files(source: Storage, target: Storage, cipher: Cipher, files: dict[str, str]) -> None:
+class Source(Protocol):
+    def keys(self, prefix: str) -> list[str]: ...
+
+    def fetch(self, key: str, path: Path) -> bool: ...
+
+
+class Download:
+    """
+    The backup folder as downloaded from the destination, such as from Google Drive: a folder with
+    `database` and `files-...` in it. In names from Drive, `~` stands for `/`.
+    """
+
+    def __init__(self, folder: Path, name: str) -> None:
+        self._folder = folder
+        self._name = name
+
+    def _files(self) -> dict[str, Path]:
+        return {
+            f"{self._name}/{path.relative_to(self._folder).as_posix().replace('~', '/')}": path
+            for path in self._folder.rglob("*")
+            if path.is_file()
+        }
+
+    def keys(self, prefix: str) -> list[str]:
+        return sorted(key for key in self._files() if key.startswith(prefix))
+
+    def fetch(self, key: str, path: Path) -> bool:
+        found = self._files().get(key)
+        if found is not None:
+            shutil.copyfile(found, path)
+        return found is not None
+
+
+DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+
+def content_type(path: Path) -> str:
+    """Of the kinds of files that the app stores, decided by their first bytes, as it does itself."""
+    with path.open("rb") as file:
+        start = file.read(1024)
+    if start.startswith(b"\x89PNG"):
+        return "image/png"
+    if start.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if start.startswith(b"RIFF") and start[8:12] == b"WEBP":
+        return "image/webp"
+    if b"%PDF-" in start:
+        return "application/pdf"
+    # The only kind of ZIP archive that can be uploaded.
+    return DOCX if start.startswith(b"PK\x03\x04") else "application/octet-stream"
+
+
+def restore_files(source: Source, target: Storage, cipher: Cipher, files: dict[str, str]) -> None:
     with tempfile.TemporaryDirectory(prefix="restore-") as temporary:
         sealed, plain = Path(temporary) / "file.gpg", Path(temporary) / "file"
         for key, stored in files.items():
-            found = source.fetch(stored, sealed)
-            if found is None:
-                raise SystemExit(f"The destination no longer has {stored}")
+            if not source.fetch(stored, sealed):
+                raise SystemExit(f"The backup no longer has {stored}")
             cipher.decrypt(sealed, plain)
-            target.put_file(plain, key, content_type=found[1].get("type", "application/octet-stream"))
+            target.put_file(plain, key, content_type(plain))
 
 
 def _storage(prefix: str) -> Storage | None:
@@ -87,11 +139,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m document_worker.restore", description=__doc__)
     parser.add_argument("backup", nargs="?", help="which one, as --list names it; else the newest")
     parser.add_argument("--list", action="store_true", help="only list the backups")
+    parser.add_argument("--from", dest="download", type=Path, help="a downloaded copy of the backup folder")
     arguments = parser.parse_args()
-    source = _storage("BACKUP_")
-    if source is None:
-        raise SystemExit("Set BACKUP_ENDPOINT and the other variables of the destination")
     folder = os.environ.get("BACKUP_FOLDER", "").strip().strip("/") or "studyflow"
+    source: Source | None
+    if arguments.download:
+        source = Download(arguments.download, folder)
+    else:
+        source = _storage("BACKUP_")
+    if source is None:
+        raise SystemExit("Set BACKUP_ENDPOINT and the other variables of the destination, or use --from")
     backups = sorted(source.keys(f"{folder}/database/"))
     if arguments.list:
         print("\n".join(backups) or "No backups")
@@ -108,7 +165,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="restore-") as temporary, Cipher(password) as cipher:
         work = Path(temporary)
         print(f"Restoring {key}")
-        if source.fetch(key, work / "backup.gpg") is None:
+        if not source.fetch(key, work / "backup.gpg"):
             raise SystemExit("The backup is gone")
         try:
             cipher.decrypt(work / "backup.gpg", work / "backup.tar.gz")

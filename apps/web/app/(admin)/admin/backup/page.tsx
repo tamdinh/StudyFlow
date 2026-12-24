@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Alert } from "@/components/ui/alert";
-import { BackupForm, BackupNow } from "@/features/admin/backup-settings";
+import { BackupForm, BackupNow, GoogleAccount } from "@/features/admin/backup-settings";
 import { requireAdmin } from "@/lib/auth/current-user";
 import { formatDateTime } from "@/lib/dates";
 import { getDatabase } from "@/lib/db";
@@ -15,8 +15,9 @@ export const metadata: Metadata = { title: text.title };
 const megabytes = (bytes: number) =>
   `${(bytes / 1_000_000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} MB`;
 
-export default async function AdminBackupPage() {
+export default async function AdminBackupPage({ searchParams }: PageProps<"/admin/backup">) {
   await requireAdmin();
+  const { google } = await searchParams;
   const { settings, runs, lastDone } = await getBackups(getDatabase());
   const latest = runs[0];
   const isActive = latest?.status === "queued" || latest?.status === "running";
@@ -36,7 +37,13 @@ export default async function AdminBackupPage() {
         {settings && <BackupNow isActive={isActive} />}
       </div>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,36rem)_minmax(0,1fr)] lg:items-start">
-        <BackupForm saved={settings} />
+        <div className="flex flex-col gap-6">
+          {google === "failed" && <Alert variant="error">{text.connectFailed}</Alert>}
+          {settings?.destination === "google_drive" && (
+            <GoogleAccount email={settings.googleEmail} />
+          )}
+          <BackupForm saved={settings} />
+        </div>
         {runs.length > 0 && (
           <section aria-labelledby="history" className="flex flex-col gap-3">
             <h2 id="history" className="text-lg font-bold">

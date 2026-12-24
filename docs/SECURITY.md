@@ -28,11 +28,12 @@ allows it.
   the address of a compatible service asks for the key again. That address is not restricted, so the
   administrator can name a server inside the network. Changes are written to the audit log, without the key.
 - **Backups.** Encrypted with the administrator's password (OpenPGP, AES-256) before they leave the server.
-  The password and the storage key are in Supabase Vault and are never sent to a browser again. Whoever
-  has the app's server or admin account can also delete the backups, and an administrator can
-  send a copy of all data to a destination of their own, so that account needs a strong password; a bucket with versioning or object
-  lock at the provider guards against that. Deleted accounts stay in old backups until those are removed
-  (`docs/BACKUPS.md`).
+  The password, the storage key and Google's client secret and token are in Supabase Vault and are never
+  sent to a browser again. In Google Drive the app can reach only the files that it made (`drive.file`).
+  Whoever has the app's server or admin account can also delete the backups, which versioning or object
+  lock at an S3 provider guards against. An administrator can send a copy of all data to a destination of
+  their own, so that account needs a strong password. Deleted accounts stay in old backups until those are
+  removed (`docs/BACKUPS.md`).
 - **Questions and answer keys.** Only the person who wrote a question can read or change it, in the
   database too. Tests cover other parents and students, and references to other people's
   subjects, curricula and pictures.

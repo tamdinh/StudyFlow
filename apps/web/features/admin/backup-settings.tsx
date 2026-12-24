@@ -1,20 +1,30 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition, type FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, useTransition, type FormEvent } from "react";
 import { FormField } from "@/components/form-field";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { backupFrequencies, type BackupFrequency } from "@/lib/backup";
+import {
+  backupDestinations,
+  backupFrequencies,
+  GOOGLE_CALLBACK_PATH,
+  type BackupDestinationKind,
+  type BackupFrequency,
+  type BackupSettingsInput,
+} from "@/lib/backup";
 import type { ActionResult } from "@/lib/form-schemas";
 import { getMessages } from "@/lib/i18n";
 import type { SavedBackupSettings } from "@/services/admin/backup";
 import {
   backUpNowAction,
+  connectGoogleAction,
+  disconnectGoogleAction,
   saveBackupSettingsAction,
   testBackupDestinationAction,
+  testGoogleDriveAction,
 } from "./backup-actions";
 
 type Outcome = { error: string } | { message: string };
@@ -39,6 +49,63 @@ const Result = ({ outcome }: { outcome?: Outcome }) =>
   ) : (
     <Alert>{outcome.message}</Alert>
   );
+
+/** The site's address as the browser has it. Empty while the server renders. */
+const useOrigin = () =>
+  useSyncExternalStore(
+    () => () => {},
+    () => window.location.origin,
+    () => "",
+  );
+
+/** Which Google account takes the backups, and the way to give or take back that access. */
+export function GoogleAccount({ email }: { email: string | null }) {
+  const { admin, form } = getMessages();
+  const text = admin.backup;
+  const { outcome, setOutcome, pending, run } = useOutcome();
+  const [leaving, startLeaving] = useTransition();
+
+  const connect = () =>
+    startLeaving(async () => {
+      const result = await connectGoogleAction(window.location.origin).catch(
+        () => ({ ok: false, error: form.failed }) as const,
+      );
+      if (result.ok) window.location.assign(result.url);
+      else setOutcome({ error: result.error });
+    });
+
+  return (
+    <section aria-label={text.googleAccount} className="flex max-w-xl flex-col gap-3">
+      <p className="font-semibold wrap-anywhere">
+        {email ? text.connected(email) : text.notConnected}
+      </p>
+      <div className="flex flex-wrap gap-3">
+        <Button variant={email ? "outline" : "default"} disabled={leaving} onClick={connect}>
+          {email ? text.reconnect : text.connect}
+        </Button>
+        {email && (
+          <>
+            <Button
+              variant="outline"
+              disabled={pending}
+              onClick={() => run(testGoogleDriveAction, text.googleOk)}
+            >
+              {text.test}
+            </Button>
+            <Button
+              variant="ghost"
+              disabled={pending}
+              onClick={() => run(disconnectGoogleAction, text.disconnected)}
+            >
+              {text.disconnect}
+            </Button>
+          </>
+        )}
+      </div>
+      <Result outcome={outcome} />
+    </section>
+  );
+}
 
 /** Asks for a backup, and reloads the page while one is waiting or running. */
 export function BackupNow({ isActive }: { isActive: boolean }) {
@@ -66,7 +133,11 @@ export function BackupNow({ isActive }: { isActive: boolean }) {
 
 export function BackupForm({ saved }: { saved: SavedBackupSettings | null }) {
   const text = getMessages().admin.backup;
+  const origin = useOrigin();
   const [values, setValues] = useState({
+    destination: saved?.destination ?? ("s3" as BackupDestinationKind),
+    clientId: saved?.clientId ?? "",
+    clientSecret: "",
     endpoint: saved?.endpoint ?? "",
     region: saved?.region ?? "auto",
     bucket: saved?.bucket ?? "",
@@ -90,18 +161,16 @@ export function BackupForm({ saved }: { saved: SavedBackupSettings | null }) {
     autoCapitalize: "none",
   });
 
+  const isDrive = values.destination === "google_drive";
   const save = (event: FormEvent) => {
     event.preventDefault();
+    const input = { ...values, hour: Number(values.hour), keep: Number(values.keep) };
     run(
-      () =>
-        saveBackupSettingsAction({
-          ...values,
-          hour: Number(values.hour),
-          keep: Number(values.keep),
-        }),
+      // The server checks which destination it is, and takes that one's fields.
+      () => saveBackupSettingsAction(input as BackupSettingsInput),
       text.saved,
       // Stored now, and they have no business staying in the page.
-      () => setValues((current) => ({ ...current, secretKey: "", password: "" })),
+      () => setValues((current) => ({ ...current, secretKey: "", clientSecret: "", password: "" })),
     );
   };
 
@@ -109,31 +178,68 @@ export function BackupForm({ saved }: { saved: SavedBackupSettings | null }) {
     <form noValidate aria-label={text.settings} onSubmit={save} className="flex flex-col gap-6">
       <fieldset className="flex max-w-xl flex-col gap-4">
         <legend className="mb-3 text-lg font-bold">{text.destination}</legend>
-        <FormField label={text.endpoint} hint={text.endpointHint}>
-          {(control) => <Input {...control} type="url" {...field("endpoint")} />}
-        </FormField>
-        <FormField label={text.bucket}>
-          {(control) => <Input {...control} {...field("bucket")} />}
-        </FormField>
-        <FormField label={text.folder} hint={text.folderHint}>
-          {(control) => <Input {...control} {...field("folder")} />}
-        </FormField>
-        <FormField label={text.region} hint={text.regionHint}>
-          {(control) => <Input {...control} {...field("region")} />}
-        </FormField>
-        <FormField label={text.accessKeyId}>
-          {(control) => <Input {...control} autoComplete="off" {...field("accessKeyId")} />}
-        </FormField>
-        <FormField label={text.secretKey} hint={saved ? text.keyKept : undefined}>
+        <FormField label={text.kind}>
           {(control) => (
-            <Input
-              {...control}
-              type="password"
-              autoComplete="new-password"
-              {...field("secretKey")}
-            />
+            <NativeSelect {...control} {...field("destination")}>
+              {backupDestinations.map((destination) => (
+                <option key={destination} value={destination}>
+                  {text.kinds[destination]}
+                </option>
+              ))}
+            </NativeSelect>
           )}
         </FormField>
+        <FormField label={text.folder} hint={isDrive ? text.driveFolderHint : text.folderHint}>
+          {(control) => <Input {...control} {...field("folder")} />}
+        </FormField>
+        {isDrive ? (
+          <>
+            <div className="flex flex-col gap-2 text-muted-foreground">
+              <p>{text.driveSteps}</p>
+              <p className="font-semibold break-all text-foreground">
+                {origin && `${origin}${GOOGLE_CALLBACK_PATH}`}
+              </p>
+            </div>
+            <FormField label={text.clientId}>
+              {(control) => <Input {...control} autoComplete="off" {...field("clientId")} />}
+            </FormField>
+            <FormField label={text.clientSecret} hint={saved?.clientId ? text.keyKept : undefined}>
+              {(control) => (
+                <Input
+                  {...control}
+                  type="password"
+                  autoComplete="new-password"
+                  {...field("clientSecret")}
+                />
+              )}
+            </FormField>
+          </>
+        ) : (
+          <>
+            <FormField label={text.endpoint} hint={text.endpointHint}>
+              {(control) => <Input {...control} type="url" {...field("endpoint")} />}
+            </FormField>
+            <FormField label={text.bucket}>
+              {(control) => <Input {...control} {...field("bucket")} />}
+            </FormField>
+            <FormField label={text.region} hint={text.regionHint}>
+              {(control) => <Input {...control} {...field("region")} />}
+            </FormField>
+            <FormField label={text.accessKeyId}>
+              {(control) => <Input {...control} autoComplete="off" {...field("accessKeyId")} />}
+            </FormField>
+            <FormField label={text.secretKey} hint={saved?.accessKeyId ? text.keyKept : undefined}>
+              {(control) => (
+                <Input
+                  {...control}
+                  type="password"
+                  autoComplete="new-password"
+                  {...field("secretKey")}
+                />
+              )}
+            </FormField>
+          </>
+        )}
       </fieldset>
       <fieldset className="flex max-w-xl flex-col gap-4">
         <legend className="mb-3 text-lg font-bold">{text.protection}</legend>
@@ -182,13 +288,16 @@ export function BackupForm({ saved }: { saved: SavedBackupSettings | null }) {
           <Button type="submit" disabled={pending}>
             {text.save}
           </Button>
-          <Button
-            variant="outline"
-            disabled={pending}
-            onClick={() => run(() => testBackupDestinationAction(values), text.testOk)}
-          >
-            {text.test}
-          </Button>
+          {/* Google Drive is tried with the connected account, not with what is in the form. */}
+          {!isDrive && (
+            <Button
+              variant="outline"
+              disabled={pending}
+              onClick={() => run(() => testBackupDestinationAction(values), text.testOk)}
+            >
+              {text.test}
+            </Button>
+          )}
         </div>
       </div>
     </form>

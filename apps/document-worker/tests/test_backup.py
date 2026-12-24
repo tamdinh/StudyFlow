@@ -14,19 +14,21 @@ from urllib.parse import urlsplit
 
 import psycopg
 import pytest
+from fake_google import Drive
 
-from document_worker import backup, jobs, restore
+from document_worker import backup, drive, jobs, restore
 from document_worker.encryption import Cipher
 from document_worker.errors import TemporaryFailure
 from document_worker.settings import StorageSettings
 
 PASSWORD = "a long backup password"
+PICTURE = b"\x89PNG, a private picture"
 SOURCE = StorageSettings("http://app.example", "app", "id", "secret")
 
 
 class Bucket:
     def __init__(self) -> None:
-        self.objects: dict[str, tuple[bytes, str, dict[str, str]]] = {}
+        self.objects: dict[str, tuple[bytes, str]] = {}
         self.is_broken = False
 
     def keys(self, prefix: str = "") -> list[str]:
@@ -34,23 +36,16 @@ class Bucket:
             raise TemporaryFailure
         return sorted(key for key in self.objects if key.startswith(prefix))
 
-    def fetch(self, key: str, path: Path) -> tuple[str, dict[str, str]] | None:
+    def fetch(self, key: str, path: Path) -> bool:
         if key not in self.objects:
-            return None
-        body, content_type, metadata = self.objects[key]
-        path.write_bytes(body)
-        return content_type, metadata
+            return False
+        path.write_bytes(self.objects[key][0])
+        return True
 
-    def put_file(
-        self,
-        path: Path,
-        key: str,
-        content_type: str = "application/octet-stream",
-        metadata: dict[str, str] | None = None,
-    ) -> None:
+    def put_file(self, path: Path, key: str, content_type: str = "application/octet-stream") -> None:
         if self.is_broken:
             raise TemporaryFailure
-        self.objects[key] = (path.read_bytes(), content_type, metadata or {})
+        self.objects[key] = (path.read_bytes(), content_type)
 
     def delete(self, key: str) -> None:
         self.objects.pop(key, None)
@@ -66,8 +61,8 @@ def database():
         def clear() -> None:
             connection.execute("delete from backup_runs")
             connection.execute(
-                "delete from vault.secrets where id in (select secret_key_id from backup_settings"
-                " union select password_id from backup_settings)"
+                "delete from vault.secrets where id in (select unnest(array[secret_key_id, password_id,"
+                " google_client_secret_id, google_token_id]) from backup_settings)"
             )
             connection.execute("delete from backup_settings")
 
@@ -103,6 +98,19 @@ def set_up(database, *, keep: int = 14) -> None:
     )
 
 
+def set_up_drive(database, *, token: str | None) -> None:
+    database.execute(
+        """
+        insert into backup_settings (destination, folder, google_client_id, google_client_secret_id,
+          google_token_id, password_id)
+        values ('google_drive', 'StudyFlow', 'id', vault.create_secret('secret'),
+          case when %(token)s::text is not null then vault.create_secret(%(token)s) end,
+          vault.create_secret(%(password)s))
+        """,
+        {"token": token, "password": PASSWORD},
+    )
+
+
 def back_up(database) -> tuple[str, str | None, str | None]:
     database.execute("insert into backup_runs (status) values ('queued')")
     backup.run_due(database, SOURCE)
@@ -112,7 +120,7 @@ def back_up(database) -> tuple[str, str | None, str | None]:
 
 
 def add(bucket: Bucket, key: str, body: bytes) -> None:
-    bucket.objects[key] = (body, "image/png", {})
+    bucket.objects[key] = (body, "image/png")
 
 
 def test_a_due_schedule_queues_one_backup(database):
@@ -139,16 +147,14 @@ def test_nothing_is_scheduled_while_it_is_off(database):
 @pytest.mark.skipif(not shutil.which("gpg"), reason="needs gpg")
 def test_a_backup_can_be_restored(database, buckets, account, tmp_path: Path):
     set_up(database)
-    add(buckets["app"], "question-assets/a", b"a private picture")
+    add(buckets["app"], "question-assets/a", PICTURE)
 
     status, error, key = back_up(database)
 
     assert (status, error) == ("done", None)
     stored = buckets["backups"].objects
     assert len(stored) == 2
-    assert not any(
-        b"a private picture" in body or b"@example.com" in body for body, _, _ in stored.values()
-    )
+    assert not any(PICTURE in body or b"@example.com" in body for body, _ in stored.values())
 
     with Cipher(PASSWORD) as cipher:
         (tmp_path / "backup.gpg").write_bytes(stored[key][0])
@@ -158,7 +164,7 @@ def test_a_backup_can_be_restored(database, buckets, account, tmp_path: Path):
         manifest = json.loads((tmp_path / "rows" / "manifest.json").read_text())
         target = Bucket()
         restore.restore_files(buckets["backups"], target, cipher, manifest["files"])
-    assert target.objects == {"question-assets/a": (b"a private picture", "image/png", {})}
+    assert target.objects == {"question-assets/a": (PICTURE, "image/png")}
 
     names = {(table["schema"], table["name"]) for table in manifest["tables"]}
     assert {("auth", "users"), ("auth", "identities"), ("public", "profiles")} <= names
@@ -222,6 +228,48 @@ def test_a_failure_says_where(database, buckets, broken: str, code: str):
     buckets[broken].is_broken = True
     status, error, key = back_up(database)
     assert (status, error, key) == ("failed", code, None)
+
+
+@pytest.mark.skipif(not shutil.which("gpg"), reason="needs gpg")
+def test_a_backup_to_google_drive_can_be_restored_from_a_download(
+    database, buckets, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+):
+    google = Drive()
+    monkeypatch.setattr(drive, "TOKEN_URL", f"{google.url}/token")
+    monkeypatch.setattr(drive, "API_URL", google.url)
+    monkeypatch.setattr(drive, "UPLOAD_URL", f"{google.url}/upload")
+    monkeypatch.setenv("no_proxy", "127.0.0.1")
+    try:
+        set_up_drive(database, token="refresh")
+        add(buckets["app"], "document-imports/u/i/original", PICTURE)
+
+        status, error, key = back_up(database)
+
+        assert (status, error) == ("done", None)
+        # As if the folder had been downloaded from Drive.
+        download = tmp_path / "StudyFlow"
+        for path, body in google.paths().items():
+            file = tmp_path / path
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(body)
+        source = restore.Download(download, "StudyFlow")
+        assert source.keys("StudyFlow/database/") == [key]
+        assert source.fetch(key, tmp_path / "backup.gpg")
+        with Cipher(PASSWORD) as cipher:
+            cipher.decrypt(tmp_path / "backup.gpg", tmp_path / "backup.tar.gz")
+            with tarfile.open(tmp_path / "backup.tar.gz") as tar:
+                tar.extractall(tmp_path / "rows", filter="data")
+            files = json.loads((tmp_path / "rows" / "manifest.json").read_text())["files"]
+            target = Bucket()
+            restore.restore_files(source, target, cipher, files)
+        assert target.objects == {"document-imports/u/i/original": (PICTURE, "image/png")}
+    finally:
+        google.close()
+
+
+def test_google_drive_has_to_be_connected(database, buckets):
+    set_up_drive(database, token=None)
+    assert back_up(database)[:2] == ("failed", "google_auth")
 
 
 def test_a_backup_without_settings_fails(database, buckets):
