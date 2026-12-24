@@ -14,6 +14,7 @@ from .jobs import MAX_ATTEMPTS, Connection, Job, Result, StoredFile, fail, finis
 from .model import Document, ExtractedExam, FoundQuestion
 from .providers import LanguageModel, describe_failure
 from .reading.pdf import MAX_PAGES
+from .reading.tables import with_alignment
 from .sandbox import read_document
 from .storage import Storage
 from .words import words_of
@@ -145,10 +146,13 @@ def _report(
         log.exception("Import %s: the AI's failure was not recorded", job.id)
 
 
-def attach_pictures(
+def attach_layouts(
     found: list[FoundQuestion], document: Document, folder: Path, job: Job
 ) -> dict[uuid.UUID, StoredFile]:
-    """Gives the pictures that questions use an id in `question_assets`, and drops other references."""
+    """
+    Gives the pictures that questions use an id in `question_assets`, drops other references, and adds
+    to pictures and tables how their pages show them.
+    """
     ids: dict[str, uuid.UUID] = {}
 
     def replace(text: str) -> str:
@@ -161,7 +165,8 @@ def attach_pictures(
                 question.data.layouts[str(asset_id)] = shown
             return f"![]({asset_id})"
 
-        return re.sub(r"!\[[^\]]*\]\(([^)]*)\)", one, text)
+        text = re.sub(r"!\[[^\]]*\]\(([^)]*)\)", one, text)
+        return with_alignment(text, document.tables)
 
     for question in found:
         for fields in (question.data, *question.data.questions):
@@ -230,7 +235,7 @@ def process(
                     for page in document.pages
                     if page.image
                 },
-                pictures=attach_pictures(found, document, folder, job),
+                pictures=attach_layouts(found, document, folder, job),
             )
             _store(connection, storage, job, result)
             log.info("Import %s: %s questions", job.id, len(found))

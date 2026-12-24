@@ -123,7 +123,7 @@ function Block({ node, isTranslated }: { node: BlockNode; isTranslated: boolean 
     case "table":
       return (
         <div className="overflow-x-auto">
-          <table>
+          <table data-align={node.attrs?.align ?? undefined}>
             <tbody>
               {node.content.map((row, rowIndex) => (
                 <tr key={rowIndex}>

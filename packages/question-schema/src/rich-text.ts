@@ -101,6 +101,12 @@ export const blockSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("table"),
+    /** Where it stands. The text of a cell is aligned by its paragraphs. */
+    attrs: z
+      .object({ align })
+      // The editor gives every table this, mostly with nothing in it.
+      .transform((attrs) => (attrs.align ? attrs : undefined))
+      .optional(),
     content: z
       .array(
         z.object({

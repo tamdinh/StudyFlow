@@ -70,6 +70,8 @@ const alignAttribute = {
 const TextLayout = Extension.create({
   name: "textLayout",
   addGlobalAttributes: () => [
+    // Kept as it came with an import; the text in a cell is aligned by its paragraph.
+    { types: ["table"], attributes: { align: alignAttribute } },
     {
       types: ["paragraph", "heading"],
       attributes: {

@@ -8,15 +8,17 @@ from pathlib import Path
 from typing import Any
 
 import docx
+from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.table import Table
 from docx.text.paragraph import Paragraph
 
 from ..errors import ImportFailure
-from ..model import Document, Line, Page
+from ..model import Align, Document, Line, Page, TableLayout
 from ..words import tidy_tags
 from .omml import to_latex
 from .pictures import open_picture, save_picture
-from .tables import table_text
+from .tables import table_layout, table_text
 
 MAX_UNPACKED_BYTES = 200 * 1024 * 1024
 UNREADABLE = "[?]"
@@ -51,6 +53,7 @@ class _Reader:
         self.pictures: dict[str, str] = {}
         self.names: dict[str, str] = {}
         """The same picture can be used many times."""
+        self.tables: list[TableLayout] = []
 
     def read(self) -> Document:
         for block in self.document.iter_inner_content():
@@ -60,6 +63,7 @@ class _Reader:
                     for row in block.rows
                 ]
                 self.add("\n".join(table_text(rows)))
+                self.tables.append(_layout_of(block, rows))
             else:
                 # Line breaks inside a paragraph separate lines as much as paragraphs do.
                 for text in self.text(block).split("\n"):
@@ -68,7 +72,7 @@ class _Reader:
         pages = [page for page in self.pages if page.lines]
         for number, page in enumerate(pages, start=1):
             page.number = number
-        return Document(pages=pages or self.pages[:1], pictures=self.pictures)
+        return Document(pages=pages or self.pages[:1], pictures=self.pictures, tables=self.tables)
 
     def add(self, text: str) -> None:
         if text.strip():
@@ -146,6 +150,30 @@ class _Reader:
         self.pictures[name] = save_picture(image, self.folder, name, photo=False)
         self.names[relation] = name
         return name
+
+
+_SIDES: dict[object, Align] = {
+    WD_ALIGN_PARAGRAPH.CENTER: "center",
+    WD_ALIGN_PARAGRAPH.RIGHT: "right",
+}
+
+
+def _layout_of(table: Table, rows: list[list[str]]) -> TableLayout:
+    sides: list[list[Align | None]] = []
+    for row in table.rows:
+        sides.append([])
+        for cell in _cells(row):
+            written = next((p for p in cell.paragraphs if p.text.strip()), None)
+            if written is None:
+                sides[-1].append(None)
+                continue
+            # The paragraph's own setting, or else that of its style.
+            chosen = written.alignment
+            if chosen is None and written.style is not None:
+                chosen = written.style.paragraph_format.alignment
+            sides[-1].append(_SIDES.get(chosen, "left"))
+    places: dict[object, Align] = {WD_TABLE_ALIGNMENT.CENTER: "center", WD_TABLE_ALIGNMENT.RIGHT: "right"}
+    return table_layout(rows, sides, places.get(table.alignment))
 
 
 def _cells(row: Any) -> list[Any]:
