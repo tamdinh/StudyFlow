@@ -6,7 +6,7 @@ from fake_openai import answer, fake_openai
 
 from document_worker.errors import ImportFailure, TemporaryFailure
 from document_worker.model import Document, ExtractedExam, Line, Page
-from document_worker.pipeline import analyse
+from document_worker.pipeline import analyse, read_answers
 from document_worker.providers import create_model
 from document_worker.settings import AiSettings
 
@@ -166,3 +166,21 @@ def test_failures(tmp_path):
     broken["output"][0]["content"][0]["text"] = json.dumps({"questions": [{}]})[:-4]
     broken |= {"status": "incomplete", "incomplete_details": {"reason": "max_output_tokens"}}
     assert failure(ImportFailure, broken) == "tooLong"
+
+
+def test_answers_are_taken_from_a_file_of_answers(tmp_path):
+    body = answer([])
+    body["output"][0]["content"][0]["text"] = json.dumps(
+        {
+            "answers": [
+                {"number": "1", "answer": "B", "explanation": None, "quote": "Câu 1: B"},
+                {"number": "2", "answer": "7", "explanation": None, "quote": "Câu 2: 7"},
+            ]
+        }
+    )
+    file = Document(pages=[Page(number=1, lines=[Line(text="Câu 1: B")])], pictures={})
+    with fake_openai(200, body) as (address, _):
+        model = create_model(AiSettings("openai", "test", "test-model", address), max_retries=0)
+        found = read_answers(file, tmp_path, model)
+    # The second answer is not in the file.
+    assert [(each.number, each.answer) for each in found] == [("1", "B")]

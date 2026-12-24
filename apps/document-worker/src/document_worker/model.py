@@ -54,6 +54,16 @@ class Page(BaseModel):
     """From the separate file of answers: no questions are in it."""
 
 
+class FoundAnswer(BaseModel):
+    """An answer as a file of answers states it. `FoundAnswer` in the database's schema is the same."""
+
+    number: str
+    answer: str
+    explanation: str | None = None
+    checked: bool = True
+    """False when it was read from a picture and the line it comes from was not found again."""
+
+
 Align = Literal["left", "center", "right"]
 
 

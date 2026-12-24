@@ -1,3 +1,4 @@
+export * from "./answer-key.ts";
 export * from "./answer.ts";
 export * from "./decimal.ts";
 export * from "./extracted.ts";

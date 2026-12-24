@@ -5,6 +5,7 @@ import {
   auditLog,
   documentImportPages,
   documentImports,
+  importAnswerFiles,
   questionAssets,
 } from "@studyflow/database/schema";
 import type { UserClaims } from "@studyflow/validation/user-claims";
@@ -140,6 +141,10 @@ export function deleteAccountAsAdmin(
         .select({ key: documentImports.answersStorageKey })
         .from(documentImports)
         .where(eq(documentImports.ownerId, userId))),
+      ...(await tx
+        .select({ key: importAnswerFiles.storageKey })
+        .from(importAnswerFiles)
+        .where(eq(importAnswerFiles.ownerId, userId))),
       ...(await tx
         .select({ key: documentImportPages.imageKey })
         .from(documentImportPages)

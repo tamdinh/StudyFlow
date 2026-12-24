@@ -14,6 +14,8 @@ import { requireAdult } from "@/lib/auth/current-user";
 import { formatDateTime } from "@/lib/dates";
 import { getDatabase } from "@/lib/db";
 import { getMessages } from "@/lib/i18n";
+import { answerSheetPath } from "@/lib/import-schemas";
+import { cn } from "@/lib/utils";
 import { listExamAssignments, type ExamAssignment } from "@/services/assignments";
 import { pointsOf } from "@/services/exams";
 import { getExamSource } from "@/services/imports";
@@ -30,7 +32,7 @@ export default async function ExamPage({ params }: PageProps<"/exams/[examId]">)
   const [assignments, students, source] = await Promise.all([
     listExamAssignments(db, claims, exam.id),
     listFamilyStudents(db, claims),
-    exam.status === "draft" ? getExamSource(db, claims, exam.id) : null,
+    getExamSource(db, claims, exam.id),
   ]);
   const questions = exam.sections.flatMap((section) => section.questions);
   const numberOf = (id: string) => questions.findIndex((question) => question.id === id) + 1;
@@ -72,7 +74,15 @@ export default async function ExamPage({ params }: PageProps<"/exams/[examId]">)
           </p>
         )}
       </div>
-      {source && <ExamSourceNote source={source} />}
+      {source && exam.status === "draft" && <ExamSourceNote source={source} />}
+      {source && exam.status !== "draft" && (
+        <Link
+          href={answerSheetPath(source.importId)}
+          className={cn(buttonVariants({ variant: "outline", size: "sm" }), "self-start")}
+        >
+          {getMessages().imports.sheet.open}
+        </Link>
+      )}
       <ExamActions examId={exam.id} status={exam.status} isAssigned={assignments.length > 0} />
 
       <section aria-labelledby="assignments" className="flex flex-col gap-4">

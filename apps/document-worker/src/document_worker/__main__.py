@@ -11,8 +11,8 @@ import time
 import psycopg
 
 from . import backup
-from .jobs import claim, connect, read_ai_choice
-from .pipeline import process
+from .jobs import claim, claim_answers, connect, read_ai_choice
+from .pipeline import process, process_answers
 from .providers import LanguageModel, UnusableModel, create_model
 from .settings import AiSettings, choose_ai, read_settings
 from .storage import Storage
@@ -56,7 +56,8 @@ def main() -> None:
                     # before a document is taken, in case the database is not migrated yet.
                     choice = read_ai_choice(connection)
                     job = claim(connection)
-                    if job is None:
+                    answers = claim_answers(connection) if job is None else None
+                    if job is None and answers is None:
                         if is_once:
                             return
                         time.sleep(POLL_SECONDS)
@@ -64,13 +65,18 @@ def main() -> None:
                     model: LanguageModel | None
                     try:
                         ai = choose_ai(choice, settings.ai)
-                        log.info("Import %s: finding questions %s", job.id, _describe(ai))
+                        log.info("Reading %s", _describe(ai))
                         model = create_model(ai) if ai else None
                     except ValueError as problem:
                         # Only what the admin page holds can raise it. The rules still read the document.
                         assert choice is not None  # noqa: S101
                         model = UnusableModel(choice.provider, choice.model or "", str(problem))
-                    if not process(connection, storage, model, job) and not is_once:
+                    if job:
+                        answered = process(connection, storage, model, job)
+                    else:
+                        assert answers is not None  # noqa: S101
+                        answered = process_answers(connection, storage, model, answers)
+                    if not answered and not is_once:
                         time.sleep(RETRY_SECONDS)
         except psycopg.OperationalError as error:
             if is_once:

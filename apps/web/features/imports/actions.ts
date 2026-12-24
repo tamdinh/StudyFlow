@@ -7,6 +7,7 @@ import { getDatabase } from "@/lib/db";
 import { MAX_EXAM_QUESTIONS } from "@/lib/exam-schemas";
 import type { ActionResult } from "@/lib/form-schemas";
 import { getMessages } from "@/lib/i18n";
+import { answerChangesSchema, type AnswerChange } from "@/lib/import-schemas";
 import {
   questionInputSchema,
   type QuestionDraft,
@@ -22,6 +23,7 @@ import {
   saveFoundQuestion,
   setRejected,
 } from "@/services/imports";
+import { saveAnswers, type SaveAnswersResult } from "@/services/imports/answers";
 
 const idSchema = z.uuid();
 
@@ -114,4 +116,18 @@ export async function deleteImportAction(importId: string): Promise<ActionResult
   const { claims } = await requireAdult();
   const id = idSchema.safeParse(importId);
   return finish(id.success && (await deleteImport(getDatabase(), getStorage(), claims, id.data)));
+}
+
+/** What the owner set on the answer sheet. */
+export async function saveAnswersAction(
+  importId: string,
+  changes: AnswerChange[],
+): Promise<({ ok: true } & SaveAnswersResult) | { ok: false; error: string }> {
+  const { claims } = await requireAdult();
+  const id = idSchema.safeParse(importId);
+  const input = answerChangesSchema.safeParse(changes);
+  if (!id.success || !input.success) return { ok: false, error: getMessages().form.failed };
+  const result = await saveAnswers(getDatabase(), claims, id.data, input.data);
+  revalidatePath("/", "layout");
+  return { ok: true, ...result };
 }

@@ -5,6 +5,7 @@ from typing import Literal
 FailureCode = Literal[
     "damaged",
     "answersFile",
+    "noAnswers",
     "password",
     "tooManyPages",
     "noText",

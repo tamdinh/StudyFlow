@@ -49,6 +49,8 @@ worker -> takes the row -> reads the file -> finds questions -> checks them -> e
 person -> compares each with the document -> edits, rejects or approves -> question bank, draft exam
 ```
 
+- Answers that a document does not have are added on the import's answer sheet (`/imports/:id/answers`),
+  by hand, by pasting a list, or from a file that is added then. See [Answer sheet](#answer-sheet).
 - The database is the queue. The worker asks for a waiting row every three seconds, and `skip locked` lets
   several workers share the work. A document gets three attempts, and its owner can ask again three times.
 - The worker cannot publish. It writes `extracted_questions`; only approving, in
@@ -79,6 +81,22 @@ person -> compares each with the document -> edits, rejects or approves -> quest
   subject, grade, time and instructions. What it does not print stays empty, or is what the owner chose for the
   questions; the exam's page lists it. The exam has no questions at first. `approveFoundQuestion` adds each one
   in the order of the document, as long as the exam is a draft.
+
+### Answer sheet
+
+`services/imports/answers.ts` lists every question of an import with its answer, those that wait and
+those in the question bank. Only saving there changes an answer, and only a person saves:
+
+- For a question that waits, the answer goes into `extracted_questions.edited`. It still has to be approved.
+- For one in the bank, a new version is published. Attempts that have started keep their own copy. A
+  question with unpublished changes is left to the editor.
+- A number for a short answer makes it a numeric question, which grades itself, and anything else for a
+  numeric one makes it a short answer. This is the only change of type the database allows.
+
+A file of answers is a row in `import_answer_files`, a second queue of the worker. It reads the file, with
+the model or by rules, and writes there what the file states for each number. It writes nowhere else. The
+page matches those by number, fills the lines that are empty, and marks them; where a line has another
+answer already, it shows both. A list that someone pastes is read in the browser (`lib/answer-text.ts`).
 
 ## Decisions
 
@@ -196,6 +214,8 @@ is a type error. Choosing a locale per user is not built.
   `POST /api/v1/document-imports/from-link` takes JSON with a `url` instead of the file.
   `GET /api/v1/document-imports/:id/file` and `.../pages/:number` redirect to the original and to a
   picture of a page, or answer 404. Reviewing goes through Server Actions.
+- `POST /api/v1/document-imports/:id/answers` takes a file of answers the same way, with its name in
+  `x-file-name`; `GET` on it redirects to the newest one.
 - `POST /api/v1/exam-attempts/:id/answers` saves answers and returns `saved`, `conflict` or `closed`, with
   the server's time. `POST /api/v1/exam-attempts/:id/submit` takes the last answers and returns `submitted`
   or `conflict`. Both take JSON only. Refusals are 401, 404, 413, 415, 422 and 429.

@@ -9,9 +9,10 @@ import { FailedImport, WaitForImport } from "@/features/imports/import-status";
 import { Review } from "@/features/imports/review";
 import { requireAdult } from "@/lib/auth/current-user";
 import { getMessages } from "@/lib/i18n";
-import { importFilePath, type ReviewStatus } from "@/lib/import-schemas";
+import { answerSheetPath, importFilePath, type ReviewStatus } from "@/lib/import-schemas";
 import { missingNumbers } from "@/lib/missing-numbers";
 import { cn } from "@/lib/utils";
+import { lacksAnswer } from "@studyflow/question-schema";
 
 const { imports: text } = getMessages();
 const LONG_WAIT_MS = 2 * 60 * 1000;
@@ -25,6 +26,9 @@ export default async function ImportPage({ params }: PageProps<"/imports/[import
   const document = await findImport(claims, (await params).importId);
   const { id, status, questions } = document;
   const missing = missingNumbers(questions.map(({ number }) => number));
+  const unanswered = questions.filter(
+    ({ status, input }) => status === "pending" && lacksAnswer(input.body),
+  ).length;
   const count = (wanted: ReviewStatus) =>
     questions.filter((question) => question.status === wanted).length;
   return (
@@ -57,6 +61,14 @@ export default async function ImportPage({ params }: PageProps<"/imports/[import
               className={buttonVariants({ size: "sm" })}
             >
               {text.tryOut}
+            </Link>
+          )}
+          {status === "ready" && questions.length > 0 && (
+            <Link
+              href={answerSheetPath(id)}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              {text.sheet.open}
             </Link>
           )}
           <a
@@ -101,6 +113,14 @@ export default async function ImportPage({ params }: PageProps<"/imports/[import
       )}
       {status === "ready" && (
         <>
+          {unanswered > 0 && (
+            <div className="flex flex-wrap items-center gap-3 rounded-lg border-2 border-warning bg-card px-4 py-3">
+              <p className="font-bold">{text.sheet.lacking(unanswered)}</p>
+              <Link href={answerSheetPath(id)} className={buttonVariants({ size: "sm" })}>
+                {text.sheet.add}
+              </Link>
+            </div>
+          )}
           {(document.method === "rules" || missing.length > 0) && (
             <div className="flex flex-col gap-3">
               {document.method === "rules" && <Alert>{text.byRules}</Alert>}

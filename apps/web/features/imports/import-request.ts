@@ -12,6 +12,8 @@ const statuses: Record<UploadError, number> = {
   answersType: 422,
   tooMany: 429,
   storage: 503,
+  answersBusy: 409,
+  notFound: 404,
   linkFailed: 422,
   linkClosed: 422,
   webPage: 422,
