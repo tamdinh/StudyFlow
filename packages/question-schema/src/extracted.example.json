@@ -10,7 +10,8 @@
     "score": 0.5,
     "number": "1",
     "type": "single_choice",
-    "questions": []
+    "questions": [],
+    "layouts": {}
   },
   {
     "prompt": "Nối con vật với tiếng Anh.",
@@ -23,7 +24,8 @@
     "score": null,
     "number": null,
     "type": "matching",
-    "questions": []
+    "questions": [],
+    "layouts": {}
   },
   {
     "prompt": "Lan has a <u>cat</u>.",
@@ -59,6 +61,9 @@
         "score": null,
         "type": "true_false"
       }
-    ]
+    ],
+    "layouts": {
+      "0b8e3f7e-3f0a-4a55-9a52-0e5bb3a6f1d2": { "width": 74, "align": "center" }
+    }
   }
 ]

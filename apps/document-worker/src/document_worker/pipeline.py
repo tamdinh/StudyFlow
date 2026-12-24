@@ -43,7 +43,7 @@ def add_answers(document: Document, answers: Document) -> Document:
         )
         for index, page in enumerate(answers.pages, start=1)
     ]
-    return Document(pages=[*document.pages, *pages], pictures=document.pictures)
+    return document.model_copy(update={"pages": [*document.pages, *pages]})
 
 
 def _read_answers(job: Job, storage: Storage, folder: Path) -> Document | None:
@@ -156,7 +156,10 @@ def attach_pictures(
             name = match[1]
             if name not in document.pictures:
                 return ""
-            return f"![]({ids.setdefault(name, uuid.uuid4())})"
+            asset_id = ids.setdefault(name, uuid.uuid4())
+            if shown := document.layouts.get(name):
+                question.data.layouts[str(asset_id)] = shown
+            return f"![]({asset_id})"
 
         return re.sub(r"!\[[^\]]*\]\(([^)]*)\)", one, text)
 

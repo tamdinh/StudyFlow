@@ -64,7 +64,9 @@ show one of them; a paragraph without a language, such as a number, is always sh
 `extractedQuestionSchema` is the simpler shape in which the document worker writes a question: texts, with
 `$...$` for formulas, `![](id)` for pictures, `| a | b |` for tables, `___` for gaps and the tags `<b>`,
 `<i>`, `<u>`, `<sup>` and `<sub>`, and answers as letters or words. A new line is a new paragraph: the worker
-has joined the lines that a page broke only because they were full (`reading/paragraphs.py`). `bodyFromExtracted` turns it into `content` and `answerKey`. An answer that does not fit
+has joined the lines that a page broke only because they were full (`reading/paragraphs.py`). `layouts`
+says by id how wide each picture is beside the text of its page (percent) and whether it is centred or at
+the right. Figures that stand side by side are one picture, with their captions (`reading/figures.py`). `bodyFromExtracted` turns it into `content` and `answerKey`. An answer that does not fit
 the question is left out, never guessed, so `findProblems` reports it. The worker's `model.py` has the same
 shape in Python.
 

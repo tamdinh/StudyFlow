@@ -16,8 +16,9 @@ import cv2
 import numpy as np
 from PIL import Image
 
-from ..model import Line, Region
+from ..model import Line, PictureLayout, Region
 from .columns import Word, find_columns
+from .figures import gather, layout, uncut
 from .paragraphs import Row, arrange
 from .photo import Pixels, black_on_white
 from .tables import table_text
@@ -50,6 +51,8 @@ class Scan:
     accuracy: float
     """How sure Tesseract is, from 0 to 1."""
     drawings: dict[str, Region]
+    layouts: dict[str, PictureLayout] = dataclasses.field(default_factory=dict)
+    """How wide each drawing is beside the text, and where it stands."""
 
 
 def recognise(image: Image.Image, first_picture: int = 1) -> Scan:
@@ -79,9 +82,36 @@ def recognise(image: Image.Image, first_picture: int = 1) -> Scan:
     size = statistics.median(word.bottom - word.top for word in words) if words else 40.0
     fractions = _read_fractions(page, size)
     underlines = _take_underlines(page, size)
+    # Where recognition is unsure, it may have read a part of a figure as a word.
+    known = [word for word in words if word.sure > 0.6]
+    split = find_columns(known, width)
+
+    def part_of(box: tuple[float, float, float, float]) -> int:
+        return split.part((box[0] + box[2]) / 2, (box[1] + box[3]) / 2) if split else 0
+
+    figures_found = gather(
+        [(float(a), float(b), float(c), float(d)) for a, b, c, d in _find_drawings(page, words)],
+        known,
+        lambda a, b: part_of(a) == part_of(b),
+    )
+    ink = page < 170
+    letters = [(float(w.left), float(w.top), float(w.right), float(w.bottom)) for w in known]
     drawings = {
-        f"picture-{first_picture + index}": box for index, box in enumerate(_find_drawings(page, words))
+        f"picture-{first_picture + index}": uncut(
+            ink, (int(a), int(b), round(c), round(d)), letters, limit=round(size * 0.5)
+        )
+        for index, (a, b, c, d) in enumerate(figures_found)
     }
+    layouts: dict[str, PictureLayout] = {}
+    for name, box in drawings.items():
+        column = part_of(box)
+        in_column = [w for w in known if part_of((w.left, w.top, w.right, w.bottom)) == column]
+        span = (
+            min((w.left for w in in_column), default=box[0]),
+            max((w.right for w in in_column), default=box[2]),
+        )
+        if shown := layout(box, span, width * (0.35 if column in (1, 2) else 0.7)):
+            layouts[name] = shown
     if drawings:
         for name, (left, top, right, bottom) in drawings.items():
             pieces.append(((left, top, right, bottom), f"![]({name})"))
@@ -170,6 +200,7 @@ def recognise(image: Image.Image, first_picture: int = 1) -> Scan:
         ],
         accuracy=statistics.fmean(sure) if sure else 0.0,
         drawings={name: region(box) for name, box in drawings.items()},
+        layouts=layouts,
     )
 
 

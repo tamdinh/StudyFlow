@@ -17,14 +17,16 @@ type CropPictureProps = {
   /** Where the question is, to start there. */
   pageNumber: number;
   region: PageRegion | null;
-  /** Keeps the uploaded picture with the question. */
-  onCut: (assetId: string) => Promise<boolean>;
+  /** Keeps the uploaded picture with the question, `width` percent as wide as its text. */
+  onCut: (assetId: string, width: number) => Promise<boolean>;
   onClose: () => void;
 };
 
 const percent = (share: number) => `${share * 100}%`;
 const MIDDLE: PageRegion = { x: 0.2, y: 0.2, width: 0.6, height: 0.3 };
 const STEP = 0.01;
+/** The share of a page that its text usually takes up, between the margins. */
+const TEXT_SHARE = 0.8;
 const DIRECTIONS: Partial<Record<string, Point>> = {
   ArrowLeft: { x: -STEP, y: 0 },
   ArrowRight: { x: STEP, y: 0 },
@@ -83,7 +85,9 @@ export function CropPicture({ importId, pages, onCut, onClose, ...start }: CropP
     setSaving(true);
     setFailed(false);
     try {
-      if (await onCut(await uploadImage(await cutOut(image.current!, area)))) {
+      // As large beside the text as on the page.
+      const width = Math.min(100, Math.max(10, Math.round((area.width / TEXT_SHARE) * 100)));
+      if (await onCut(await uploadImage(await cutOut(image.current!, area)), width)) {
         onClose();
         return;
       }

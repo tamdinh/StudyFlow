@@ -13,6 +13,7 @@ Reads the exams that people import, and finds the questions in them. How it fits
 | `ai.py`                       | Asks a language model for the questions                                  |
 | `providers.py`                | OpenAI, Anthropic, Gemini, OpenRouter and compatible services            |
 | `reading/paragraphs.py`       | Joins the lines that a page broke only because they were full            |
+| `reading/figures.py`          | Keeps figures whole, side by side, and as large as they are printed      |
 | `rules.py`                    | Finds them without AI, when none is set up or the model fails            |
 | `exam.py`                     | Finds the title, subject, grade, time and instructions of the exam       |
 | `check.py`                    | Compares the result with the document: place, answers, warnings          |

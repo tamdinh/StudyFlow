@@ -339,14 +339,15 @@ export async function saveFoundQuestion(
 }
 
 /**
- * Puts a picture that was cut out of the document below the question's text, or with `null` takes
- * the pictures away from there again.
+ * Puts a picture that was cut out of the document below the question's text, `width` percent as wide
+ * as it, or with `null` takes the pictures away from there again.
  */
 export function changeFoundPicture(
   db: Database,
   claims: UserClaims,
   id: string,
   assetId: string | null,
+  width?: number,
 ): Promise<boolean> {
   return withUserContext(db, claims, async (tx) => {
     if (assetId) {
@@ -365,7 +366,7 @@ export function changeFoundPicture(
     const { content } = input.body;
     const blocks = content.prompt.content;
     const changed = assetId
-      ? [...blocks, { type: "image", attrs: { assetId, alt: "" } }]
+      ? [...blocks, { type: "image", attrs: { assetId, alt: "", width } }]
       : blocks.filter((block) => block.type !== "image");
     const prompt = { type: "doc", content: changed.length ? changed : [{ type: "paragraph" }] };
     const edited = questionInputSchema.safeParse({

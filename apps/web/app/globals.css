@@ -153,8 +153,9 @@
   .rich-text th {
     @apply bg-muted font-medium;
   }
+  /* No rounded corners: they would cut off what reaches the corners of a figure. */
   .rich-text img {
-    @apply max-h-96 max-w-full rounded-md;
+    @apply max-h-96 max-w-full;
   }
   /* A picture with a chosen width keeps its shape, however tall it gets. */
   .rich-text img[data-width] {

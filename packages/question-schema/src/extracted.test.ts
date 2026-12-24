@@ -96,6 +96,19 @@ it("keeps the text of a question that cannot be stored as it is", () => {
   expect(plainText(body.content.prompt)).toContain("xxx");
 });
 
+it("shows a picture as large and where the document has it", () => {
+  const id = "0b8e3f7e-3f0a-4a55-9a52-0e5bb3a6f1d2";
+  const body = read({
+    type: "short_answer",
+    prompt: `Xem hình.\n![](${id})`,
+    layouts: { [id]: { width: 74, align: "center" } },
+  });
+  expect(body.content.prompt.content[1]).toEqual({
+    type: "image",
+    attrs: { assetId: id, alt: "", width: 74, align: "center" },
+  });
+});
+
 it("reads the notation of imported documents", () => {
   const id = "0b8e3f7e-3f0a-4a55-9a52-0e5bb3a6f1d2";
   const doc = richTextFromImport(
