@@ -4,9 +4,11 @@ import { redirect } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import { AnswerSheet } from "@/features/imports/answer-sheet";
 import { findImport } from "@/features/imports/find-import";
+import { mainSubject } from "@/lib/answer-suggestions";
 import { requireAdult } from "@/lib/auth/current-user";
 import { getDatabase } from "@/lib/db";
 import { getMessages } from "@/lib/i18n";
+import { getCurriculumTree } from "@/services/curriculum";
 import { getStorage } from "@/services/files/storage";
 import { getAnswerSheet } from "@/services/imports/answers";
 import { getSuggestions } from "@/services/imports/suggestions";
@@ -23,6 +25,7 @@ export default async function AnswerSheetPage({
   if (document.status !== "ready") redirect(`/imports/${document.id}`);
   const { rows, file } = await getAnswerSheet(getDatabase(), claims, document.id);
   const suggestions = await getSuggestions(getDatabase(), claims, document.id, rows);
+  const { subjects } = await getCurriculumTree(getDatabase(), claims);
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
@@ -53,6 +56,9 @@ export default async function AnswerSheetPage({
         rows={rows}
         file={file}
         suggestions={suggestions}
+        subjects={subjects}
+        // What was chosen last, or else what the questions say.
+        subjectId={suggestions.run?.subjectId ?? mainSubject(rows) ?? subjects[0]!.id}
         canUpload={getStorage() !== null}
       />
     </>

@@ -109,9 +109,14 @@ A language model can suggest the answers that are missing, when the owner asks
   question, the owner takes it over one at a time, and saves as if it had been typed. The reasons become the
   explanation of a question that has none.
 - A suggestion is shown only while its question is worded as it was asked.
-- The administrator can give this work to another provider or model than the one that reads documents
-  (`app_settings.solver_provider` and `solver_model`, with the key of that provider). Without that choice the
-  reading model does it. Turning AI off turns off both.
+- The administrator can give this work to another provider or model than the one that reads documents: a
+  default one (`app_settings.solver_provider` and `solver_model`), and one for each shared subject
+  (`ai_subject_models`), each with the key of its provider. Without a default the reading model does it.
+  Turning AI off forgets them all.
+- A request has one subject, `import_answer_suggestions.subject_id`, which picks the model. The sheet
+  proposes that of most of the questions and lets the owner change it, because an upload says "Toán" until
+  the document or its owner says otherwise. A subject that someone added themselves counts as the shared one
+  with the same name, or else gets the default model.
 - There are no rules to fall back on. Without a model the request fails and says so. Matching, ordering and
   essay questions are not asked about.
 

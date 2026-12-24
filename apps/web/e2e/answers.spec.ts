@@ -182,6 +182,10 @@ test("a parent takes over suggested answers one by one", async ({ page, browser 
 
   const line = (number: number) =>
     page.getByRole("listitem", { name: `Câu ${number}`, exact: true });
+  // Maths unless the paper says otherwise, and the parent can say so before asking.
+  const subject = page.getByLabel("Môn của các câu này");
+  await expect(subject.locator("option:checked")).toHaveText("Toán");
+  await subject.selectOption({ label: "Tiếng Anh" });
   const model = await fakeModel();
   try {
     // The worker of a test that runs beside this one has no model, and may take the job first. It
@@ -201,6 +205,7 @@ test("a parent takes over suggested answers one by one", async ({ page, browser 
   }
   // Shown beside each question, and not filled in by itself.
   await expect(line(1).getByText("AI gợi ý: B")).toBeVisible();
+  await expect(subject.locator("option:checked")).toHaveText("Tiếng Anh");
   await expect(line(2).getByText("AI chưa chắc")).toBeVisible();
   await expect(line(2).getByRole("textbox")).toHaveValue("");
   await expect(page.getByText("Đã có đáp án 0/2 câu")).toBeVisible();

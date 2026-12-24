@@ -31,6 +31,7 @@ PostgreSQL 17 on Supabase, accessed with Drizzle ORM.
 | `student_sessions`                                       | Logins that a parent handed to a child. Never changed or deleted by users      |
 | `app_settings`                                           | One row: registration and the AI choice. Server only                           |
 | `ai_providers`                                           | Model, address, training choice and Vault key id, per AI provider. Server only |
+| `ai_subject_models`                                      | The model that answers one subject's questions, when not the default. Server   |
 | `ai_errors`                                              | The latest failures of the language model, for the admin page. Server only     |
 | `backup_settings`, `backup_runs`                         | Where and when to back up, and the queue and history of backups. Server only   |
 | `audit_log`                                              | Who changed which columns of the tables above. Nobody can read it by API       |

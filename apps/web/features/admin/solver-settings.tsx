@@ -9,19 +9,68 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { aiProviderIds, suggestedModels, type AiProviderId } from "@/lib/ai-providers";
 import type { ActionResult } from "@/lib/form-schemas";
 import { getMessages } from "@/lib/i18n";
-import type { SavedAiProvider, SolverChoice } from "@/services/admin/ai";
+import type { SavedAiProvider, SolverChoice, SubjectSolver } from "@/services/admin/ai";
 import { clearSolverAction, saveSolverAction, testAiProviderAction } from "./ai-actions";
 
-type SolverSettingsProps = { solver: SolverChoice; providers: SavedAiProvider[] };
+type SolverSettingsProps = {
+  solver: SolverChoice;
+  subjects: SubjectSolver[];
+  providers: SavedAiProvider[];
+};
 
-/** Which model suggests answers: the reading one, or another of any provider. */
-export function SolverSettings({ solver, providers }: SolverSettingsProps) {
+/** Which models suggest answers: a default one, and others for single subjects. */
+export function SolverSettings({ solver, subjects, providers }: SolverSettingsProps) {
+  const text = getMessages().admin.ai.solver;
+  // Here, so that a slot stays open while it is read anew after a change.
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const slots = [
+    { subjectId: null, name: text.default, solver },
+    ...subjects.map(({ id, name, solver }) => ({
+      subjectId: id,
+      name: text.subject(name),
+      solver,
+    })),
+  ];
+  return (
+    <section aria-labelledby="solver" className="flex flex-col gap-3">
+      <h2 id="solver" className="text-lg font-bold">
+        {text.title}
+      </h2>
+      <p className="text-muted-foreground">{text.intro}</p>
+      {slots.map((slot) => (
+        <SolverSlot
+          // Read anew after a change, so that the form shows what is stored.
+          key={`${slot.subjectId} ${slot.solver?.provider} ${slot.solver?.model}`}
+          {...slot}
+          providers={providers}
+          isOpen={open[String(slot.subjectId)] ?? false}
+          onToggle={(isOpen) =>
+            setOpen((current) => ({ ...current, [String(slot.subjectId)]: isOpen }))
+          }
+        />
+      ))}
+    </section>
+  );
+}
+
+type SolverSlotProps = {
+  /** Null for the default model. */
+  subjectId: string | null;
+  name: string;
+  solver: SolverChoice;
+  providers: SavedAiProvider[];
+  isOpen: boolean;
+  onToggle: (isOpen: boolean) => void;
+};
+
+function SolverSlot({ subjectId, name, solver, providers, isOpen, onToggle }: SolverSlotProps) {
   const { admin, form } = getMessages();
   const text = admin.ai;
   const [provider, setProvider] = useState<AiProviderId | "">(solver?.provider ?? "");
   const [values, setValues] = useState({ apiKey: "", model: solver?.model ?? "", baseUrl: "" });
   const [outcome, setOutcome] = useState<{ error: string } | { message: string }>();
   const [pending, startTransition] = useTransition();
+  const fallback = subjectId ? text.solver.useDefault : text.solver.same;
   const saved = providers.find((each) => each.provider === provider);
 
   const run = (action: () => Promise<ActionResult>, message: string) =>
@@ -41,7 +90,11 @@ export function SolverSettings({ solver, providers }: SolverSettingsProps) {
   });
   const save = (event: FormEvent) => {
     event.preventDefault();
-    run(() => (provider ? saveSolverAction(input(provider)) : clearSolverAction()), text.saved);
+    run(
+      () =>
+        provider ? saveSolverAction(input(provider), subjectId) : clearSolverAction(subjectId),
+      text.saved,
+    );
   };
   const field = (key: "apiKey" | "model" | "baseUrl") => ({
     value: values[key],
@@ -52,94 +105,99 @@ export function SolverSettings({ solver, providers }: SolverSettingsProps) {
   });
 
   return (
-    <section aria-labelledby="solver" className="flex flex-col gap-3">
-      <h2 id="solver" className="text-lg font-bold">
-        {text.solver.title}
-      </h2>
-      <p className="text-muted-foreground">{text.solver.intro}</p>
-      <p className="font-semibold wrap-anywhere">
-        {solver ? text.using(text.providers[solver.provider], solver.model) : text.solver.sameInUse}
-      </p>
-      <form onSubmit={save} className="flex flex-col gap-3 rounded-md border bg-card p-4">
-        <FormField label={text.solver.provider}>
-          {(control) => (
-            <NativeSelect
-              {...control}
-              value={provider}
-              onChange={(event) => {
-                const next = event.target.value as AiProviderId | "";
-                setProvider(next);
-                const model = next === solver?.provider ? solver.model : "";
-                setValues({
-                  apiKey: "",
-                  model: model || (next && suggestedModels[next]) || "",
-                  baseUrl: "",
-                });
-                setOutcome(undefined);
-              }}
-            >
-              <option value="">{text.solver.same}</option>
-              {aiProviderIds.map((id) => (
-                <option key={id} value={id}>
-                  {text.providers[id]}
-                </option>
-              ))}
-            </NativeSelect>
-          )}
-        </FormField>
-        {provider && (
-          <>
-            {provider === "compatible" && !saved?.baseUrl && (
-              <FormField label={text.baseUrl} hint={text.baseUrlHint}>
-                {(control) => <Input {...control} inputMode="url" {...field("baseUrl")} />}
-              </FormField>
+    <details
+      className="rounded-md border bg-card"
+      open={isOpen}
+      onToggle={(event) => onToggle(event.currentTarget.open)}
+    >
+      <summary className="flex min-h-14 cursor-pointer flex-wrap items-center gap-x-3 px-4 py-2">
+        <h3 className="font-bold">{name}</h3>
+        <span className="text-[0.95rem] wrap-anywhere text-muted-foreground">
+          {solver ? text.using(text.providers[solver.provider], solver.model) : fallback}
+        </span>
+      </summary>
+      <form aria-label={name} onSubmit={save} className="border-t border-line p-4">
+        <div className="flex max-w-xl flex-col gap-3">
+          <FormField label={text.solver.provider}>
+            {(control) => (
+              <NativeSelect
+                {...control}
+                value={provider}
+                onChange={(event) => {
+                  const next = event.target.value as AiProviderId | "";
+                  setProvider(next);
+                  const model = next === solver?.provider ? solver.model : "";
+                  setValues({
+                    apiKey: "",
+                    model: model || (next && suggestedModels[next]) || "",
+                    baseUrl: "",
+                  });
+                  setOutcome(undefined);
+                }}
+              >
+                <option value="">{fallback}</option>
+                {aiProviderIds.map((id) => (
+                  <option key={id} value={id}>
+                    {text.providers[id]}
+                  </option>
+                ))}
+              </NativeSelect>
             )}
-            <FormField
-              label={text.apiKey}
-              hint={
-                saved?.hasKey
-                  ? `${text.keySaved(saved.keyHint)}. ${text.keepKey}`
-                  : provider === "compatible"
-                    ? text.optionalKey
-                    : undefined
-              }
-            >
-              {(control) => (
-                <Input
-                  {...control}
-                  type="password"
-                  autoComplete="new-password"
-                  {...field("apiKey")}
-                />
-              )}
-            </FormField>
-            <FormField label={text.model} hint={text.solver.modelHint}>
-              {(control) => <Input {...control} {...field("model")} />}
-            </FormField>
-          </>
-        )}
-        {outcome &&
-          ("error" in outcome ? (
-            <Alert variant="error">{outcome.error}</Alert>
-          ) : (
-            <Alert>{outcome.message}</Alert>
-          ))}
-        <div className="flex flex-wrap gap-3">
-          <Button type="submit" size="sm" disabled={pending || (!provider && !solver)}>
-            {text.solver.save}
-          </Button>
+          </FormField>
           {provider && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={pending}
-              onClick={() => run(() => testAiProviderAction(input(provider)), text.testOk)}
-            >
-              {text.test}
-            </Button>
+            <>
+              {provider === "compatible" && !saved?.baseUrl && (
+                <FormField label={text.baseUrl} hint={text.baseUrlHint}>
+                  {(control) => <Input {...control} inputMode="url" {...field("baseUrl")} />}
+                </FormField>
+              )}
+              <FormField
+                label={text.apiKey}
+                hint={
+                  saved?.hasKey
+                    ? `${text.keySaved(saved.keyHint)}. ${text.keepKey}`
+                    : provider === "compatible"
+                      ? text.optionalKey
+                      : undefined
+                }
+              >
+                {(control) => (
+                  <Input
+                    {...control}
+                    type="password"
+                    autoComplete="new-password"
+                    {...field("apiKey")}
+                  />
+                )}
+              </FormField>
+              <FormField label={text.model} hint={text.solver.modelHint}>
+                {(control) => <Input {...control} {...field("model")} />}
+              </FormField>
+            </>
           )}
+          {outcome &&
+            ("error" in outcome ? (
+              <Alert variant="error">{outcome.error}</Alert>
+            ) : (
+              <Alert>{outcome.message}</Alert>
+            ))}
+          <div className="flex flex-wrap gap-3">
+            <Button type="submit" size="sm" disabled={pending || (!provider && !solver)}>
+              {text.solver.save}
+            </Button>
+            {provider && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={pending}
+                onClick={() => run(() => testAiProviderAction(input(provider)), text.testOk)}
+              >
+                {text.test}
+              </Button>
+            )}
+          </div>
         </div>
       </form>
-    </section>
+    </details>
   );
 }

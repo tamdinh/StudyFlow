@@ -62,7 +62,6 @@ def main() -> None:
                     # Read anew each time, so that a change on the admin page needs no restart, and
                     # before a document is taken, in case the database is not migrated yet.
                     choice = read_ai_choice(connection)
-                    solver = read_solver_choice(connection)
                     job = claim(connection)
                     answers = claim_answers(connection) if job is None else None
                     wanted = claim_suggestions(connection) if job is None and answers is None else None
@@ -71,9 +70,10 @@ def main() -> None:
                             return
                         time.sleep(POLL_SECONDS)
                         continue
-                    # Answers may be suggested by another model than the one that reads.
-                    if wanted and solver:
-                        choice = solver
+                    # Answers may be suggested by another model than the one that reads, and
+                    # by another again for some subjects.
+                    if wanted:
+                        choice = read_solver_choice(connection, wanted.subject_id) or choice
                     model: LanguageModel | None
                     try:
                         ai = choose_ai(choice, settings.ai)

@@ -237,6 +237,24 @@ def test_reads_the_ai_that_the_administrator_chose(database):
         # Its key is that of the provider; its model is its own.
         assert jobs.read_solver_choice(database) == AiChoice("anthropic", "a-solver", None, "sk-test")
 
+        database.execute("delete from ai_subject_models")
+        english, maths = (
+            database.execute(
+                "select id from subjects where owner_id is null and name = %s", (name,)
+            ).fetchone()[0]
+            for name in ("Tiếng Anh", "Toán")
+        )
+        database.execute(
+            "insert into ai_subject_models (subject_id, provider, model) values (%s, 'anthropic', 'english')",
+            (english,),
+        )
+        assert jobs.read_solver_choice(database, english) == AiChoice(
+            "anthropic", "english", None, "sk-test"
+        )
+        # A subject without a model of its own gets the default one, and so does an unknown one.
+        assert jobs.read_solver_choice(database, maths).model == "a-solver"
+        assert jobs.read_solver_choice(database, None).model == "a-solver"
+
 
 def test_only_the_newest_failures_of_the_model_stay(database, monkeypatch):
     monkeypatch.setattr(jobs, "KEPT_AI_ERRORS", 2)

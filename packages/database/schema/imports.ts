@@ -19,6 +19,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { authenticatedRole, authUid } from "drizzle-orm/supabase";
 import { isTrimmed, primaryId, timestamps } from "./columns.ts";
+import { subjects } from "./curriculum.ts";
 import { exams } from "./exams.ts";
 import { profiles } from "./identity.ts";
 import { questions } from "./questions.ts";
@@ -244,6 +245,8 @@ export const importAnswerSuggestions = pgTable(
     errorCode: text("error_code"),
     /** The language model that was asked. */
     model: text("model"),
+    /** Whose questions these are, which picks the model. */
+    subjectId: uuid("subject_id").references(() => subjects.id, { onDelete: "set null" }),
     questions: jsonb("questions").$type<AskedQuestion[]>().notNull(),
     suggestions: jsonb("suggestions").$type<SuggestedAnswer[]>(),
     ...timestamps(),
