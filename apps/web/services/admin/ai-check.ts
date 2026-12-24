@@ -22,7 +22,7 @@ const addresses = {
 };
 /** `MAX_OUTPUT_TOKENS` and `OPENROUTER_ROUTING` of `providers.py`. A model may refuse either. */
 const maxOutputTokens = 64_000;
-const openRouterRouting = { provider: { data_collection: "deny", require_parameters: true } };
+const openRouterRouting = { provider: { require_parameters: true } };
 const maxDetail = 1000;
 
 /** A white square, 64 pixels wide. */

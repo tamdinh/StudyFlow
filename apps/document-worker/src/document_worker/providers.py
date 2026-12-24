@@ -30,9 +30,10 @@ BASE_URLS = {
     "openrouter": "https://openrouter.ai/api/v1",
 }
 
-# OpenRouter passes a request on to one of many companies. These documents are a child's schoolwork, so
-# only companies that neither keep them nor train with them, and that honour the shape of the answer.
-OPENROUTER_ROUTING = {"provider": {"data_collection": "deny", "require_parameters": True}}
+# OpenRouter passes a request on to one of many companies: only those that honour the shape of the answer.
+# Companies that keep what is sent, or train with it, are allowed (the product owner, 2026-12-24); the
+# account's privacy settings at OpenRouter can still shut them out.
+OPENROUTER_ROUTING = {"provider": {"require_parameters": True}}
 
 # Claude models whose safety filters can hand a declined request to another Claude model.
 ANTHROPIC_WITH_FALLBACK = (

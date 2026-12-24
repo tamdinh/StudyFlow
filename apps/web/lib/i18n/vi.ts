@@ -182,7 +182,7 @@ export const vi = {
         `Nhà cung cấp trả lời${status === null ? "" : ` (mã ${status})`}: ${detail}`,
       problems: {
         data_policy:
-          "Mô hình này bị chặn vì quy định dữ liệu: ứng dụng chỉ cho phép nơi không lưu và không dùng bài của con để huấn luyện. Mô hình miễn phí (đuôi :free) thường vi phạm điều này. Hãy chọn bản trả phí, và xem cài đặt quyền riêng tư ở openrouter.ai.",
+          "Cài đặt quyền riêng tư của tài khoản OpenRouter đang chặn mô hình này. Mô hình miễn phí (đuôi :free) thường dùng nội dung để huấn luyện: hãy cho phép điều đó ở openrouter.ai/settings/privacy, hoặc chọn bản trả phí.",
         bad_key: "Nhà cung cấp không chấp nhận khoá này.",
         no_credit: "Tài khoản ở nhà cung cấp đã hết tiền hoặc hết hạn mức.",
         unknown_model: "Nhà cung cấp không có mô hình tên này, hoặc khoá không được dùng nó.",

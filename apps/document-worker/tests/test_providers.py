@@ -69,7 +69,7 @@ def test_what_a_chat_service_receives(provider):
     assert request["response_format"]["type"] == "json_schema" and schema["strict"]
     assert schema["schema"]["additionalProperties"] is False
     assert schema["schema"]["required"] == ["text", "score"]
-    routing = {"data_collection": "deny", "require_parameters": True}
+    routing = {"require_parameters": True}
     assert request.get("provider") == (routing if provider == "openrouter" else None)
 
 

@@ -174,9 +174,10 @@ What to know about each:
   its products, and people may read it
   ([terms](https://ai.google.dev/gemini-api/terms)).
 - **OpenRouter:** the model is written `company/model`, such as `google/gemini-4-hydrogen` or
-  `anthropic/claude-sonnet-5.6`. The worker only allows the companies behind a model that neither keep what is
-  sent nor train with it, and that can answer in a JSON schema. A model that no such company runs, which is
-  often so for free ones (`:free`), fails with "No endpoints found matching your data policy".
+  `anthropic/claude-sonnet-5.6`. The worker only asks for companies behind a model that can answer in a JSON
+  schema. **A company may keep what is sent and train with it**, which is usual for free models (`:free`).
+  Your account's [privacy settings](https://openrouter.ai/settings/privacy) decide whether such companies are
+  allowed: while they are not, those models fail with "No endpoints found matching your data policy".
 - **compatible:** any service with OpenAI's Chat Completions API, for example one that you run yourself.
   Its address (`AI_BASE_URL`) usually ends in `/v1`. From a container, `localhost` is the container itself.
 

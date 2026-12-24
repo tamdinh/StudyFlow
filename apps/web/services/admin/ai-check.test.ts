@@ -50,7 +50,7 @@ describe("testing a connection", () => {
       detail: message,
     });
     expect(sent(send)).toMatchObject({
-      provider: { data_collection: "deny", require_parameters: true },
+      provider: { require_parameters: true },
       response_format: { type: "json_schema" },
     });
   });
