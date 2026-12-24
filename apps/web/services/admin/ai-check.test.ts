@@ -1,57 +1,112 @@
 import { describe, expect, it, vi } from "vitest";
 import { checkAiProvider } from "./ai-check";
 
-const answering = (...responses: Response[]) => {
-  const send = vi.fn<typeof fetch>();
-  for (const response of responses) send.mockResolvedValueOnce(response);
-  return send;
-};
-const status = (code: number) => new Response(null, { status: code });
-const models = (...ids: string[]) => Response.json({ data: ids.map((id) => ({ id })) });
+const answering = (response: Response) => vi.fn<typeof fetch>().mockResolvedValue(response);
+const refusal = (status: number, message: string) =>
+  Response.json({ error: { message } }, { status });
+const sent = (send: ReturnType<typeof answering>) =>
+  JSON.parse(send.mock.calls[0]?.[1]?.body as string) as Record<string, unknown>;
 
-const entered = { apiKey: "key", model: "a-model", baseUrl: "" };
+const entered = { apiKey: "sk-secret-123456", model: "a-model", baseUrl: "" };
 
 describe("testing a connection", () => {
-  it("asks the provider for the model, with the key in its own header", async () => {
-    const send = answering(status(200), status(200));
-    expect(await checkAiProvider({ ...entered, provider: "openai" }, send)).toBe("ok");
-    expect(await checkAiProvider({ ...entered, provider: "anthropic" }, send)).toBe("ok");
+  it("sends OpenAI a picture and a schema, with the key in its header", async () => {
+    const send = answering(Response.json({ output: [] }));
+    expect(await checkAiProvider({ ...entered, provider: "openai" }, send)).toEqual({ ok: true });
     expect(send.mock.calls[0]).toMatchObject([
-      "https://api.openai.com/v1/models/a-model",
-      { headers: { authorization: "Bearer key" }, redirect: "error" },
+      "https://api.openai.com/v1/responses",
+      { method: "POST", headers: { authorization: `Bearer ${entered.apiKey}` }, redirect: "error" },
     ]);
-    expect(send.mock.calls[1]).toMatchObject([
-      "https://api.anthropic.com/v1/models/a-model",
-      { headers: { "x-api-key": "key" } },
+    expect(sent(send)).toMatchObject({
+      model: "a-model",
+      store: false,
+      input: [{ content: [{ type: "input_text" }, { type: "input_image" }] }],
+      text: { format: { type: "json_schema", strict: true } },
+    });
+  });
+
+  it("sends Anthropic its own shape", async () => {
+    const send = answering(new Response("event: message_start\n\n"));
+    expect(await checkAiProvider({ ...entered, provider: "anthropic" }, send)).toEqual({
+      ok: true,
+    });
+    expect(send.mock.calls[0]).toMatchObject([
+      "https://api.anthropic.com/v1/messages",
+      { headers: { "x-api-key": entered.apiKey } },
     ]);
+    expect(sent(send)).toMatchObject({
+      stream: true,
+      messages: [{ content: [{ type: "text" }, { type: "image" }] }],
+    });
+  });
+
+  it("asks OpenRouter for the same companies as the worker does", async () => {
+    const message = "No endpoints found matching your data policy (Free model training).";
+    const send = answering(refusal(404, message));
+    expect(await checkAiProvider({ ...entered, provider: "openrouter" }, send)).toEqual({
+      ok: false,
+      problem: "data_policy",
+      status: 404,
+      detail: message,
+    });
+    expect(sent(send)).toMatchObject({
+      provider: { require_parameters: true },
+      response_format: { type: "json_schema" },
+    });
+  });
+
+  it("keeps OpenRouter from companies that train, when the administrator says so", async () => {
+    const send = answering(Response.json({ choices: [{}] }));
+    const request = { ...entered, provider: "openrouter", allowTraining: false } as const;
+    expect(await checkAiProvider(request, send)).toEqual({ ok: true });
+    expect(sent(send)).toMatchObject({
+      provider: { data_collection: "deny", require_parameters: true },
+    });
   });
 
   it.each([
-    ["openai", 401, "bad_key"],
-    ["openai", 404, "unknown_model"],
-    ["openai", 400, "no_answer"],
-    ["gemini", 400, "bad_key"],
-    ["anthropic", 500, "no_answer"],
-  ] as const)("tells what %s means with %i", async (provider, code, result) => {
-    expect(await checkAiProvider({ ...entered, provider }, answering(status(code)))).toBe(result);
+    ["openai", 401, "Incorrect API key provided", "bad_key"],
+    ["openai", 404, "The model does not exist", "unknown_model"],
+    ["openai", 429, "You exceeded your quota: insufficient_quota", "no_credit"],
+    ["openai", 429, "Slow down", "rate_limit"],
+    ["gemini", 400, "API key not valid. Please pass a valid API key.", "bad_key"],
+    ["openrouter", 402, "Insufficient credits", "no_credit"],
+    ["compatible", 400, "this model does not support image input", "no_pictures"],
+    ["compatible", 400, "response_format is unavailable", "rejected"],
+    ["anthropic", 500, "Internal server error", "no_answer"],
+  ] as const)("tells what %s means with %i: %s", async (provider, status, message, problem) => {
+    const request = { ...entered, provider, baseUrl: "http://host/v1/" };
+    expect(await checkAiProvider(request, answering(refusal(status, message)))).toEqual({
+      ok: false,
+      problem,
+      status,
+      detail: message,
+    });
   });
 
-  it("asks OpenRouter about the key, and then for its list", async () => {
-    const request = { ...entered, provider: "openrouter" } as const;
-    expect(await checkAiProvider(request, answering(status(401)))).toBe("bad_key");
-    expect(await checkAiProvider(request, answering(status(200), models("a-model")))).toBe("ok");
-    expect(await checkAiProvider(request, answering(status(200), models("b")))).toBe(
-      "unknown_model",
-    );
+  it("sees a failure inside a successful answer", async () => {
+    const answer = Response.json({ error: { code: 402, message: "Insufficient credits" } });
+    expect(
+      await checkAiProvider({ ...entered, provider: "openrouter" }, answering(answer)),
+    ).toMatchObject({ ok: false, problem: "no_credit", status: 402 });
   });
 
-  it("looks in the list of a server of one's own", async () => {
+  it("never repeats the key", async () => {
+    const response = new Response(`bad key ${entered.apiKey}`, { status: 401 });
+    expect(
+      await checkAiProvider({ ...entered, provider: "openai" }, answering(response)),
+    ).toMatchObject({ detail: "bad key ***" });
+  });
+
+  it("says when a server cannot be reached", async () => {
     const request = { ...entered, provider: "compatible", baseUrl: "http://host/v1/" } as const;
-    const send = answering(models("a-model"));
-    expect(await checkAiProvider(request, send)).toBe("ok");
-    expect(send.mock.calls[0]?.[0]).toBe("http://host/v1/models");
-    expect(await checkAiProvider(request, answering(new Response("<html>")))).toBe("no_answer");
-    const unreachable = vi.fn<typeof fetch>().mockRejectedValue(new TypeError("fetch failed"));
-    expect(await checkAiProvider(request, unreachable)).toBe("no_answer");
+    const send = vi.fn<typeof fetch>().mockRejectedValue(new TypeError("fetch failed"));
+    expect(await checkAiProvider(request, send)).toEqual({
+      ok: false,
+      problem: "no_answer",
+      status: null,
+      detail: "fetch failed",
+    });
+    expect(send.mock.calls[0]?.[0]).toBe("http://host/v1/chat/completions");
   });
 });

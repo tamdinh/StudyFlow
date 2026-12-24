@@ -67,9 +67,10 @@ allows it.
   person has to approve each question. Pictures are accepted only if they come from that document.
 - **The AI provider.** Used only if the administrator or the server's owner sets one up. Then the text and page pictures of
   imported documents go to that company. The upload page says so. Names, email addresses and file names of our
-  users are not sent. What a company may do with them depends on its terms: OpenAI is asked not to store them,
-  OpenRouter is limited to companies that neither keep nor train with them, and for the others the terms of the
-  owner's account apply ([DEPLOYMENT.md](DEPLOYMENT.md#6-ai-optional)). The process that opens files never
+  users are not sent. What a company may do with them depends on its terms: OpenAI is asked not to store them.
+  For OpenRouter, a company behind the model may keep them and train with them, unless the administrator
+  unticks that on the admin page or the account's privacy settings shut such companies out. It is allowed at
+  first, as the product owner asked on 2026-12-24. For the others the terms of the owner's account apply ([DEPLOYMENT.md](DEPLOYMENT.md#6-ai-optional)). The process that opens files never
   has the key.
 - **Question content.** Stored as structured data, never as HTML. KaTeX draws formulas without `trust`,
   so a formula cannot add links or scripts.

@@ -22,6 +22,7 @@ from .words import paragraphs
 MAX_ATTEMPTS = 3
 STALE = datetime.timedelta(minutes=45)
 """Longer than any import takes. A worker that has not finished by then has died."""
+KEPT_AI_ERRORS = 100
 
 type Connection = psycopg.Connection[tuple[object, ...]]
 
@@ -68,13 +69,39 @@ def read_ai_choice(connection: Connection) -> AiChoice | None:
     with connection.cursor(row_factory=class_row(AiChoice)) as cursor:
         return cursor.execute(
             """
-            select s.ai_provider as provider, p.model, p.base_url, k.decrypted_secret as api_key
+            select s.ai_provider as provider, p.model, p.base_url, k.decrypted_secret as api_key,
+              coalesce(p.allow_training, true) as allow_training
             from app_settings s
             left join ai_providers p on p.provider = s.ai_provider
             left join vault.decrypted_secrets k on k.id = p.secret_id
             where s.ai_provider is not null
             """
         ).fetchone()
+
+
+def record_ai_error(
+    connection: Connection,
+    *,
+    provider: str,
+    model: str,
+    code: str,
+    http_status: int | None,
+    detail: str | None,
+    used_rules: bool,
+) -> None:
+    """For the admin page, which shows the newest. Older ones are dropped."""
+    connection.execute(
+        """
+        insert into ai_errors (provider, model, code, http_status, detail, used_rules)
+        values (%s, %s, %s, %s, %s, %s)
+        """,
+        (provider, model, code, http_status, detail, used_rules),
+    )
+    connection.execute(
+        "delete from ai_errors where id not in"
+        " (select id from ai_errors order by created_at desc limit %s)",
+        (KEPT_AI_ERRORS,),
+    )
 
 
 def claim(connection: Connection) -> Job | None:

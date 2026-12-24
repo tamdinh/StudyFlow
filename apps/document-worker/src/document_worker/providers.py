@@ -23,15 +23,13 @@ from .settings import AiSettings
 
 SECONDS = 10 * 60
 MAX_OUTPUT_TOKENS = 64_000
+MAX_DETAIL = 1000
 
 BASE_URLS = {
     "gemini": "https://generativelanguage.googleapis.com/v1beta/openai/",
     "openrouter": "https://openrouter.ai/api/v1",
 }
 
-# OpenRouter passes a request on to one of many companies. These documents are a child's schoolwork, so
-# only companies that neither keep them nor train with them, and that honour the shape of the answer.
-OPENROUTER_ROUTING = {"provider": {"data_collection": "deny", "require_parameters": True}}
 
 # Claude models whose safety filters can hand a declined request to another Claude model.
 ANTHROPIC_WITH_FALLBACK = (
@@ -58,12 +56,54 @@ class Picture:
 Content = list[str | Picture]
 
 
+class ProviderError(Exception):
+    """A failure that a service reported without an error of its library."""
+
+    def __init__(self, message: str, status_code: object = None) -> None:
+        super().__init__(message)
+        self.status_code = status_code if isinstance(status_code, int) else None
+
+
 class LanguageModel(Protocol):
     name: str
+    provider: str
 
     def ask[T: BaseModel](self, instructions: str, content: Content, shape: type[T]) -> T:
         """Raises `ImportFailure`, or `TemporaryFailure` when trying again later may help."""
         ...
+
+
+def describe_failure(model: LanguageModel, error: Exception) -> tuple[int | None, str | None]:
+    """
+    What the administrator is told: the service's status and words. Anything else is only named by its
+    type, because its message could quote the document.
+    """
+    cause = error.__cause__ or error
+    if isinstance(cause, openai.APIError | anthropic.APIError | ProviderError):
+        status = getattr(cause, "status_code", None)
+        detail = str(cause)
+        if isinstance(cause, openai.APIConnectionError | anthropic.APIConnectionError) and cause.__cause__:
+            detail = f"{detail} {cause.__cause__}"
+    elif isinstance(error, ImportFailure | TemporaryFailure) and error.__cause__ is None:
+        return None, None
+    else:
+        status, detail = None, type(cause).__name__
+    key = getattr(getattr(model, "client", None), "api_key", None)
+    if key and len(key) >= 8:
+        detail = detail.replace(key, "***")
+    return status, detail.replace("\0", "")[:MAX_DETAIL]
+
+
+class UnusableModel:
+    """Stands in for settings that cannot work, so that they fail like any other model."""
+
+    def __init__(self, provider: str, name: str, problem: str) -> None:
+        self.provider = provider
+        self.name = name
+        self.problem = problem
+
+    def ask[T: BaseModel](self, instructions: str, content: Content, shape: type[T]) -> T:
+        raise ImportFailure("aiSetup") from ProviderError(self.problem)
 
 
 @contextmanager
@@ -106,6 +146,8 @@ def _parse[T: BaseModel](text: str, shape: type[T]) -> T:
 
 class OpenAIModel:
     """OpenAI, through its Responses API."""
+
+    provider = "openai"
 
     def __init__(self, client: OpenAI, name: str) -> None:
         self.client = client
@@ -182,9 +224,11 @@ class ChatModel:
             # OpenRouter can report the failure of the company behind it in a successful response.
             error = (response.model_extra or {}).get("error") or {}
             log.error("%s gave no answer: %s", self.provider, error)
-            if "code" not in error:
-                raise TemporaryFailure
-            _fail_for_status(error["code"])
+            code = error.get("code")
+            cause = ProviderError(str(error.get("message") or "The answer had no choices"), code)
+            if code is None:
+                raise TemporaryFailure from cause
+            _fail_for_status(code, cause)
         choice = response.choices[0]
         if response.usage:
             usage = response.usage
@@ -201,6 +245,8 @@ class ChatModel:
 
 class AnthropicModel:
     """Claude, through Anthropic's own API."""
+
+    provider = "anthropic"
 
     def __init__(self, client: anthropic.Anthropic, name: str) -> None:
         self.client = client
@@ -256,6 +302,18 @@ class AnthropicModel:
         return _parse("".join(b.text for b in message.content[start:] if b.type == "text"), shape)
 
 
+def openrouter_routing(allow_training: bool) -> dict[str, Any]:
+    """
+    OpenRouter passes a request on to one of many companies: only those that honour the shape of the
+    answer. The admin page says whether one that keeps what is sent, or trains with it, will do; the
+    account's privacy settings at OpenRouter can shut those out as well.
+    """
+    provider: dict[str, Any] = {"require_parameters": True}
+    if not allow_training:
+        provider["data_collection"] = "deny"
+    return {"provider": provider}
+
+
 def create_model(settings: AiSettings, **options: Any) -> LanguageModel:
     """`options` go to the client library."""
     if settings.provider == "anthropic":
@@ -265,5 +323,6 @@ def create_model(settings: AiSettings, **options: Any) -> LanguageModel:
     openai_client = OpenAI(api_key=settings.api_key, base_url=base_url, **options)
     if settings.provider == "openai":
         return OpenAIModel(openai_client, settings.model)
-    extra = OPENROUTER_ROUTING if settings.provider == "openrouter" else None
+    is_openrouter = settings.provider == "openrouter"
+    extra = openrouter_routing(settings.allow_training) if is_openrouter else None
     return ChatModel(openai_client, settings.model, settings.provider, extra)

@@ -11,9 +11,9 @@ import time
 import psycopg
 
 from . import backup
-from .jobs import claim, connect, fail, read_ai_choice
+from .jobs import claim, connect, read_ai_choice
 from .pipeline import process
-from .providers import create_model
+from .providers import LanguageModel, UnusableModel, create_model
 from .settings import AiSettings, choose_ai, read_settings
 from .storage import Storage
 
@@ -61,14 +61,15 @@ def main() -> None:
                             return
                         time.sleep(POLL_SECONDS)
                         continue
+                    model: LanguageModel | None
                     try:
                         ai = choose_ai(choice, settings.ai)
+                        log.info("Import %s: finding questions %s", job.id, _describe(ai))
+                        model = create_model(ai) if ai else None
                     except ValueError as problem:
-                        log.error("Import %s: the admin page's AI settings: %s", job.id, problem)
-                        fail(connection, job, "aiSetup")
-                        continue
-                    log.info("Import %s: finding questions %s", job.id, _describe(ai))
-                    model = create_model(ai) if ai else None
+                        # Only what the admin page holds can raise it. The rules still read the document.
+                        assert choice is not None  # noqa: S101
+                        model = UnusableModel(choice.provider, choice.model or "", str(problem))
                     if not process(connection, storage, model, job) and not is_once:
                         time.sleep(RETRY_SECONDS)
         except psycopg.OperationalError as error:

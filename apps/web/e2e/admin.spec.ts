@@ -78,12 +78,17 @@ test("an administrator finds where the AI is set up", async ({ page }, testInfo)
   await page.getByRole("link", { name: "Quản trị" }).click();
   await page.getByRole("link", { name: "AI đọc đề" }).click();
   await expect(page.getByRole("heading", { name: "AI đọc đề" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Lỗi AI gần đây" })).toBeVisible();
 
   await page.getByRole("heading", { name: "Anthropic (Claude)" }).click();
   const form = page.getByRole("form", { name: "Anthropic (Claude)" });
   await expect(form.getByLabel("Tên mô hình")).toHaveValue("claude-opus-5-6");
   await form.getByRole("button", { name: "Kiểm tra kết nối" }).click();
   await expect(form.getByRole("alert")).toHaveText("Vui lòng nhập khoá API.");
+  await page.getByRole("heading", { name: "OpenRouter" }).click();
+  await expect(
+    page.getByRole("checkbox", { name: /Cho phép gửi đề đến nơi có thể lưu/ }),
+  ).toBeChecked();
   await expectNoSidewaysScroll(page);
 });
 

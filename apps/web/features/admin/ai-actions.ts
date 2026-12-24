@@ -33,7 +33,11 @@ export async function testAiProviderAction(values: AiProviderInput): Promise<Act
   const key = await keyForTest(getDatabase(), input.data);
   if (key === "key_required") return failed(text.keyRequired);
   const result = await checkAiProvider({ ...input.data, ...key });
-  return result === "ok" ? { ok: true } : failed(text.checks[result]);
+  if (result.ok) return { ok: true };
+  const { problem, status, detail } = result;
+  return failed(
+    [text.problems[problem], detail && text.answer(status, detail)].filter(Boolean).join(" "),
+  );
 }
 
 export async function turnAiOffAction(): Promise<ActionResult> {

@@ -30,6 +30,8 @@ export const aiProviderSchema = z
       .max(500, text.badKeyText)
       .regex(/^[\x21-\x7e]*$/, text.badKeyText),
     baseUrl: z.string().trim().max(500, text.badAddress),
+    /** Only OpenRouter's form has it. Left out means allowed. */
+    allowTraining: z.boolean().optional(),
   })
   .superRefine(({ provider, baseUrl }, context) => {
     if (provider !== "compatible") return;

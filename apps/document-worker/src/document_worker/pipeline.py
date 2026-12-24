@@ -1,16 +1,18 @@
 """What happens to one document, from the stored file to questions that wait for review."""
 
+import functools
 import logging
 import re
 import tempfile
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 
 from . import ai, check, exam, rules
 from .errors import ImportFailure, TemporaryFailure
-from .jobs import MAX_ATTEMPTS, Connection, Job, Result, StoredFile, fail, finish, release
+from .jobs import MAX_ATTEMPTS, Connection, Job, Result, StoredFile, fail, finish, record_ai_error, release
 from .model import Document, ExtractedExam, FoundQuestion
-from .providers import LanguageModel
+from .providers import LanguageModel, describe_failure
 from .reading.pdf import MAX_PAGES
 from .sandbox import read_document
 from .storage import Storage
@@ -87,6 +89,62 @@ def analyse(
     return found, about
 
 
+Report = Callable[[Exception, bool], None]
+"""Is told of a model's failure, and whether the rules could read the document instead."""
+
+
+def analyse_or_fall_back(
+    document: Document, folder: Path, model: LanguageModel | None, report: Report
+) -> tuple[list[FoundQuestion], ExtractedExam, LanguageModel | None]:
+    """With the model, or by rules when it fails. Also says which of the two it was."""
+    if model is None:
+        return (*analyse(document, folder, None), None)
+    try:
+        return (*analyse(document, folder, model), model)
+    except Exception as error:
+        try:
+            by_rules = analyse(document, folder, None)
+        except ImportFailure:
+            # The rules cannot read it, so the model's failure is what is worth mending, or trying again.
+            report(error, False)
+            raise error from error.__cause__
+        report(error, True)
+        return (*by_rules, None)
+
+
+def _report(
+    connection: Connection, model: LanguageModel | None, job: Job, error: Exception, used_rules: bool
+) -> None:
+    assert model is not None  # noqa: S101, only a model reports
+    code: str
+    if isinstance(error, ImportFailure):
+        code = error.code
+    else:
+        code = "unavailable" if isinstance(error, TemporaryFailure) else "unexpected"
+    status, detail = describe_failure(model, error)
+    log.warning(
+        "Import %s: the AI failed (%s), %s: %s",
+        job.id,
+        code,
+        "reading by rules instead" if used_rules else "and rules cannot read the document",
+        detail,
+        exc_info=error if code == "unexpected" else None,
+    )
+    try:
+        record_ai_error(
+            connection,
+            provider=model.provider,
+            model=model.name,
+            code=code,
+            http_status=status,
+            detail=detail,
+            used_rules=used_rules,
+        )
+    except Exception:
+        # The import matters more than the note about it.
+        log.exception("Import %s: the AI's failure was not recorded", job.id)
+
+
 def attach_pictures(
     found: list[FoundQuestion], document: Document, folder: Path, job: Job
 ) -> dict[uuid.UUID, StoredFile]:
@@ -152,10 +210,11 @@ def process(
             document = read_document(job.file_type, source, folder)
             if answers := _read_answers(job, storage, folder / "answers"):
                 document = add_answers(document, answers)
-            found, about = analyse(document, folder, model)
+            report = functools.partial(_report, connection, model, job)
+            found, about, used = analyse_or_fall_back(document, folder, model, report)
             result = Result(
-                method="ai" if model else "rules",
-                model=model.name if model else None,
+                method="ai" if used else "rules",
+                model=used.name if used else None,
                 pages=document.pages,
                 questions=found,
                 exam=about,
