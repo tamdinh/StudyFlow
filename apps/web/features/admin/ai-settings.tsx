@@ -66,9 +66,21 @@ export function AiProviderCard({
   const text = admin.ai;
   const name = text.providers[provider];
   const isCompatible = provider === "compatible";
-  const blank = { apiKey: "", model: suggestedModels[provider] ?? "", baseUrl: "" };
+  const blank = {
+    apiKey: "",
+    model: suggestedModels[provider] ?? "",
+    baseUrl: "",
+    allowTraining: true,
+  };
   const [values, setValues] = useState(() =>
-    saved ? { apiKey: "", model: saved.model, baseUrl: saved.baseUrl ?? "" } : blank,
+    saved
+      ? {
+          apiKey: "",
+          model: saved.model,
+          baseUrl: saved.baseUrl ?? "",
+          allowTraining: saved.allowTraining,
+        }
+      : blank,
   );
   const [outcome, setOutcome] = useState<Outcome>();
   const [testing, setTesting] = useState(false);
@@ -93,7 +105,7 @@ export function AiProviderCard({
     );
   };
 
-  const field = (key: keyof typeof values) => ({
+  const field = (key: "apiKey" | "model" | "baseUrl") => ({
     value: values[key],
     onChange: (event: { target: { value: string } }) => {
       setValues((current) => ({ ...current, [key]: event.target.value }));
@@ -140,6 +152,27 @@ export function AiProviderCard({
           <FormField label={text.model} hint={text.modelHint}>
             {(control) => <Input {...control} {...field("model")} />}
           </FormField>
+          {provider === "openrouter" && (
+            <div className="flex flex-col gap-1">
+              <label className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold">
+                <input
+                  type="checkbox"
+                  className="size-5.5 shrink-0 accent-primary"
+                  checked={values.allowTraining}
+                  aria-describedby="training-hint"
+                  onChange={(event) => {
+                    const allowTraining = event.target.checked;
+                    setValues((current) => ({ ...current, allowTraining }));
+                    setOutcome(undefined);
+                  }}
+                />
+                {text.allowTraining}
+              </label>
+              <p id="training-hint" className="text-sm text-muted-foreground">
+                {text.allowTrainingHint}
+              </p>
+            </div>
+          )}
           {outcome &&
             ("error" in outcome ? (
               <Alert variant="error">{outcome.error}</Alert>

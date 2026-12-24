@@ -165,6 +165,9 @@ export const vi = {
       modelHint: "Mô hình phải đọc được ảnh và trả lời theo JSON schema.",
       baseUrl: "Địa chỉ API",
       baseUrlHint: "Thường kết thúc bằng /v1.",
+      allowTraining: "Cho phép gửi đề đến nơi có thể lưu và dùng để huấn luyện AI",
+      allowTrainingHint:
+        "Mô hình miễn phí (đuôi :free) thường cần bật ô này. Đề đã gửi đi thì không lấy lại được. Bấm Lưu và dùng để áp dụng.",
       save: "Lưu và dùng",
       test: "Kiểm tra kết nối",
       testing: "Đang kiểm tra…",
@@ -182,7 +185,7 @@ export const vi = {
         `Nhà cung cấp trả lời${status === null ? "" : ` (mã ${status})`}: ${detail}`,
       problems: {
         data_policy:
-          "Cài đặt quyền riêng tư của tài khoản OpenRouter đang chặn mô hình này. Mô hình miễn phí (đuôi :free) thường dùng nội dung để huấn luyện: hãy cho phép điều đó ở openrouter.ai/settings/privacy, hoặc chọn bản trả phí.",
+          "Mô hình này bị chặn vì quy định dữ liệu. Mô hình miễn phí (đuôi :free) thường dùng nội dung để huấn luyện: hãy bật ô cho phép ở phần OpenRouter, cho phép ở openrouter.ai/settings/privacy, hoặc chọn bản trả phí.",
         bad_key: "Nhà cung cấp không chấp nhận khoá này.",
         no_credit: "Tài khoản ở nhà cung cấp đã hết tiền hoặc hết hạn mức.",
         unknown_model: "Nhà cung cấp không có mô hình tên này, hoặc khoá không được dùng nó.",

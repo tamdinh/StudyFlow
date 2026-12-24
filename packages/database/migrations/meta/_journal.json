@@ -106,6 +106,13 @@
       "when": 1798078803138,
       "tag": "0014_ai_errors",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1798080053037,
+      "tag": "0015_ai_allow_training",
+      "breakpoints": true
     }
   ]
 }

@@ -85,6 +85,10 @@ test("an administrator finds where the AI is set up", async ({ page }, testInfo)
   await expect(form.getByLabel("Tên mô hình")).toHaveValue("claude-opus-5-6");
   await form.getByRole("button", { name: "Kiểm tra kết nối" }).click();
   await expect(form.getByRole("alert")).toHaveText("Vui lòng nhập khoá API.");
+  await page.getByRole("heading", { name: "OpenRouter" }).click();
+  await expect(
+    page.getByRole("checkbox", { name: /Cho phép gửi đề đến nơi có thể lưu/ }),
+  ).toBeChecked();
   await expectNoSidewaysScroll(page);
 });
 

@@ -17,6 +17,7 @@ export type SavedAiProvider = {
   baseUrl: string | null;
   hasKey: boolean;
   keyHint: string | null;
+  allowTraining: boolean;
 };
 
 export async function getAiSettings(
@@ -34,6 +35,7 @@ export async function getAiSettings(
       baseUrl: row.baseUrl,
       hasKey: row.secretId !== null,
       keyHint: row.keyHint,
+      allowTraining: row.allowTraining,
     })),
   };
 }
@@ -84,6 +86,7 @@ export function saveAiProvider(
     const values = {
       model: input.model,
       baseUrl: input.provider === "compatible" ? input.baseUrl : null,
+      allowTraining: input.provider !== "openrouter" || input.allowTraining !== false,
       ...key,
     };
     const [saved] = await tx

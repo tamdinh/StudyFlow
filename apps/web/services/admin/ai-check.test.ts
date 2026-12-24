@@ -55,6 +55,15 @@ describe("testing a connection", () => {
     });
   });
 
+  it("keeps OpenRouter from companies that train, when the administrator says so", async () => {
+    const send = answering(Response.json({ choices: [{}] }));
+    const request = { ...entered, provider: "openrouter", allowTraining: false } as const;
+    expect(await checkAiProvider(request, send)).toEqual({ ok: true });
+    expect(sent(send)).toMatchObject({
+      provider: { data_collection: "deny", require_parameters: true },
+    });
+  });
+
   it.each([
     ["openai", 401, "Incorrect API key provided", "bad_key"],
     ["openai", 404, "The model does not exist", "unknown_model"],

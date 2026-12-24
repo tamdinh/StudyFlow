@@ -30,10 +30,6 @@ BASE_URLS = {
     "openrouter": "https://openrouter.ai/api/v1",
 }
 
-# OpenRouter passes a request on to one of many companies: only those that honour the shape of the answer.
-# Companies that keep what is sent, or train with it, are allowed (the product owner, 2026-12-24); the
-# account's privacy settings at OpenRouter can still shut them out.
-OPENROUTER_ROUTING = {"provider": {"require_parameters": True}}
 
 # Claude models whose safety filters can hand a declined request to another Claude model.
 ANTHROPIC_WITH_FALLBACK = (
@@ -306,6 +302,18 @@ class AnthropicModel:
         return _parse("".join(b.text for b in message.content[start:] if b.type == "text"), shape)
 
 
+def openrouter_routing(allow_training: bool) -> dict[str, Any]:
+    """
+    OpenRouter passes a request on to one of many companies: only those that honour the shape of the
+    answer. The admin page says whether one that keeps what is sent, or trains with it, will do; the
+    account's privacy settings at OpenRouter can shut those out as well.
+    """
+    provider: dict[str, Any] = {"require_parameters": True}
+    if not allow_training:
+        provider["data_collection"] = "deny"
+    return {"provider": provider}
+
+
 def create_model(settings: AiSettings, **options: Any) -> LanguageModel:
     """`options` go to the client library."""
     if settings.provider == "anthropic":
@@ -315,5 +323,6 @@ def create_model(settings: AiSettings, **options: Any) -> LanguageModel:
     openai_client = OpenAI(api_key=settings.api_key, base_url=base_url, **options)
     if settings.provider == "openai":
         return OpenAIModel(openai_client, settings.model)
-    extra = OPENROUTER_ROUTING if settings.provider == "openrouter" else None
+    is_openrouter = settings.provider == "openrouter"
+    extra = openrouter_routing(settings.allow_training) if is_openrouter else None
     return ChatModel(openai_client, settings.model, settings.provider, extra)

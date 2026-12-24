@@ -11,7 +11,13 @@ import type { AiProviderId } from "@/lib/ai-providers";
 export type AiCheck =
   { ok: true } | { ok: false; problem: AiProblem; status: number | null; detail: string | null };
 
-type Request = { provider: AiProviderId; apiKey: string; model: string; baseUrl: string };
+type Request = {
+  provider: AiProviderId;
+  apiKey: string;
+  model: string;
+  baseUrl: string;
+  allowTraining?: boolean;
+};
 
 /** As in the worker's `providers.py`, and the addresses that its libraries use. */
 const addresses = {
@@ -20,9 +26,11 @@ const addresses = {
   gemini: "https://generativelanguage.googleapis.com/v1beta/openai",
   openrouter: "https://openrouter.ai/api/v1",
 };
-/** `MAX_OUTPUT_TOKENS` and `OPENROUTER_ROUTING` of `providers.py`. A model may refuse either. */
+/** `MAX_OUTPUT_TOKENS` and `openrouter_routing` of `providers.py`. A model may refuse either. */
 const maxOutputTokens = 64_000;
-const openRouterRouting = { provider: { require_parameters: true } };
+const openRouterRouting = (allowTraining: boolean) => ({
+  provider: { require_parameters: true, ...(!allowTraining && { data_collection: "deny" }) },
+});
 const maxDetail = 1000;
 
 /** A white square, 64 pixels wide. */
@@ -38,7 +46,7 @@ const schema = {
   additionalProperties: false,
 };
 
-function trial(provider: AiProviderId, model: string): { path: string; body: object } {
+function trial({ provider, model, allowTraining = true }: Request): { path: string; body: object } {
   if (provider === "openai") {
     return {
       path: "/responses",
@@ -100,7 +108,7 @@ function trial(provider: AiProviderId, model: string): { path: string; body: obj
         type: "json_schema",
         json_schema: { name: "exam", strict: true, schema },
       },
-      ...(provider === "openrouter" ? openRouterRouting : {}),
+      ...(provider === "openrouter" ? openRouterRouting(allowTraining) : {}),
     },
   };
 }
@@ -124,9 +132,10 @@ function wordsOf(text: string, apiKey: string): string | null {
 }
 
 export async function checkAiProvider(
-  { provider, apiKey, model, baseUrl }: Request,
+  request: Request,
   send: typeof fetch = fetch,
 ): Promise<AiCheck> {
+  const { provider, apiKey, baseUrl } = request;
   const base = provider === "compatible" ? baseUrl.replace(/\/+$/, "") : addresses[provider];
   const headers: Record<string, string> = {
     "content-type": "application/json",
@@ -140,7 +149,7 @@ export async function checkAiProvider(
     status,
     detail,
   });
-  const { path, body } = trial(provider, model);
+  const { path, body } = trial(request);
   try {
     const response = await send(`${base}${path}`, {
       method: "POST",

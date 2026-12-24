@@ -1,6 +1,7 @@
 """Each provider with its real client library, against a server on this machine."""
 
 import json
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -10,7 +11,7 @@ from pydantic import BaseModel
 from document_worker.ai import _Answer
 from document_worker.errors import ImportFailure, TemporaryFailure
 from document_worker.providers import Picture, create_model
-from document_worker.settings import AiSettings
+from document_worker.settings import AiChoice, AiSettings, choose_ai
 
 
 class Shape(BaseModel):
@@ -71,6 +72,16 @@ def test_what_a_chat_service_receives(provider):
     assert schema["schema"]["required"] == ["text", "score"]
     routing = {"require_parameters": True}
     assert request.get("provider") == (routing if provider == "openrouter" else None)
+
+
+def test_openrouter_can_be_kept_from_companies_that_train():
+    choice = AiChoice("openrouter", "test-model", None, "test", allow_training=False)
+    settings = choose_ai(choice, None)
+    assert settings is not None
+    with fake_openai(200, chat()) as (address, requests):
+        model = create_model(replace(settings, base_url=address), max_retries=0)
+        model.ask("Transcribe.", ["Page 1"], Shape)
+    assert requests[0]["provider"] == {"require_parameters": True, "data_collection": "deny"}
 
 
 def test_the_shape_of_an_exam_can_be_asked_for():

@@ -4,7 +4,7 @@ be chosen on the admin page, which the database holds and which then wins.
 """
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 # For each provider: the variable with its key, and the model to use when AI_MODEL does not name one.
 PROVIDERS: dict[str, tuple[str, str | None]] = {
@@ -33,6 +33,8 @@ class AiSettings:
     model: str
     base_url: str | None = None
     """None: the provider's own address."""
+    allow_training: bool = True
+    """Only of "openrouter": whether a company that trains with what is sent will do."""
 
 
 @dataclass(frozen=True)
@@ -76,6 +78,7 @@ class AiChoice:
     model: str | None = None
     base_url: str | None = None
     api_key: str | None = None
+    allow_training: bool = True
 
 
 def choose_ai(choice: AiChoice | None, from_environment: AiSettings | None) -> AiSettings | None:
@@ -91,9 +94,10 @@ def choose_ai(choice: AiChoice | None, from_environment: AiSettings | None) -> A
         PROVIDERS[choice.provider][0]: choice.api_key,
     }
     try:
-        return _read_ai({name: value for name, value in env.items() if value})
+        settings = _read_ai({name: value for name, value in env.items() if value})
     except SystemExit as problem:
         raise ValueError(str(problem)) from problem
+    return replace(settings, allow_training=choice.allow_training) if settings else None
 
 
 def read_settings() -> Settings:

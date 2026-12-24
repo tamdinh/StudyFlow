@@ -55,7 +55,14 @@ describe("the AI settings", () => {
     expect(settings).toEqual({
       choice: "openai",
       providers: [
-        { provider: "openai", model: "a-model", baseUrl: null, hasKey: true, keyHint: "6789" },
+        {
+          provider: "openai",
+          model: "a-model",
+          baseUrl: null,
+          hasKey: true,
+          keyHint: "6789",
+          allowTraining: true,
+        },
       ],
     });
     expect(JSON.stringify(settings)).not.toContain(apiKey);
@@ -110,6 +117,28 @@ describe("the AI settings", () => {
     expect(new Set(entries.map(({ action }) => action))).toEqual(
       new Set(["set_key", "update", "delete"]),
     );
+  });
+});
+
+describe("sending to companies that train", () => {
+  it("is allowed until the administrator unticks it, for OpenRouter only", async () => {
+    const openrouter = {
+      provider: "openrouter",
+      model: "a-model",
+      baseUrl: "",
+      apiKey: "sk-or-0123456789",
+    } as const;
+    const stored = async () =>
+      (await getAiSettings(db)).providers.find(({ provider }) => provider === "openrouter");
+    try {
+      await saveAiProvider(db, admin, openrouter);
+      expect(await stored()).toMatchObject({ allowTraining: true });
+      await saveAiProvider(db, admin, { ...openrouter, apiKey: "", allowTraining: false });
+      expect(await stored()).toMatchObject({ allowTraining: false });
+    } finally {
+      await removeAiProvider(db, admin, "openrouter");
+      await db.update(appSettings).set({ aiProvider: null });
+    }
   });
 });
 

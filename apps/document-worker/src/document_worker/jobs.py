@@ -69,7 +69,8 @@ def read_ai_choice(connection: Connection) -> AiChoice | None:
     with connection.cursor(row_factory=class_row(AiChoice)) as cursor:
         return cursor.execute(
             """
-            select s.ai_provider as provider, p.model, p.base_url, k.decrypted_secret as api_key
+            select s.ai_provider as provider, p.model, p.base_url, k.decrypted_secret as api_key,
+              coalesce(p.allow_training, true) as allow_training
             from app_settings s
             left join ai_providers p on p.provider = s.ai_provider
             left join vault.decrypted_secrets k on k.id = p.secret_id

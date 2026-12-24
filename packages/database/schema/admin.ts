@@ -62,6 +62,11 @@ export const aiProviders = pgTable(
     secretId: uuid("secret_id"),
     /** The end of the key, to tell which one is stored. */
     keyHint: text("key_hint"),
+    /**
+     * Only of "openrouter": whether a document may go to a company that keeps it or trains with it.
+     * The other providers follow the terms of the account.
+     */
+    allowTraining: boolean("allow_training").notNull().default(true),
     ...timestamps(),
   },
   (table) => [
