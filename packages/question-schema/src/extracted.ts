@@ -51,9 +51,20 @@ export const extractedQuestionSchema = z.object({
   questions: z
     .array(z.object({ ...extractedFields, type: z.enum(simpleQuestionTypes) }))
     .max(MAX_PARTS),
+  /** How to show the pictures in the texts, by their ids. Imports from before have none. */
+  layouts: z
+    .record(
+      z.string(),
+      z.object({
+        width: z.number().int().min(10).max(100),
+        align: z.enum(["center", "right"]).nullable(),
+      }),
+    )
+    .optional(),
 });
 export type ExtractedQuestion = z.infer<typeof extractedQuestionSchema>;
 type ExtractedSimple = ExtractedQuestion["questions"][number];
+type PictureLayouts = NonNullable<ExtractedQuestion["layouts"]>;
 
 /**
  * What the document says about the exam as a whole. Null for what it does not say. The worker's
@@ -148,6 +159,17 @@ const withRightType = (extracted: ExtractedSimple): ExtractedSimple =>
 const usableScore = (score: number | null) =>
   score !== null && score >= 0.01 && score <= 1000 ? Math.round(score * 100) / 100 : 1;
 
+/** Shows each picture as large, and as far to the side, as the document does. */
+function placePictures(node: unknown, layouts: PictureLayouts): void {
+  if (typeof node !== "object" || node === null) return;
+  if ("type" in node && node.type === "image" && "attrs" in node) {
+    const attrs = node.attrs as { assetId: string };
+    Object.assign(attrs, layouts[attrs.assetId]);
+    return;
+  }
+  for (const child of Object.values(node)) placePictures(child, layouts);
+}
+
 function asPlainText({ prompt, options }: ExtractedQuestion): QuestionBody {
   const body = emptyBody("short_answer");
   body.content.prompt = richTextFromPlain([prompt, ...options].join("\n").slice(0, 20_000));
@@ -190,6 +212,7 @@ export function bodyFromExtracted(extracted: ExtractedQuestion): {
   } else {
     body = simpleBody(withRightType({ ...extracted, type: extracted.type }));
   }
+  placePictures(body, extracted.layouts ?? {});
   const parsed = questionBodySchema.safeParse(tidyBody(body));
   return {
     body: parsed.success ? parsed.data : asPlainText(extracted),

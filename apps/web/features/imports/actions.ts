@@ -79,14 +79,17 @@ export async function approveFoundQuestionsAction(
 export async function changeFoundPictureAction(
   foundId: string,
   assetId: string | null,
+  width?: number,
 ): Promise<ActionResult> {
   const { claims } = await requireAdult();
   const id = idSchema.safeParse(foundId);
   const asset = idSchema.nullable().safeParse(assetId);
+  const size = z.number().int().min(10).max(100).optional().safeParse(width);
   return finish(
     id.success &&
       asset.success &&
-      (await changeFoundPicture(getDatabase(), claims, id.data, asset.data)),
+      size.success &&
+      (await changeFoundPicture(getDatabase(), claims, id.data, asset.data, size.data)),
   );
 }
 

@@ -261,7 +261,9 @@ function FoundCard({ importId, pages, question, label, onShow, onApproved }: Fou
             pages={pages}
             pageNumber={question.pageNumber}
             region={question.region}
-            onCut={async (assetId) => (await changeFoundPictureAction(id, assetId)).ok}
+            onCut={async (assetId, width) =>
+              (await changeFoundPictureAction(id, assetId, width)).ok
+            }
             onClose={() => setCropping(false)}
           />
         ) : (

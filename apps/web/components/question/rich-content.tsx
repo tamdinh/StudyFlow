@@ -52,6 +52,15 @@ const inlines = (nodes: InlineNode[] = []) =>
 const blocks = (nodes: BlockNode[], isTranslated = false) =>
   nodes.map((node, index) => <Block key={index} node={node} isTranslated={isTranslated} />);
 
+/**
+ * `width` percent of the room for the text. On a narrow screen, where that would be much smaller than
+ * the text beside it, a picture stays as large as on a page 40rem wide, as far as it fits.
+ */
+const pictureSize = (width: number) => ({
+  width: `${width}%`,
+  minWidth: `min(100%, ${width * 0.4}rem)`,
+});
+
 /** Only in a document with two languages is one of them marked to be left out. */
 function textProps(node: BlockNode & { type: "paragraph" | "heading" }, isTranslated: boolean) {
   const language = isTranslated ? (languageOf(node) ?? undefined) : undefined;
@@ -108,7 +117,7 @@ function Block({ node, isTranslated }: { node: BlockNode; isTranslated: boolean 
           loading="lazy"
           data-align={node.attrs.align ?? undefined}
           data-width={node.attrs.width ?? undefined}
-          style={node.attrs.width ? { width: `${node.attrs.width}%` } : undefined}
+          style={node.attrs.width ? pictureSize(node.attrs.width) : undefined}
         />
       );
     case "table":

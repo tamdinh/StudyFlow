@@ -15,9 +15,10 @@ from pdfminer.pdfdocument import PDFPasswordIncorrect
 from PIL import Image
 
 from ..errors import ImportFailure
-from ..model import Document, Line, Page, Region
+from ..model import Document, Line, Page, PictureLayout, Region
 from ..words import tidy_tags, without_tags
 from .columns import Word, find_columns
+from .figures import gather, layout, uncut
 from .paragraphs import Row, arrange
 from .pictures import PAGE_MAX_SIDE, save_picture
 from .scan import read_scan
@@ -50,15 +51,17 @@ def read_pdf(path: Path, folder: Path) -> Document:
             raise ImportFailure("tooManyPages")
         document = Document(pages=[], pictures={})
         for page in pdf.pages:
-            document.pages.append(_read_page(page, folder, document.pictures))
+            document.pages.append(_read_page(page, folder, document.pictures, document.layouts))
             page.close()
         return document
 
 
-def _read_page(page: Any, folder: Path, pictures: dict[str, str]) -> Page:
+def _read_page(
+    page: Any, folder: Path, pictures: dict[str, str], layouts: dict[str, PictureLayout]
+) -> Page:
     image: Image.Image = page.to_image(resolution=DPI).original.convert("RGB")
     if _is_unreadable(page):
-        return read_scan(image, page.page_number, folder, pictures)
+        return read_scan(image, page.page_number, folder, pictures, layouts)
     result = Page(
         number=page.page_number,
         lines=[],
@@ -101,16 +104,38 @@ def _read_page(page: Any, folder: Path, pictures: dict[str, str]) -> Page:
             is_figure = sum(len(word.text) for word in beside) >= 30 and _letters_in(page, box) < 40
             (grids if is_figure else tables).append(box if is_figure else table)
     table_boxes: list[Box] = [table.bbox for table in tables]
-    picture_boxes = [
-        _with_labels(box, words) for box in _picture_boxes(page, [*table_boxes, *grids], grids)
-    ]
+    picture_boxes = gather(
+        [_with_labels(box, words) for box in _picture_boxes(page, [*table_boxes, *grids], grids)],
+        words,
+        lambda a, b: part_of(a) == part_of(b),
+    )
     elsewhere = _outside(page.chars, table_boxes, picture_boxes)
+    ink = np.asarray(image.convert("L")) < 200
+    scale = DPI / 72
+    around = [
+        (char["x0"] * scale, char["top"] * scale, char["x1"] * scale, char["bottom"] * scale)
+        for char in elsewhere
+        if char["text"].strip()
+    ]
+    # Where the text of each column begins and ends, to tell how wide a picture is beside it.
+    spans: dict[int, tuple[float, float]] = {}
+    for char in page.chars:
+        if char["text"].strip():
+            part = part_of((char["x0"], char["top"], char["x1"], char["bottom"]))
+            left, right = spans.get(part, (char["x0"], char["x1"]))
+            spans[part] = (min(left, char["x0"]), max(right, char["x1"]))
 
     def picture(box: Box) -> str:
         name = f"picture-{len(pictures) + 1}"
-        left, top, right, bottom = (value * DPI / 72 for value in box)
-        cut = image.crop((int(left), int(top), int(right) + 1, int(bottom) + 1))
+        left, top, right, bottom = (value * scale for value in box)
+        pixels = (int(left), int(top), int(right) + 1, int(bottom) + 1)
+        # Three millimetres are more than the widest line of a figure reaches out.
+        cut = image.crop(uncut(ink, pixels, around, limit=round(DPI / 25.4 * 3)))
         pictures[name] = save_picture(cut, folder, name, photo=False)
+        part = part_of(box)
+        least = float(page.width) * (0.35 if part in (1, 2) else 0.7)
+        if shown := layout(box, spans.get(part, (box[0], box[2])), least):
+            layouts[name] = shown
         return f"![]({name})"
 
     in_line = _signs_in_line(page, elsewhere, picture_boxes, image, picture)

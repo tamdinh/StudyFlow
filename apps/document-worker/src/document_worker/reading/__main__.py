@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from ..errors import ImportFailure
-from ..model import Document
+from ..model import Document, PictureLayout
 from .margins import remove_margins
 from .pdf import read_pdf
 from .pictures import open_picture
@@ -20,7 +20,9 @@ def read_image(path: Path, folder: Path) -> Document:
     except Exception as error:
         raise ImportFailure("damaged") from error
     pictures: dict[str, str] = {}
-    return Document(pages=[read_scan(image, 1, folder, pictures)], pictures=pictures)
+    layouts: dict[str, PictureLayout] = {}
+    page = read_scan(image, 1, folder, pictures, layouts)
+    return Document(pages=[page], pictures=pictures, layouts=layouts)
 
 
 def main(kind: str, file: str, folder: str) -> None:

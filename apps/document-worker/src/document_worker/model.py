@@ -54,10 +54,20 @@ class Page(BaseModel):
     """From the separate file of answers: no questions are in it."""
 
 
+class PictureLayout(BaseModel):
+    """How a picture is shown: as large and as far to the side as on its page."""
+
+    width: int
+    """Percent of the width of the text."""
+    align: Literal["center", "right"] | None = None
+
+
 class Document(BaseModel):
     pages: list[Page]
     pictures: dict[str, str]
     """The file name of each picture that the text refers to, by its name there."""
+    layouts: dict[str, PictureLayout] = Field(default_factory=dict)
+    """By the same names. A picture without one keeps its own size."""
 
 
 class ExtractedFields(BaseModel):
@@ -85,6 +95,8 @@ class ExtractedQuestion(ExtractedFields):
     number: str | None = None
     type: QuestionType
     questions: list[ExtractedPart] = Field(default_factory=list)
+    layouts: dict[str, PictureLayout] = Field(default_factory=dict)
+    """Of the pictures in all the texts, by their ids."""
 
     def all_texts(self) -> list[str]:
         return [*self.texts(), *(text for part in self.questions for text in part.texts())]
