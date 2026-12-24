@@ -11,7 +11,12 @@ import {
   questions,
   type SuggestedAnswer,
 } from "@studyflow/database/schema";
-import { answersOf, imageIds, type ExtractedQuestion } from "@studyflow/question-schema";
+import {
+  answersOf,
+  imageIds,
+  richTextFromPlain,
+  type ExtractedQuestion,
+} from "@studyflow/question-schema";
 import type { UserClaims } from "@studyflow/validation/user-claims";
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -21,7 +26,7 @@ import { getExam, saveExam, setExamOfficial } from "@/services/exams";
 import { getCurriculumTree } from "@/services/curriculum";
 import { addQuestionImage, listStoredFiles } from "@/services/files";
 import type { Storage } from "@/services/files/storage";
-import { getQuestion } from "@/services/questions";
+import { getQuestion, updateQuestion } from "@/services/questions";
 import { enterStudentMode } from "@/services/student-mode";
 import { createFamilyStudent } from "@/services/students";
 import { localDatabaseUrl } from "../../../../packages/database/test/local-database.ts";
@@ -34,6 +39,7 @@ import {
   getExamSource,
   getFoundQuestion,
   getImport,
+  getQuestionSource,
   changeFoundPicture,
   getImportFileLink,
   listImports,
@@ -373,6 +379,41 @@ describe("failures and deleting", () => {
     await failNow();
     expect(await getImport(db, parent, id)).toMatchObject({ canRetry: false });
     expect(await retryImport(db, parent, id)).toBe(false);
+  });
+
+  it("leads from a question of the bank back to its place in the document", async () => {
+    const parent = await register();
+    const { storage } = memoryStorage();
+    const importId = await uploaded(parent, storage);
+    const [foundId] = await finish(parent, importId, [found()]);
+    const { questionId } = (await approveFoundQuestion(db, parent, foundId!)) as {
+      questionId: string;
+    };
+    expect(await getQuestionSource(db, parent, questionId)).toMatchObject({
+      importId,
+      foundId,
+      number: "1",
+      pageNumber: 1,
+      region: { x: 0.1, y: 0.1, width: 0.8, height: 0.1 },
+      pages: [{ number: 1, hasImage: true }],
+    });
+    expect(await getQuestionSource(db, await register(), questionId)).toBeNull();
+
+    // A correction shows in the document's review, although it is not published yet.
+    const stored = (await getQuestion(db, parent, questionId))!;
+    const [reviewed] = (await getImport(db, parent, importId))!.questions;
+    const { details: own } = reviewed!.input;
+    const body = {
+      ...stored.body,
+      content: { ...stored.body.content, prompt: richTextFromPlain("Số nào bé nhất?") },
+    };
+    expect(await updateQuestion(db, parent, questionId, { details: own, body })).toBe(true);
+    const [corrected] = (await getImport(db, parent, importId))!.questions;
+    expect(corrected).toMatchObject({ bank: { hasDraft: true, isArchived: false } });
+    expect(corrected!.input.body.content).toEqual(body.content);
+
+    await deleteImport(db, storage, parent, importId);
+    expect(await getQuestionSource(db, parent, questionId)).toBeNull();
   });
 
   it("deletes the document and its files, and keeps approved questions", async () => {

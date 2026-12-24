@@ -10,8 +10,6 @@ import {
   documentImports,
   extractedQuestions,
   importAnswerFiles,
-  questions,
-  questionVersions,
   type FoundAnswer,
 } from "@studyflow/database/schema";
 import {
@@ -38,7 +36,14 @@ import { questionInputSchema } from "@/lib/question-schemas";
 import { detectDocumentType, mimeTypes } from "@/services/files/document-type";
 import type { Storage } from "@/services/files/storage";
 import { canChangeAnswer, publishAnswerChange } from "@/services/questions";
-import { inputOf, isWithinDailyLimit, levelOf, selectFound, type FoundRow } from ".";
+import {
+  inputOf,
+  isWithinDailyLimit,
+  levelOf,
+  readLatestVersions,
+  selectFound,
+  type FoundRow,
+} from ".";
 
 /*
  * The answer sheet of an import: every question with its answer, to fill in or correct at once,
@@ -88,25 +93,7 @@ async function inBank(tx: UserTransaction, ids: string[]) {
   if (ids.length === 0) {
     return new Map<string, { body: QuestionBody; isLocked: boolean; subjectId: string }>();
   }
-  const rows = await tx
-    .select({
-      id: questions.id,
-      subjectId: questions.subjectId,
-      status: questions.status,
-      latestVersion: questions.latestVersion,
-      publishedVersion: questions.publishedVersion,
-      content: questionVersions.content,
-      answerKey: questionVersions.answerKey,
-    })
-    .from(questions)
-    .innerJoin(
-      questionVersions,
-      and(
-        eq(questionVersions.questionId, questions.id),
-        eq(questionVersions.version, questions.latestVersion),
-      ),
-    )
-    .where(inArray(questions.id, ids));
+  const rows = await readLatestVersions(tx, ids);
   return new Map(
     rows.map(({ id, content, answerKey, subjectId, ...question }) => [
       id,

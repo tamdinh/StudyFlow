@@ -57,12 +57,13 @@ export type Destination = {
   pathAfter: (id: string | null) => string;
 };
 
-const questionBank = (questionId: string | null): Destination => ({
+const questionBank = (questionId: string | null, returnTo?: string): Destination => ({
   save: (draft) => saveQuestionAction(questionId, draft),
   publish: publishQuestionAction,
   publishLabel: getMessages().questions.saveAndPublish,
   // If publishing failed, the question's page still offers it and says what is missing.
   pathAfter: (id) => {
+    if (returnTo) return returnTo;
     const target = id ?? questionId;
     return target ? `/questions/${target}` : "/questions";
   },
@@ -75,6 +76,8 @@ type QuestionFormProps = {
   initialBody: QuestionBody;
   curriculum: CurriculumTree;
   imagesAllowed: boolean;
+  /** Where to go back to from the question bank's editor, instead of the question's page. */
+  returnTo?: string;
   /** The question bank, unless told otherwise. */
   destination?: Destination;
 };
@@ -90,7 +93,8 @@ export function QuestionForm({
   initialBody,
   curriculum,
   imagesAllowed,
-  destination = questionBank(questionId),
+  returnTo,
+  destination = questionBank(questionId, returnTo),
 }: QuestionFormProps) {
   const { form, questions: text } = getMessages();
   const router = useRouter();

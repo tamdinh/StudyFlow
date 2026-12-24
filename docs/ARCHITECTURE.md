@@ -52,6 +52,9 @@ person -> compares each with the document -> edits, rejects or approves -> quest
 - Answers that a document does not have are added on the import's answer sheet (`/imports/:id/answers`),
   by hand, by pasting a list, from a file that is added then, or from a language model's suggestions.
   See [Answer sheet](#answer-sheet).
+- An approved question keeps its link to the place in the document (`extracted_questions.question_id`, page
+  and frame). The question's page and editor show that page beside it, and the import's review shows the
+  question as the bank has it now, to correct it later. Deleting the import ends this.
 - The database is the queue. The worker asks for a waiting row every three seconds, and `skip locked` lets
   several workers share the work. A document gets three attempts, and its owner can ask again three times.
 - The worker cannot publish. It writes `extracted_questions`; only approving, in

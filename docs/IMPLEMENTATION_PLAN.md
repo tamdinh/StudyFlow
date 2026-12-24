@@ -107,6 +107,8 @@ Decided on 2026-12-22: Tesseract reads scanned pages, not PaddleOCR. See
 - Suggested answers: the model solves the questions that have none, when asked, and shows each answer with
   its reasons on the sheet. The owner takes them over one at a time.
 - Cutting the picture of a question out of the page by hand, and taking it away, while reviewing.
+- Correcting later: a question from a document shows its place in the original beside its page and editor,
+  and the review of the import stays the place to compare a whole exam and publish corrections.
 - A draft exam of the document, if wanted, with the title, subject, grade, time and instructions that it
   prints. Approved questions join it in order.
 

@@ -16,7 +16,6 @@ import { formatDateTime } from "@/lib/dates";
 import { getDatabase } from "@/lib/db";
 import { getMessages } from "@/lib/i18n";
 import { answerSheetPath } from "@/lib/import-schemas";
-import { cn } from "@/lib/utils";
 import { listExamAssignments, type ExamAssignment } from "@/services/assignments";
 import { pointsOf } from "@/services/exams";
 import { getExamSource } from "@/services/imports";
@@ -85,12 +84,20 @@ export default async function ExamPage({ params }: PageProps<"/exams/[examId]">)
       </div>
       {isUnfinished && <ExamSourceNote source={source} />}
       {source && !isUnfinished && (
-        <Link
-          href={answerSheetPath(source.importId)}
-          className={cn(buttonVariants({ variant: "outline", size: "sm" }), "self-start")}
-        >
-          {getMessages().imports.sheet.open}
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href={`/imports/${source.importId}`}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            {getMessages().imports.compare}
+          </Link>
+          <Link
+            href={answerSheetPath(source.importId)}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            {getMessages().imports.sheet.open}
+          </Link>
+        </div>
       )}
       {exam.isOfficial && <Alert>{text.official.locked}</Alert>}
       <ExamActions

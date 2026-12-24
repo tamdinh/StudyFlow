@@ -948,6 +948,8 @@ export const vi = {
     discard: "Bỏ thay đổi",
     discardTitle: "Bỏ các thay đổi chưa xuất bản?",
     discardHint: "Câu hỏi sẽ trở lại như phiên bản đã xuất bản gần nhất.",
+    publishToApply:
+      "Đề thi chỉ dùng bản sửa sau khi bạn bấm Lưu và xuất bản. Bài con đã bắt đầu làm vẫn giữ nội dung và đáp án cũ.",
     draftNotice: (published: number) =>
       `Bạn đang xem bản sửa chưa xuất bản. Phiên bản ${published} vẫn đang được dùng.`,
     oldVersionNotice: (version: number) =>
@@ -1125,7 +1127,7 @@ export const vi = {
     delete: "Xóa tài liệu",
     deleteTitle: "Xóa tài liệu này?",
     deleteHint:
-      "Tệp gốc và các câu chưa duyệt sẽ mất. Những câu đã duyệt vẫn ở trong ngân hàng câu hỏi.",
+      "Tệp gốc và các câu chưa duyệt sẽ mất. Những câu đã duyệt vẫn ở trong ngân hàng câu hỏi, nhưng bạn không còn đối chiếu được chúng với đề gốc.",
     byRules:
       "Câu hỏi được tìm theo mẫu đề thông thường (Câu 1, A, B, C, D), không dùng AI. Công thức trong ảnh chụp và đoạn văn đọc hiểu thường cần sửa lại.",
     missingNumbers: (numbers: string) =>
@@ -1318,6 +1320,13 @@ export const vi = {
     approved: "Đã duyệt",
     rejected: "Đã từ chối",
     openQuestion: "Mở trong ngân hàng câu hỏi",
+    editQuestion: "Sửa câu này",
+    unpublishedFix: "Bản sửa chưa xuất bản, nên đề thi vẫn dùng bản cũ.",
+    publishFix: "Xuất bản bản sửa",
+    compare: "Đối chiếu đề gốc",
+    compareAll: "Đối chiếu cả đề",
+    readFrom: (file: string, number: string | null, page: number) =>
+      `Lấy từ ${file}, ${number ? `câu ${number}, ` : ""}trang ${page}`,
     questionDeleted: "Câu hỏi đã bị xóa khỏi ngân hàng.",
     editTitle: "Sửa câu hỏi tìm được",
     asType: "Đọc lại thành loại câu hỏi khác",
