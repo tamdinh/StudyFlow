@@ -117,7 +117,9 @@ def _read_page(page: Any, folder: Path, pictures: dict[str, str]) -> Page:
     for word in words:
         if box := _option_picture(word, picture_boxes, elsewhere):
             picture_boxes.remove(box)
-            in_line.append(_sign(f" {picture(box)} ", box[0], box[2], word.top, word.bottom))
+            sign = _sign(f" {picture(box)} ", box[0], box[2], word.top, word.bottom)
+            # The line is as high as its letter, and the picture is higher.
+            in_line.append({**sign, "reach": (box[1], box[3])})
     elsewhere += in_line
     rules = _rules(page)
     elsewhere, rules = _join_formulas(elsewhere, rules)
@@ -135,9 +137,8 @@ def _read_page(page: Any, folder: Path, pictures: dict[str, str]) -> Page:
     for part, chars in parts.items():
         for row in _rows(chars):
             text, box = row.text(rules), row.box
-            pieces.append(
-                (part, row.top, text, box, Row(text, box, part, row.first_word, row.style, is_edge(box)))
-            )
+            measured = Row(text, box, part, row.first_word, row.style, is_edge(box), row.reach)
+            pieces.append((part, row.top, text, box, measured))
     for table, box in zip(tables, table_boxes, strict=True):
         pieces.append((part_of(box), (box[1] + box[3]) / 2, "\n".join(_table_lines(table)), box, None))
     places: list[tuple[float, float]] = []
@@ -161,7 +162,10 @@ def _read_page(page: Any, folder: Path, pictures: dict[str, str]) -> Page:
         if text.strip() and not (is_at_edge and _is_page_number(without_tags(text))):
             kept.append((text, box, line))
     order, wraps = arrange([line for *_, line in kept], [*table_boxes, *picture_boxes, *grids])
-    for (text, (left, top, right, bottom), _), goes_on in zip((kept[i] for i in order), wraps, strict=True):
+    ordered = (kept[i] for i in order)
+    for (text, (left, top, right, bottom), laid), goes_on in zip(ordered, wraps, strict=True):
+        if laid and laid.reach:
+            top, bottom = min(top, laid.reach[0]), max(bottom, laid.reach[1])
         region = Region(
             x=max(0, left / width),
             y=max(0, top / height),
@@ -341,7 +345,8 @@ def _signs_in_line(
         for char in letters:
             distance = max(char["x0"] - box[2], box[0] - char["x1"])
             if char["top"] - 2 < middle < char["bottom"] + 2 and distance < char["size"] * 2:
-                return _sign(text(), box[0], box[2], char["top"], char["bottom"]) | {"size": char["size"]}
+                line = _sign(text(), box[0], box[2], char["top"], char["bottom"])
+                return line | {"size": char["size"], "reach": (box[1], box[3])}
         return None
 
     found: list[dict[str, Any] | None] = []
@@ -574,6 +579,11 @@ class _Row:
             max(char["x1"] for char in every),
             max(char["bottom"] for char in every),
         )
+
+    @property
+    def reach(self) -> tuple[float, float]:
+        spans = [char.get("reach") or _span(char) for char in self.chars if char["text"].strip()]
+        return min(top for top, _ in spans), max(bottom for _, bottom in spans)
 
     def text(self, rules: list[Box]) -> str:
         middle = (self.top + self.bottom) / 2

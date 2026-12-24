@@ -43,6 +43,11 @@ _instruction = re.compile(
 _answer_line = re.compile(r"(?i)^\W*(?:đáp\s+án(?:\s+đúng)?|answer|chọn)\s*(?:là)?\s*[:.]?\s+(?=\S)|"
                           r"^\W*(?:đáp\s+án|answer)\s*:\s*")  # fmt: skip
 _explanation = re.compile(r"(?i)^\W*(lời\s+giải|giải\s+thích|hướng\s+dẫn(\s+giải)?|explanation)\s*[:.]?\s*")
+# "~ End of Paper ~" or "--- HẾT ---". A lone "Hết" without capitals or strokes may be part of a question.
+_the_end = re.compile(
+    r"^\W*(?:(?i:the\s+end|end\s+of\s+(?:the\s+)?(?:paper|exam(?:ination)?|test|questions))|HẾT)\W*$"
+    r"|^\W*[-–—~*=]{2,}\s*(?i:hết)\s*[-–—~*=]{2,}\W*$"
+)
 _dots = re.compile(r"(?:\.{4,}|…+(?:\s*…)*|_{3,})")
 _MARKED = re.compile(r"</?mark>")
 MAX_GAP = 3
@@ -292,7 +297,9 @@ def _read_drafts(lines: list[tuple[int, str]]) -> list[_Draft]:
             if (numbers := _range.match(plain)) or _section.match(plain):
                 each, last_of_part = None, int(numbers[1]) if numbers else None
             continue
-        elif current is None:
+        elif current is None or ends_paper(plain):
+            # What follows, such as a note to the examiner, belongs to no question.
+            current, between, is_between = None, [], False
             continue
         elif is_between or (current.options and _instruction.match(plain)):
             is_between = True
@@ -439,6 +446,30 @@ def _longest_run(start: re.Pattern[str], lines: list[tuple[int, str]]) -> int:
             last = number
             best = max(best, run)
     return best
+
+
+def begins_answers(plain: str) -> bool:
+    """The heading of the list of answers at the end, or that list itself in one line."""
+    if (found := _inline_key.match(plain)) and len(_read_key([found[1]])) >= 2:
+        return True
+    # "Đáp án: B" is the answer to one question.
+    return _key_heading.match(plain) is not None and not re.search(r":\s*\S|\b[A-F]\W*$", plain)
+
+
+def ends_paper(plain: str) -> bool:
+    """The line that says there are no more questions."""
+    return _the_end.match(plain) is not None
+
+
+def question_starts(texts: list[str]) -> dict[int, int]:
+    """The lines where questions begin, each with its number. A caption under a drawing is not one."""
+    found: dict[int, int] = {}
+    previous = None
+    for index, start in sorted(_starts([(0, text) for text in texts]).items()):
+        rest = without_emphasis(texts[index])[start.end :]
+        if start.number != previous or without_tags(rest).strip():
+            found[index] = previous = start.number
+    return found
 
 
 def begins_part(plain: str) -> bool:

@@ -97,6 +97,21 @@ def test_a_contest_paper(read, tmp_path):
     assert "STAR MATHS" not in text and "Page" not in text
 
 
+def test_a_line_is_as_high_as_its_formula_or_its_pictures(read):
+    lines = [line for page in read("pdf", FIXTURES / "contest.pdf").pages for line in page.lines]
+    heights = sorted(line.region.height for line in lines if line.region)
+    letters = heights[len(heights) // 2]
+
+    def height(text: str) -> float:
+        (line,) = [line for line in lines if text in line.text]
+        assert line.region
+        return line.region.height
+
+    # The frame around a question is made of these: without this, it would cut them in half.
+    assert height("(A)  ![](picture-1)") > 2 * letters
+    assert height("Find the value of") > 3 * letters
+
+
 def test_letters_of_fonts_for_mathematics():
     def shown(text: str, font: str) -> str:
         return meaning({"text": text, "fontname": f"ABCDEF+{font}"})

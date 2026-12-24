@@ -39,6 +39,8 @@ class Row:
     """Such as italic or the colour. A translation often differs from the original in it."""
     is_edge: bool = False
     """At the top or bottom of the page, where headers may be wider than the text."""
+    reach: tuple[float, float] | None = None
+    """Top and bottom with the whole of a tall formula or picture, which `box` does not have."""
 
 
 def arrange(rows: list[Row | None], figures: list[Box]) -> tuple[list[int], list[bool]]:
