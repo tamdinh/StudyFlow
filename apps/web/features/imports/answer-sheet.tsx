@@ -54,6 +54,9 @@ type AnswerSheetProps = {
   rows: SheetRow[];
   file: AnswerFile | null;
   suggestions: Suggestions;
+  subjects: { id: string; name: string }[];
+  /** Of the questions that a language model would be asked about. */
+  subjectId: string;
   /** False when the server has nowhere to store files. */
   canUpload: boolean;
 };
@@ -276,6 +279,8 @@ export function AnswerSheet(props: AnswerSheetProps) {
       <SuggestionBox
         importId={importId}
         run={suggestions.run}
+        subjects={props.subjects}
+        subjectId={props.subjectId}
         wanted={wanted.length}
         found={wanted.filter(({ row }) => suggestions.byKey[row.key]).length}
       />

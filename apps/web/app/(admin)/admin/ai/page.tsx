@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: text.title };
 
 export default async function AdminAiPage() {
   await requireAdmin();
-  const [{ choice, solver, providers }, errors] = await Promise.all([
+  const [{ choice, solver, subjects, providers }, errors] = await Promise.all([
     getAiSettings(getDatabase()),
     listAiErrors(getDatabase()),
   ]);
@@ -39,12 +39,7 @@ export default async function AdminAiPage() {
           />
         ))}
       </div>
-      <SolverSettings
-        // Read anew after a change, so that the form shows what is stored.
-        key={solver ? `${solver.provider} ${solver.model}` : ""}
-        solver={solver}
-        providers={providers}
-      />
+      <SolverSettings solver={solver} subjects={subjects} providers={providers} />
       <section aria-labelledby="errors" className="flex flex-col gap-3">
         <h2 id="errors" className="text-lg font-bold">
           {text.errors}

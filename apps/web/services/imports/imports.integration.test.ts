@@ -865,6 +865,22 @@ describe("suggestions of a language model", () => {
     expect((await suggestionsFor(parent, importId)).byKey[ids[2]!]).toBeDefined();
   });
 
+  it("notes the subject that picks the model: the questions' own, or the one chosen", async () => {
+    const parent = await register();
+    const { importId } = await ready(parent, ...unanswered());
+    const run = await asked(parent, importId);
+    expect(run.subjectId).toBe(details.subjectId);
+    await answer(run.id, []);
+
+    const [, other] = (await getCurriculumTree(db, parent)).subjects;
+    await requestSuggestions(db, parent, importId, other!.id);
+    expect((await suggestionsFor(parent, importId)).run?.subjectId).toBe(other!.id);
+    // Not a subject that the user cannot see.
+    expect(await requestSuggestions(db, parent, importId, randomUUID())).toEqual({
+      error: "notFound",
+    });
+  });
+
   it("drops a suggestion for a question that has been worded differently since", async () => {
     const parent = await register();
     const { importId, ids } = await ready(parent, ...unanswered());

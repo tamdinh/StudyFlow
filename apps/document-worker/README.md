@@ -26,7 +26,8 @@ A file of answers added after the import (`import_answer_files`) is a job of its
 only what the file states for each question number, with the model or by rules, and writes it to that row.
 
 A request for suggested answers (`import_answer_suggestions`) is a third job. The worker asks the model to
-solve the questions that the row lists, and writes its suggestions to that row. It needs a model.
+solve the questions that the row lists, and writes its suggestions to that row. It needs a model: the one for
+the row's subject, else the default one for answers, else the one that reads documents.
 
 ## Run it
 

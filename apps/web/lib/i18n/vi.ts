@@ -139,16 +139,18 @@ export const vi = {
     ai: {
       title: "AI đọc đề",
       intro:
-        "Chọn dịch vụ AI dùng để tìm câu hỏi trong tài liệu tải lên. Thay đổi có hiệu lực từ tài liệu tiếp theo. Model giải toán chọn riêng ở bên dưới.",
+        "Chọn dịch vụ AI dùng để tìm câu hỏi trong tài liệu tải lên. Thay đổi có hiệu lực từ tài liệu tiếp theo. Model trả lời câu hỏi chọn riêng ở bên dưới.",
       solver: {
-        title: "Model giải toán (gợi ý đáp án)",
+        title: "Model trả lời câu hỏi (gợi ý đáp án)",
         intro:
-          "Dùng khi phụ huynh bấm nhờ AI giải các câu chưa có đáp án. Nên chọn một model giỏi suy luận, có thể khác model đọc đề.",
-        provider: "Nhà cung cấp cho việc giải toán",
+          "Dùng khi phụ huynh bấm nhờ AI giải các câu chưa có đáp án. Môn nào không chọn model riêng thì dùng model mặc định, môn do phụ huynh tự thêm cũng vậy.",
+        default: "Mặc định (câu hỏi chung)",
+        subject: (name: string) => `Môn ${name}`,
+        provider: "Nhà cung cấp",
         same: "Dùng chung với model đọc đề",
-        sameInUse: "Đang dùng chung với model đọc đề.",
+        useDefault: "Dùng model mặc định",
         modelHint: "Model cũng phải đọc được ảnh, để xem hình vẽ trong đề.",
-        save: "Lưu model giải toán",
+        save: "Lưu",
       },
       privacy:
         "Nội dung tài liệu được gửi đến nhà cung cấp bạn chọn, và bạn trả phí cho họ. Hãy đặt hạn mức chi tiêu hằng tháng ở đó. Khoá được mã hoá trong Supabase Vault và không hiển thị lại.",
@@ -1187,6 +1189,8 @@ export const vi = {
           "Cho đề không có đáp án. AI giải các câu còn trống và để gợi ý bên cạnh từng câu. Bạn xem lời giải, chọn từng câu rồi bấm Lưu thì máy mới chấm theo. AI có thể giải sai.",
         ask: (count: number) => `Nhờ AI giải ${count} câu chưa có đáp án`,
         askAgain: (count: number) => `Hỏi lại AI ${count} câu`,
+        subject: "Môn của các câu này",
+        subjectHint: "Xem đúng môn rồi hãy hỏi, vì môn quyết định model AI nào giải.",
         asking: "AI đang giải. Bạn vẫn điền được các câu trong lúc chờ.",
         askingLong:
           "Đã chờ hơn hai phút. Có thể máy chủ đang bận, hoặc chương trình đọc tài liệu (document-worker) chưa chạy.",

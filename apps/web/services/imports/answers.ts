@@ -73,6 +73,7 @@ export type SheetRow = {
   isLocked: boolean;
   pageNumber: number;
   region: FoundQuestion["region"];
+  subjectId: string;
   /** Whether what was read of the question itself should be compared with the document. */
   isDoubtful: boolean;
   /** It has a warning, so it is not approved together with others. */
@@ -84,10 +85,13 @@ const rowKey = (foundId: string, part: number | null) =>
 
 /** The questions that were approved, as the bank has them now. */
 async function inBank(tx: UserTransaction, ids: string[]) {
-  if (ids.length === 0) return new Map<string, { body: QuestionBody; isLocked: boolean }>();
+  if (ids.length === 0) {
+    return new Map<string, { body: QuestionBody; isLocked: boolean; subjectId: string }>();
+  }
   const rows = await tx
     .select({
       id: questions.id,
+      subjectId: questions.subjectId,
       status: questions.status,
       latestVersion: questions.latestVersion,
       publishedVersion: questions.publishedVersion,
@@ -104,9 +108,10 @@ async function inBank(tx: UserTransaction, ids: string[]) {
     )
     .where(inArray(questions.id, ids));
   return new Map(
-    rows.map(({ id, content, answerKey, ...question }) => [
+    rows.map(({ id, content, answerKey, subjectId, ...question }) => [
       id,
       {
+        subjectId,
         body: questionBodySchema.parse({ content, answerKey }),
         isLocked: !canChangeAnswer(question),
       },
@@ -123,7 +128,8 @@ function sheetRows(
   const stored = found.questionId ? bank.get(found.questionId) : undefined;
   // Approved, and then deleted from the bank.
   if (found.status === "approved" && !stored) return [];
-  const body = stored?.body ?? inputOf(found).body;
+  const input = stored ? null : inputOf(found);
+  const body = stored?.body ?? input!.body;
   const label = found.data.number ?? `(${position + 1})`;
   // A picture that has been added since answers this warning.
   const warnings = imageIds(body.content.prompt).length
@@ -136,6 +142,7 @@ function sheetRows(
     isLocked: stored?.isLocked ?? false,
     pageNumber: found.pageNumber,
     region: found.region,
+    subjectId: stored?.subjectId ?? input!.details.subjectId,
     isDoubtful:
       found.status === "pending" &&
       (found.warnings.length > 0 || levelOf(found.confidence) !== "high"),
