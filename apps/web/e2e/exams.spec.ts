@@ -334,3 +334,49 @@ test("the exam is handed in by itself when the time is up", async ({ page }) => 
   await isMarked(page);
   await expect(page.getByText("1 / 1 điểm").first()).toBeVisible();
 });
+
+test("the marks are kept per child, every time, and the exam can be given again", async ({
+  page,
+}) => {
+  await register(page, "Phụ huynh", "Lan");
+  await addChild(page, "Minh");
+  await publishQuestions(page, [["Đúng / Sai", "Một cộng một là hai.", "", "", "", "Đúng"]]);
+  await createExam(page, "Bài ôn", ["Một cộng một"]);
+  await assignTo(page, "Minh");
+  const take = async (answer: "Đúng" | "Sai") => {
+    await page.goto("/family");
+    await page.getByRole("link", { name: "Mở trang học" }).click();
+    await page.getByRole("link", { name: "Bắt đầu làm: Bài ôn" }).click();
+    await page.getByRole("button", { name: "Bắt đầu làm bài" }).click();
+    await page.getByRole("radio", { name: answer }).check();
+    await submit(page);
+    await page.getByRole("link", { name: "Về trang phụ huynh" }).click();
+    await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Về trang phụ huynh" }).click();
+    await expect(page).toHaveURL("/exams");
+  };
+  await take("Sai");
+
+  // The list of exams says nothing about marks.
+  const row = page.getByRole("row", { name: "Bài ôn" });
+  await expect(row.getByText("Đã giao cho con")).toBeVisible();
+  await expect(row.getByRole("link", { name: "Xem bài làm" })).toHaveCount(0);
+
+  await page.goto("/results");
+  const result = page.getByRole("region", { name: "Minh" }).getByRole("listitem", {
+    name: "Bài ôn",
+  });
+  await expect(result.getByRole("link", { name: "Xem bài làm" })).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await result.getByRole("button", { name: "Giao làm lại" }).click();
+  await confirm(page, "Giao làm lại");
+  await expect(result.getByText("Con làm lại được")).toBeVisible();
+
+  await take("Đúng");
+  await page.goto("/results");
+  await expect(result.getByText("đã làm 2 lần")).toBeVisible();
+  await expect(result.getByText(/Lần 2 · nộp/)).toBeVisible();
+  await expect(result.getByText(/Lần 1 · nộp/)).toBeVisible();
+  await expect(result.getByRole("link", { name: "Xem bài làm" })).toHaveCount(2);
+  await expectNoSidewaysScroll(page);
+});

@@ -133,6 +133,10 @@ The screens follow the design the product owner made: its colours and type, the 
 each one waits for, the results of the children, one question at a time when an imported document is
 checked, a mark out of 10 and the parent's words on a marked paper.
 
+The design also shows marks in the list of exams. They were moved out on 2026-12-24: an exam can be done by
+several children, and more than once, so the list says only how far the exam itself is, and the marks are
+under the results of the children, per child and per time.
+
 In the design but not built, because each needs data or behaviour that the application does not have:
 
 - Children who sign in with a user name that a parent chose.

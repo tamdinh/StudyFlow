@@ -3,9 +3,7 @@ import { randomUUID } from "node:crypto";
 import { withUserContext, type Database, type UserTransaction } from "@studyflow/database";
 import {
   examAssignments,
-  examAttempts,
   examQuestions,
-  examResults,
   exams,
   examSections,
   grades,
@@ -23,7 +21,7 @@ import {
 } from "@studyflow/question-schema";
 import { sumScores } from "@studyflow/scoring-engine";
 import type { UserClaims } from "@studyflow/validation/user-claims";
-import { and, asc, count, desc, eq, gt, gte, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ne, sql } from "drizzle-orm";
 import {
   MAX_EXAM_QUESTIONS,
   type ExamDetails,
@@ -40,8 +38,6 @@ export type ExamSummary = {
   grade: string;
   questionCount: number;
   assignmentCount: number;
-  /** Submitted attempts with answers that wait for a person. */
-  ungradedCount: number;
   updatedAt: Date;
 };
 
@@ -62,13 +58,6 @@ export function listExams(
       .from(examAssignments)
       .groupBy(examAssignments.examId)
       .as("assignment_counts");
-    const ungradedCounts = tx
-      .select({ examId: examAttempts.examId, total: count().as("ungraded_total") })
-      .from(examAttempts)
-      .innerJoin(examResults, eq(examResults.attemptId, examAttempts.id))
-      .where(gt(examResults.pendingCount, 0))
-      .groupBy(examAttempts.examId)
-      .as("ungraded_counts");
     const rows = await tx
       .select({
         id: exams.id,
@@ -79,7 +68,6 @@ export function listExams(
         grade: grades.name,
         questionCount: questionCounts.total,
         assignmentCount: assignmentCounts.total,
-        ungradedCount: ungradedCounts.total,
         updatedAt: exams.updatedAt,
       })
       .from(exams)
@@ -87,7 +75,6 @@ export function listExams(
       .innerJoin(grades, eq(grades.id, exams.gradeId))
       .leftJoin(questionCounts, eq(questionCounts.examId, exams.id))
       .leftJoin(assignmentCounts, eq(assignmentCounts.examId, exams.id))
-      .leftJoin(ungradedCounts, eq(ungradedCounts.examId, exams.id))
       .where(
         and(
           eq(exams.createdBy, claims.sub),
@@ -99,7 +86,6 @@ export function listExams(
       ...row,
       questionCount: row.questionCount ?? 0,
       assignmentCount: row.assignmentCount ?? 0,
-      ungradedCount: row.ungradedCount ?? 0,
     }));
   });
 }

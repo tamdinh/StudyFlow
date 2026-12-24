@@ -7,8 +7,12 @@ import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { publicEnv } from "@/lib/env/public";
 import { refreshSession } from "@/lib/supabase/session";
-import { localDatabaseUrl } from "../../../packages/database/test/local-database.ts";
+import {
+  localDatabaseUrl,
+  requireLocalSupabase,
+} from "../../../packages/database/test/local-database.ts";
 
+requireLocalSupabase();
 const { db, close } = createDatabase(localDatabaseUrl(), { maxConnections: 1 });
 
 /** A Supabase client whose cookies live in a map, standing in for one person's browser. */

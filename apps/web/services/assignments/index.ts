@@ -10,7 +10,7 @@ import {
 } from "@studyflow/database/schema";
 import { availability, closingTime, type Availability } from "@studyflow/exam-engine";
 import type { UserClaims } from "@studyflow/validation/user-claims";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { AssignmentInput, ExamDetails } from "@/lib/exam-schemas";
 import { closeExpiredAttempts } from "@/services/attempts";
 import { lockExam } from "@/services/exams";
@@ -304,37 +304,60 @@ export async function listStudentAssignments(
   });
 }
 
-export type SubmittedAttempt = {
-  id: string;
+export type ChildResult = {
+  studentId: string;
+  student: string;
   examId: string;
   title: string;
   subject: string;
-  student: string;
-  submittedAt: Date;
-  /** Null while answers wait for a person. */
-  score: number | null;
-  maxScore: number;
+  /**
+   * Newest first. They are numbered in the order they were handed in, also across the times the exam
+   * was given again, which each count their own attempts from one.
+   */
+  attempts: {
+    id: string;
+    number: number;
+    submittedAt: Date;
+    /** Null while answers wait for a person. */
+    score: number | null;
+    maxScore: number;
+  }[];
+  /**
+   * How the child can do it again: by themselves while an assignment is `open`, else only if it is
+   * given again. Null when giving it would not help, because it is archived or its time is over.
+   */
+  retake: "open" | "give" | null;
 };
 
-/** What children handed in of the user's own exams, newest first. */
-export async function listSubmittedAttempts(
+/**
+ * What children handed in of the user's own exams, together per child and exam. The one handed in last
+ * comes first.
+ */
+export async function listChildResults(
   db: Database,
   claims: UserClaims,
-): Promise<SubmittedAttempt[]> {
+  now = new Date(),
+): Promise<ChildResult[]> {
   const own = await withUserContext(db, claims, (tx) =>
     tx.select({ id: exams.id }).from(exams).where(eq(exams.createdBy, claims.sub)),
   );
   if (own.length === 0) return [];
   const ids = own.map(({ id }) => id);
-  await closeExpiredAttempts(db, claims, inArray(examAttempts.examId, ids));
-  const rows = await withUserContext(db, claims, (tx) =>
-    tx
+  await closeExpiredAttempts(db, claims, inArray(examAttempts.examId, ids), now);
+  return withUserContext(db, claims, async (tx) => {
+    const rows = await tx
       .select({
         id: examAttempts.id,
+        studentId: examAttempts.studentId,
+        student: studentProfiles.displayName,
         examId: examAttempts.examId,
         title: exams.title,
         subject: subjects.name,
-        student: studentProfiles.displayName,
+        // Counted before the limit, so it stays right when old attempts are left out.
+        number: sql<number>`row_number() over (
+          partition by ${examAttempts.studentId}, ${examAttempts.examId}
+          order by ${examAttempts.submittedAt}, ${examAttempts.id}
+        )`.mapWith(Number),
         submittedAt: examAttempts.submittedAt,
         score: examResults.score,
         maxScore: examResults.maxScore,
@@ -346,7 +369,68 @@ export async function listSubmittedAttempts(
       .innerJoin(examResults, eq(examResults.attemptId, examAttempts.id))
       .where(and(inArray(examAttempts.examId, ids), eq(examAttempts.status, "submitted")))
       .orderBy(desc(examAttempts.submittedAt), asc(examAttempts.id))
-      .limit(200),
-  );
-  return rows.map((row) => ({ ...row, submittedAt: row.submittedAt! }));
+      .limit(200);
+    if (rows.length === 0) return [];
+    const assignments = await tx
+      .select({
+        studentId: examAssignments.studentId,
+        dueAt: examAssignments.dueAt,
+        ownLimit: examAssignments.maxAttempts,
+        exam: exams,
+        attemptCount: count(examAttempts.id),
+        inProgress: sql<boolean>`coalesce(bool_or(${examAttempts.status} = 'in_progress'), false)`,
+      })
+      .from(examAssignments)
+      .innerJoin(exams, eq(exams.id, examAssignments.examId))
+      .leftJoin(examAttempts, eq(examAttempts.assignmentId, examAssignments.id))
+      .where(
+        inArray(
+          examAssignments.examId,
+          rows.map(({ examId }) => examId),
+        ),
+      )
+      .groupBy(examAssignments.id, exams.id);
+    const isOpen = ({
+      exam,
+      dueAt,
+      ownLimit,
+      attemptCount,
+      inProgress,
+    }: (typeof assignments)[0]) => {
+      const state = availability(
+        {
+          startsAt: exam.startsAt,
+          closesAt: closingTime(exam, { dueAt }),
+          maxAttempts: ownLimit ?? exam.maxAttempts,
+          attemptCount,
+        },
+        now,
+      );
+      // As on the child's desk: one in progress goes on, a new one needs a published exam.
+      return (
+        inProgress || (exam.status === "published" && (state === "open" || state === "notYet"))
+      );
+    };
+    const results = new Map<string, ChildResult>();
+    for (const { id, number, submittedAt, score, maxScore, ...of } of rows) {
+      const key = `${of.studentId} ${of.examId}`;
+      let result = results.get(key);
+      if (!result) {
+        const given = assignments.filter(
+          (each) => each.studentId === of.studentId && each.exam.id === of.examId,
+        );
+        const exam = given[0]?.exam;
+        const couldGive =
+          exam?.status === "published" && (exam.endsAt === null || exam.endsAt > now);
+        result = {
+          ...of,
+          attempts: [],
+          retake: given.some(isOpen) ? "open" : couldGive ? "give" : null,
+        };
+        results.set(key, result);
+      }
+      result.attempts.push({ id, number, submittedAt: submittedAt!, score, maxScore });
+    }
+    return [...results.values()];
+  });
 }
