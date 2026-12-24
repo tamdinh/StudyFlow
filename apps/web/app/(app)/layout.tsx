@@ -25,8 +25,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             also: ["/imports", "/questions", "/curriculum"],
             main: true,
           },
-          { href: "/results", label: nav.results, main: true },
-          { href: "/family", label: nav.family, also: ["/students", "/learn"] },
+          { href: "/family", label: nav.family, also: ["/students", "/learn"], main: true },
           account,
         ];
   if (await isAdmin(user)) links.push({ href: "/admin", label: nav.admin });

@@ -38,6 +38,8 @@ test("a parent registers, manages a child's profile and opens the child's page",
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Chào Bảo An!");
   await expectNoSidewaysScroll(page);
   await page.getByRole("link", { name: "Về trang phụ huynh" }).click();
+  await expect(page.getByRole("region", { name: "Bảo An" })).toBeVisible();
+  await page.getByRole("link", { name: "Con và phụ huynh" }).click();
 
   await child.getByRole("link", { name: "Sửa hồ sơ" }).click();
   await page.getByRole("button", { name: "Xóa hồ sơ" }).click();
@@ -119,7 +121,14 @@ test("signing out closes every page that needs a login", async ({ page }) => {
   await register(page, "Phụ huynh", "Lan");
   await page.getByRole("button", { name: "Đăng xuất" }).click();
   await expect(page).toHaveURL("/login");
-  for (const url of ["/family", "/account", "/students/new", "/learn", "/reset-password"]) {
+  for (const url of [
+    "/family",
+    "/family/members",
+    "/account",
+    "/students/new",
+    "/learn",
+    "/reset-password",
+  ]) {
     await page.goto(url);
     await expect(page).toHaveURL("/login");
   }

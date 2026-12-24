@@ -22,7 +22,7 @@ export default async function EditStudentPage({ params }: PageProps<"/students/[
         submitLabel={form.save}
         nameLabel={fields.studentName}
         defaultValues={{ displayName: student.displayName, gradeLevel: student.gradeLevel }}
-        returnTo="/family"
+        returnTo="/family/members"
       />
       <div className="flex flex-col border-t pt-6">
         {/* A student with a login owns their profile, so the family can only let them go. */}
@@ -32,7 +32,7 @@ export default async function EditStudentPage({ params }: PageProps<"/students/[
             title={students.removeTitle(student.displayName)}
             hint={students.removeHint}
             action={removeStudentAction.bind(null, student.id)}
-            returnTo="/family"
+            returnTo="/family/members"
           />
         ) : (
           <ConfirmAction
@@ -40,7 +40,7 @@ export default async function EditStudentPage({ params }: PageProps<"/students/[
             title={students.deleteTitle(student.displayName)}
             hint={students.deleteHint}
             action={deleteStudentAction.bind(null, student.id)}
-            returnTo="/family"
+            returnTo="/family/members"
           />
         )}
       </div>

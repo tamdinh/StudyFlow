@@ -11,7 +11,6 @@ export const vi = {
     phoneLabel: "Lối tắt",
     family: "Gia đình",
     exams: "Kho đề",
-    results: "Kết quả của con",
     capture: "Chụp đề",
     learn: "Bàn học",
     account: "Tài khoản",
@@ -647,6 +646,7 @@ export const vi = {
   results: {
     ofChildren: {
       title: "Kết quả của con",
+      waiting: (count: number) => `Bài chờ chấm (${count})`,
       none: "Chưa có bài nào được nộp.",
       noneHint: "Khi con nộp bài, điểm sẽ hiện ở đây.",
       submitted: (date: string) => `nộp ${date}`,
@@ -705,6 +705,7 @@ export const vi = {
   },
   family: {
     title: "Gia đình",
+    members: "Con và phụ huynh",
     children: "Các con",
     addChild: "Thêm hồ sơ học sinh",
     noChildren: "Chưa có hồ sơ nào",

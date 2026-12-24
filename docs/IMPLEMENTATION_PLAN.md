@@ -137,6 +137,9 @@ The design also shows marks in the list of exams. They were moved out on 2026-12
 several children, and more than once, so the list says only how far the exam itself is, and the marks are
 under the results of the children, per child and per time.
 
+Those results are what "Gia đình" opens on (2026-12-24), with the work that waits for a mark first; the
+children, parents and invitations are in the tab beside them, so that the menu has one entry for both.
+
 In the design but not built, because each needs data or behaviour that the application does not have:
 
 - Children who sign in with a user name that a parent chose.
