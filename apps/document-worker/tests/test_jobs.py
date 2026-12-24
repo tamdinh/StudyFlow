@@ -231,6 +231,11 @@ def test_reads_the_ai_that_the_administrator_chose(database):
         assert jobs.read_ai_choice(database) == AiChoice("anthropic", "a-model", None, "sk-test")
         database.execute("update app_settings set ai_provider = 'none'")
         assert jobs.read_ai_choice(database) == AiChoice("none")
+        database.execute("update app_settings set solver_provider = null, solver_model = null")
+        assert jobs.read_solver_choice(database) is None
+        database.execute("update app_settings set solver_provider = 'anthropic', solver_model = 'a-solver'")
+        # Its key is that of the provider; its model is its own.
+        assert jobs.read_solver_choice(database) == AiChoice("anthropic", "a-solver", None, "sk-test")
 
 
 def test_only_the_newest_failures_of_the_model_stay(database, monkeypatch):

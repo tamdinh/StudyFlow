@@ -7,7 +7,14 @@ import { requireAdmin } from "@/lib/auth/current-user";
 import { getDatabase } from "@/lib/db";
 import type { ActionResult } from "@/lib/form-schemas";
 import { getMessages } from "@/lib/i18n";
-import { keyForTest, removeAiProvider, saveAiProvider, turnAiOff } from "@/services/admin/ai";
+import {
+  clearSolver,
+  keyForTest,
+  removeAiProvider,
+  saveAiProvider,
+  saveSolver,
+  turnAiOff,
+} from "@/services/admin/ai";
 import { checkAiProvider } from "@/services/admin/ai-check";
 
 const failed = (error = getMessages().form.failed): ActionResult => ({ ok: false, error });
@@ -22,6 +29,21 @@ export async function saveAiProviderAction(values: AiProviderInput): Promise<Act
   if (!input.success) return failed(input.error.issues[0]?.message);
   const saved = await saveAiProvider(getDatabase(), claims, input.data);
   return saved === "saved" ? done() : failed(getMessages().admin.ai.keyRequired);
+}
+
+/** The model that suggests answers, when it is not the reading one. */
+export async function saveSolverAction(values: AiProviderInput): Promise<ActionResult> {
+  const { claims } = await requireAdmin();
+  const input = aiProviderSchema.safeParse(values);
+  if (!input.success) return failed(input.error.issues[0]?.message);
+  const saved = await saveSolver(getDatabase(), claims, input.data);
+  return saved === "saved" ? done() : failed(getMessages().admin.ai.keyRequired);
+}
+
+export async function clearSolverAction(): Promise<ActionResult> {
+  const { claims } = await requireAdmin();
+  await clearSolver(getDatabase(), claims);
+  return done();
 }
 
 /** Tries what is in the form, saved or not. */

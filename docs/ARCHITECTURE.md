@@ -109,6 +109,9 @@ A language model can suggest the answers that are missing, when the owner asks
   question, the owner takes it over one at a time, and saves as if it had been typed. The reasons become the
   explanation of a question that has none.
 - A suggestion is shown only while its question is worded as it was asked.
+- The administrator can give this work to another provider or model than the one that reads documents
+  (`app_settings.solver_provider` and `solver_model`, with the key of that provider). Without that choice the
+  reading model does it. Turning AI off turns off both.
 - There are no rules to fall back on. Without a model the request fails and says so. Matching, ordering and
   essay questions are not asked about.
 

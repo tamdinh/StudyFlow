@@ -145,6 +145,10 @@ not formulas in PDF files, reading passages or unusual layouts. To use a languag
 When the model fails for any reason, the rules read the document instead. **Lỗi AI gần đây** on the same page
 lists the latest failures, with the provider's answer.
 
+**Model giải toán** on the same page names the model that suggests answers to questions without one. It can be
+of another provider and have its own key. It has to read pictures too. While nothing is chosen there, the
+model that reads documents does it.
+
 The key is stored encrypted in [Supabase Vault](https://supabase.com/docs/guides/database/vault) and is not
 shown again. **Tắt AI** goes back to the rules.
 

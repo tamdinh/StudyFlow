@@ -89,6 +89,13 @@ test("an administrator finds where the AI is set up", async ({ page }, testInfo)
   await expect(
     page.getByRole("checkbox", { name: /Cho phép gửi đề đến nơi có thể lưu/ }),
   ).toBeChecked();
+
+  await expect(page.getByText("Đang dùng chung với model đọc đề.")).toBeVisible();
+  await page.getByLabel("Nhà cung cấp cho việc giải toán").selectOption({ label: "Google Gemini" });
+  const solving = page.getByRole("region", { name: "Model giải toán (gợi ý đáp án)" });
+  await expect(solving.getByLabel("Tên mô hình")).toHaveValue("gemini-4-hydrogen");
+  await solving.getByRole("button", { name: "Kiểm tra kết nối" }).click();
+  await expect(solving.getByRole("alert")).toHaveText("Vui lòng nhập khoá API.");
   await expectNoSidewaysScroll(page);
 });
 

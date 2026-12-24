@@ -98,6 +98,21 @@ def read_ai_choice(connection: Connection) -> AiChoice | None:
         ).fetchone()
 
 
+def read_solver_choice(connection: Connection) -> AiChoice | None:
+    """The model that suggests answers, or None while the one that reads documents does."""
+    with connection.cursor(row_factory=class_row(AiChoice)) as cursor:
+        return cursor.execute(
+            """
+            select s.solver_provider as provider, s.solver_model as model, p.base_url,
+              k.decrypted_secret as api_key, coalesce(p.allow_training, true) as allow_training
+            from app_settings s
+            left join ai_providers p on p.provider = s.solver_provider
+            left join vault.decrypted_secrets k on k.id = p.secret_id
+            where s.solver_provider is not null
+            """
+        ).fetchone()
+
+
 def record_ai_error(
     connection: Connection,
     *,

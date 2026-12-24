@@ -6,11 +6,13 @@ import { eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { localDatabaseUrl } from "../../../../packages/database/test/local-database.ts";
 import {
+  clearSolver,
   getAiSettings,
   keyForTest,
   listAiErrors,
   removeAiProvider,
   saveAiProvider,
+  saveSolver,
   turnAiOff,
 } from "./ai";
 
@@ -54,6 +56,7 @@ describe("the AI settings", () => {
     const settings = await getAiSettings(db);
     expect(settings).toEqual({
       choice: "openai",
+      solver: null,
       providers: [
         {
           provider: "openai",
@@ -117,6 +120,44 @@ describe("the AI settings", () => {
     expect(new Set(entries.map(({ action }) => action))).toEqual(
       new Set(["set_key", "update", "delete"]),
     );
+  });
+});
+
+describe("the model that suggests answers", () => {
+  const solver = { ...openai, model: "a-solver" };
+
+  it("is chosen apart from the reading one, which keeps its own", async () => {
+    try {
+      expect(await saveSolver(db, admin, solver)).toBe("key_required");
+      await saveAiProvider(db, admin, { ...openai, apiKey: "sk-test-0123456789" });
+      expect(await saveSolver(db, admin, solver)).toBe("saved");
+      expect(await getAiSettings(db)).toMatchObject({
+        choice: "openai",
+        solver: { provider: "openai", model: "a-solver" },
+        providers: [{ provider: "openai", model: "a-model", keyHint: "6789" }],
+      });
+
+      // Of another provider: its key is stored, and reading stays where it was.
+      expect(await saveSolver(db, admin, { ...server, model: "a-solver" })).toBe("saved");
+      expect(await getAiSettings(db)).toMatchObject({
+        choice: "openai",
+        solver: { provider: "compatible", model: "a-solver" },
+      });
+
+      // What is removed suggests no longer, and neither does anything once AI is off.
+      await removeAiProvider(db, admin, "compatible");
+      expect((await getAiSettings(db)).solver).toBeNull();
+      await saveSolver(db, admin, solver);
+      await turnAiOff(db, admin);
+      expect((await getAiSettings(db)).solver).toBeNull();
+      await saveSolver(db, admin, solver);
+      await clearSolver(db, admin);
+      expect((await getAiSettings(db)).solver).toBeNull();
+    } finally {
+      await removeAiProvider(db, admin, "openai");
+      await removeAiProvider(db, admin, "compatible");
+      await db.update(appSettings).set({ aiProvider: null });
+    }
   });
 });
 

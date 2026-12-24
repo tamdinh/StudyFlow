@@ -11,7 +11,14 @@ import time
 import psycopg
 
 from . import backup
-from .jobs import claim, claim_answers, claim_suggestions, connect, read_ai_choice
+from .jobs import (
+    claim,
+    claim_answers,
+    claim_suggestions,
+    connect,
+    read_ai_choice,
+    read_solver_choice,
+)
 from .pipeline import process, process_answers, process_suggestions
 from .providers import LanguageModel, UnusableModel, create_model
 from .settings import AiSettings, choose_ai, read_settings
@@ -55,6 +62,7 @@ def main() -> None:
                     # Read anew each time, so that a change on the admin page needs no restart, and
                     # before a document is taken, in case the database is not migrated yet.
                     choice = read_ai_choice(connection)
+                    solver = read_solver_choice(connection)
                     job = claim(connection)
                     answers = claim_answers(connection) if job is None else None
                     wanted = claim_suggestions(connection) if job is None and answers is None else None
@@ -63,6 +71,9 @@ def main() -> None:
                             return
                         time.sleep(POLL_SECONDS)
                         continue
+                    # Answers may be suggested by another model than the one that reads.
+                    if wanted and solver:
+                        choice = solver
                     model: LanguageModel | None
                     try:
                         ai = choose_ai(choice, settings.ai)

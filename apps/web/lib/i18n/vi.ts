@@ -139,7 +139,17 @@ export const vi = {
     ai: {
       title: "AI đọc đề",
       intro:
-        "Chọn dịch vụ AI dùng để tìm câu hỏi trong tài liệu tải lên. Thay đổi có hiệu lực từ tài liệu tiếp theo.",
+        "Chọn dịch vụ AI dùng để tìm câu hỏi trong tài liệu tải lên. Thay đổi có hiệu lực từ tài liệu tiếp theo. Model giải toán chọn riêng ở bên dưới.",
+      solver: {
+        title: "Model giải toán (gợi ý đáp án)",
+        intro:
+          "Dùng khi phụ huynh bấm nhờ AI giải các câu chưa có đáp án. Nên chọn một model giỏi suy luận, có thể khác model đọc đề.",
+        provider: "Nhà cung cấp cho việc giải toán",
+        same: "Dùng chung với model đọc đề",
+        sameInUse: "Đang dùng chung với model đọc đề.",
+        modelHint: "Model cũng phải đọc được ảnh, để xem hình vẽ trong đề.",
+        save: "Lưu model giải toán",
+      },
       privacy:
         "Nội dung tài liệu được gửi đến nhà cung cấp bạn chọn, và bạn trả phí cho họ. Hãy đặt hạn mức chi tiêu hằng tháng ở đó. Khoá được mã hoá trong Supabase Vault và không hiển thị lại.",
       providers: {
@@ -202,7 +212,7 @@ export const vi = {
       errors: "Lỗi AI gần đây",
       noErrors: "Chưa ghi nhận lỗi nào.",
       usedRules: "Đã đọc bằng cách thông thường (OCR) thay thế.",
-      notRead: "Cách thông thường cũng không đọc được tài liệu.",
+      notRead: "Không có cách nào khác làm thay, nên việc này chưa xong.",
     },
     backup: {
       title: "Sao lưu",

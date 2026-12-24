@@ -20,15 +20,28 @@ export type SavedAiProvider = {
   allowTraining: boolean;
 };
 
+/** Which model suggests answers, when it is not the one that reads documents. */
+export type SolverChoice = { provider: AiProviderId; model: string } | null;
+
 export async function getAiSettings(
   db: Database,
-): Promise<{ choice: AiChoice; providers: SavedAiProvider[] }> {
+): Promise<{ choice: AiChoice; solver: SolverChoice; providers: SavedAiProvider[] }> {
   const [[settings], rows] = await Promise.all([
-    db.select({ choice: appSettings.aiProvider }).from(appSettings),
+    db
+      .select({
+        choice: appSettings.aiProvider,
+        solverProvider: appSettings.solverProvider,
+        solverModel: appSettings.solverModel,
+      })
+      .from(appSettings),
     db.select().from(aiProviders),
   ]);
   return {
     choice: (settings?.choice ?? null) as AiChoice,
+    solver:
+      settings?.solverProvider && settings.solverModel
+        ? { provider: settings.solverProvider as AiProviderId, model: settings.solverModel }
+        : null,
     providers: rows.map((row) => ({
       provider: row.provider as AiProviderId,
       model: row.model,
@@ -105,9 +118,56 @@ export function saveAiProvider(
   });
 }
 
-/** Documents are read by simple rules from now on. Keys stay stored. */
+const noSolver = { solverProvider: null, solverModel: null };
+
+/**
+ * Lets another model than the reading one suggest answers. A provider that is saved already keeps its
+ * reading model and its address; only a typed key replaces the stored one.
+ */
+export function saveSolver(
+  db: Database,
+  claims: UserClaims,
+  input: AiProviderInput,
+): Promise<"saved" | "key_required"> {
+  return withOwnerRights(db, claims, async (tx) => {
+    const row = await findProvider(tx, input.provider);
+    const baseUrl = row?.baseUrl ?? (input.provider === "compatible" ? input.baseUrl : null);
+    const source = keyFor(row, { ...input, baseUrl: baseUrl ?? "" });
+    if (source === "missing") return "key_required";
+    const key =
+      source === "typed"
+        ? {
+            secretId: await storeSecret(tx, row?.secretId ?? null, input.apiKey),
+            keyHint: hintOf(input.apiKey),
+          }
+        : {};
+    const [saved] = await tx
+      .insert(aiProviders)
+      .values({ provider: input.provider, model: input.model, baseUrl, ...key })
+      // Something has to be set for the row to come back.
+      .onConflictDoUpdate({ target: aiProviders.provider, set: { baseUrl, ...key } })
+      .returning({ id: aiProviders.id });
+    await tx.update(appSettings).set({ solverProvider: input.provider, solverModel: input.model });
+    await tx.insert(auditLog).values({
+      actorId: claims.sub,
+      action: source === "typed" ? "set_key" : "update",
+      tableName: "ai_providers",
+      recordId: saved!.id,
+    });
+    return "saved";
+  });
+}
+
+/** The model that reads documents suggests answers again. */
+export async function clearSolver(db: Database, claims: UserClaims): Promise<void> {
+  await withOwnerRights(db, claims, (tx) => tx.update(appSettings).set(noSolver));
+}
+
+/** Documents are read by simple rules from now on, and no model is asked anything. Keys stay stored. */
 export async function turnAiOff(db: Database, claims: UserClaims): Promise<void> {
-  await withOwnerRights(db, claims, (tx) => tx.update(appSettings).set({ aiProvider: "none" }));
+  await withOwnerRights(db, claims, (tx) =>
+    tx.update(appSettings).set({ aiProvider: "none", ...noSolver }),
+  );
 }
 
 /** Forgets the provider and its key. If it was in use, AI is off afterwards. */
@@ -127,6 +187,7 @@ export async function removeAiProvider(
       .update(appSettings)
       .set({ aiProvider: "none" })
       .where(eq(appSettings.aiProvider, provider));
+    await tx.update(appSettings).set(noSolver).where(eq(appSettings.solverProvider, provider));
     await tx.insert(auditLog).values({
       actorId: claims.sub,
       action: "delete",
