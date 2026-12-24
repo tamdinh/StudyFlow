@@ -1,8 +1,15 @@
 import "server-only";
 import { withOwnerRights, type Database, type UserTransaction } from "@studyflow/database";
-import { aiErrors, aiProviders, appSettings, auditLog } from "@studyflow/database/schema";
+import {
+  aiErrors,
+  aiProviders,
+  aiSubjectModels,
+  appSettings,
+  auditLog,
+  subjects,
+} from "@studyflow/database/schema";
 import type { UserClaims } from "@studyflow/validation/user-claims";
-import { desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import type { AiChoice, AiProviderId, AiProviderInput } from "@/lib/ai-providers";
 import { deleteSecret, readSecret, storeSecret } from "./vault";
 
@@ -20,13 +27,20 @@ export type SavedAiProvider = {
   allowTraining: boolean;
 };
 
-/** Which model suggests answers, when it is not the one that reads documents. */
+/** Which model suggests answers, when it is not the one that would otherwise. */
 export type SolverChoice = { provider: AiProviderId; model: string } | null;
 
-export async function getAiSettings(
-  db: Database,
-): Promise<{ choice: AiChoice; solver: SolverChoice; providers: SavedAiProvider[] }> {
-  const [[settings], rows] = await Promise.all([
+/** A shared subject, and the model that answers its questions when that is not the default one. */
+export type SubjectSolver = { id: string; name: string; solver: SolverChoice };
+
+export async function getAiSettings(db: Database): Promise<{
+  choice: AiChoice;
+  /** The default model for questions, of any subject without one of its own. */
+  solver: SolverChoice;
+  subjects: SubjectSolver[];
+  providers: SavedAiProvider[];
+}> {
+  const [[settings], rows, subjectRows] = await Promise.all([
     db
       .select({
         choice: appSettings.aiProvider,
@@ -35,6 +49,17 @@ export async function getAiSettings(
       })
       .from(appSettings),
     db.select().from(aiProviders),
+    db
+      .select({
+        id: subjects.id,
+        name: subjects.name,
+        provider: aiSubjectModels.provider,
+        model: aiSubjectModels.model,
+      })
+      .from(subjects)
+      .leftJoin(aiSubjectModels, eq(aiSubjectModels.subjectId, subjects.id))
+      .where(isNull(subjects.ownerId))
+      .orderBy(asc(subjects.name)),
   ]);
   return {
     choice: (settings?.choice ?? null) as AiChoice,
@@ -42,6 +67,11 @@ export async function getAiSettings(
       settings?.solverProvider && settings.solverModel
         ? { provider: settings.solverProvider as AiProviderId, model: settings.solverModel }
         : null,
+    subjects: subjectRows.map(({ id, name, provider, model }) => ({
+      id,
+      name,
+      solver: provider && model ? { provider: provider as AiProviderId, model } : null,
+    })),
     providers: rows.map((row) => ({
       provider: row.provider as AiProviderId,
       model: row.model,
@@ -121,15 +151,24 @@ export function saveAiProvider(
 const noSolver = { solverProvider: null, solverModel: null };
 
 /**
- * Lets another model than the reading one suggest answers. A provider that is saved already keeps its
- * reading model and its address; only a typed key replaces the stored one.
+ * Lets another model suggest answers: by default, or for the questions of one shared subject. A
+ * provider that is saved already keeps its reading model and its address; only a typed key replaces
+ * the stored one.
  */
 export function saveSolver(
   db: Database,
   claims: UserClaims,
   input: AiProviderInput,
-): Promise<"saved" | "key_required"> {
+  subjectId: string | null = null,
+): Promise<"saved" | "key_required" | "not_found"> {
   return withOwnerRights(db, claims, async (tx) => {
+    if (subjectId) {
+      const [shared] = await tx
+        .select({ id: subjects.id })
+        .from(subjects)
+        .where(and(eq(subjects.id, subjectId), isNull(subjects.ownerId)));
+      if (!shared) return "not_found";
+    }
     const row = await findProvider(tx, input.provider);
     const baseUrl = row?.baseUrl ?? (input.provider === "compatible" ? input.baseUrl : null);
     const source = keyFor(row, { ...input, baseUrl: baseUrl ?? "" });
@@ -147,7 +186,17 @@ export function saveSolver(
       // Something has to be set for the row to come back.
       .onConflictDoUpdate({ target: aiProviders.provider, set: { baseUrl, ...key } })
       .returning({ id: aiProviders.id });
-    await tx.update(appSettings).set({ solverProvider: input.provider, solverModel: input.model });
+    if (subjectId) {
+      const values = { provider: input.provider, model: input.model };
+      await tx
+        .insert(aiSubjectModels)
+        .values({ subjectId, ...values })
+        .onConflictDoUpdate({ target: aiSubjectModels.subjectId, set: values });
+    } else {
+      await tx
+        .update(appSettings)
+        .set({ solverProvider: input.provider, solverModel: input.model });
+    }
     await tx.insert(auditLog).values({
       actorId: claims.sub,
       action: source === "typed" ? "set_key" : "update",
@@ -158,16 +207,27 @@ export function saveSolver(
   });
 }
 
-/** The model that reads documents suggests answers again. */
-export async function clearSolver(db: Database, claims: UserClaims): Promise<void> {
-  await withOwnerRights(db, claims, (tx) => tx.update(appSettings).set(noSolver));
+/** Forgets such a choice: the default one, or else the reading model, answers again. */
+export async function clearSolver(
+  db: Database,
+  claims: UserClaims,
+  subjectId: string | null = null,
+): Promise<void> {
+  await withOwnerRights(db, claims, async (tx) => {
+    if (subjectId) {
+      await tx.delete(aiSubjectModels).where(eq(aiSubjectModels.subjectId, subjectId));
+    } else {
+      await tx.update(appSettings).set(noSolver);
+    }
+  });
 }
 
 /** Documents are read by simple rules from now on, and no model is asked anything. Keys stay stored. */
 export async function turnAiOff(db: Database, claims: UserClaims): Promise<void> {
-  await withOwnerRights(db, claims, (tx) =>
-    tx.update(appSettings).set({ aiProvider: "none", ...noSolver }),
-  );
+  await withOwnerRights(db, claims, async (tx) => {
+    await tx.update(appSettings).set({ aiProvider: "none", ...noSolver });
+    await tx.delete(aiSubjectModels);
+  });
 }
 
 /** Forgets the provider and its key. If it was in use, AI is off afterwards. */
@@ -188,6 +248,7 @@ export async function removeAiProvider(
       .set({ aiProvider: "none" })
       .where(eq(appSettings.aiProvider, provider));
     await tx.update(appSettings).set(noSolver).where(eq(appSettings.solverProvider, provider));
+    await tx.delete(aiSubjectModels).where(eq(aiSubjectModels.provider, provider));
     await tx.insert(auditLog).values({
       actorId: claims.sub,
       action: "delete",

@@ -13,6 +13,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { isTrimmed, primaryId, timestamps } from "./columns.ts";
+import { subjects } from "./curriculum.ts";
 
 /** The language models that the document worker can talk to; `settings.py` has the same names. */
 const providers = sql.raw("'openai', 'anthropic', 'gemini', 'openrouter', 'compatible'");
@@ -35,8 +36,9 @@ export const appSettings = pgTable(
      */
     aiProvider: text("ai_provider"),
     /**
-     * Which provider and model suggest answers. Null, both: the one that reads documents does. Its key
-     * and address are those of its row in `ai_providers`.
+     * Which provider and model suggest answers to the questions of a subject that has none of its own
+     * in `ai_subject_models`. Null, both: the one that reads documents does. Its key and address are
+     * those of its row in `ai_providers`.
      */
     solverProvider: text("solver_provider"),
     solverModel: text("solver_model"),
@@ -88,6 +90,28 @@ export const aiProviders = pgTable(
       "ai_providers_base_url_check",
       sql`(${table.provider} = 'compatible') = (${table.baseUrl} is not null)`,
     ),
+  ],
+).enableRLS();
+
+/**
+ * Another model that suggests answers to the questions of one shared subject. It has no policies or
+ * grants: only the server and the worker read it.
+ */
+export const aiSubjectModels = pgTable(
+  "ai_subject_models",
+  {
+    id: primaryId(),
+    subjectId: uuid("subject_id")
+      .notNull()
+      .references(() => subjects.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull(),
+    model: text("model").notNull(),
+    ...timestamps(),
+  },
+  (table) => [
+    unique("ai_subject_models_subject_id_unique").on(table.subjectId),
+    check("ai_subject_models_provider_check", sql`${table.provider} in (${providers})`),
+    check("ai_subject_models_model_check", isTrimmed(table.model, 200)),
   ],
 ).enableRLS();
 

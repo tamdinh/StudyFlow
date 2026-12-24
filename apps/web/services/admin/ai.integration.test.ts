@@ -57,6 +57,9 @@ describe("the AI settings", () => {
     expect(settings).toEqual({
       choice: "openai",
       solver: null,
+      subjects: expect.arrayContaining([
+        { id: expect.any(String), name: "Tiếng Anh", solver: null },
+      ]),
       providers: [
         {
           provider: "openai",
@@ -125,6 +128,33 @@ describe("the AI settings", () => {
 
 describe("the model that suggests answers", () => {
   const solver = { ...openai, model: "a-solver" };
+  const english = async () =>
+    (await getAiSettings(db)).subjects.find(({ name }) => name === "Tiếng Anh")!;
+
+  it("may be another for one subject, and leaves the default one", async () => {
+    try {
+      await saveAiProvider(db, admin, { ...openai, apiKey: "sk-test-0123456789" });
+      const { id } = await english();
+      const own = { ...openai, model: "an-english-model" };
+      expect(await saveSolver(db, admin, own, id)).toBe("saved");
+      expect((await english()).solver).toEqual({ provider: "openai", model: "an-english-model" });
+      expect((await getAiSettings(db)).solver).toBeNull();
+      expect(await saveSolver(db, admin, own, randomUUID())).toBe("not_found");
+
+      await clearSolver(db, admin, id);
+      expect((await english()).solver).toBeNull();
+      // It goes with its provider, and with AI as a whole.
+      await saveSolver(db, admin, own, id);
+      await turnAiOff(db, admin);
+      expect((await english()).solver).toBeNull();
+      await saveSolver(db, admin, own, id);
+      await removeAiProvider(db, admin, "openai");
+      expect((await english()).solver).toBeNull();
+    } finally {
+      await removeAiProvider(db, admin, "openai");
+      await db.update(appSettings).set({ aiProvider: null });
+    }
+  });
 
   it("is chosen apart from the reading one, which keeps its own", async () => {
     try {

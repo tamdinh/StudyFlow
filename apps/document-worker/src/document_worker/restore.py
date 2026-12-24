@@ -61,6 +61,7 @@ def restore_rows(connection: Connection, folder: Path, manifest: dict[str, Any])
         connection.execute(
             "update app_settings set ai_provider = null, solver_provider = null, solver_model = null"
         )
+        connection.execute("delete from ai_subject_models")
 
 
 class Source(Protocol):

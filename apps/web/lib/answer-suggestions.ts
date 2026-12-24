@@ -16,6 +16,19 @@ const suggestable: SimpleContent["type"][] = [
 export const canSuggest = ({ body, isLocked }: SheetRow) =>
   !isLocked && suggestable.includes(body.content.type) && answersOf(body).length === 0;
 
+/**
+ * The subject of most of the questions that can be asked about, or else of most of the sheet. It picks
+ * the model, unless the owner says otherwise.
+ */
+export function mainSubject(rows: SheetRow[]): string | null {
+  const open = rows.filter(canSuggest);
+  const counts = new Map<string, number>();
+  for (const { subjectId } of open.length ? open : rows) {
+    counts.set(subjectId, (counts.get(subjectId) ?? 0) + 1);
+  }
+  return [...counts].sort(([, a], [, b]) => b - a)[0]?.[0] ?? null;
+}
+
 /** A line of the sheet, written out for a language model. */
 export function askedOf({ key, label, pageNumber, passage, body }: SheetRow): AskedQuestion {
   const { content } = body;

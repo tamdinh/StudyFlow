@@ -90,9 +90,13 @@ test("an administrator finds where the AI is set up", async ({ page }, testInfo)
     page.getByRole("checkbox", { name: /Cho phép gửi đề đến nơi có thể lưu/ }),
   ).toBeChecked();
 
-  await expect(page.getByText("Đang dùng chung với model đọc đề.")).toBeVisible();
-  await page.getByLabel("Nhà cung cấp cho việc giải toán").selectOption({ label: "Google Gemini" });
-  const solving = page.getByRole("region", { name: "Model giải toán (gợi ý đáp án)" });
+  // A default model for questions, and one for each shared subject.
+  for (const subject of ["Môn Toán", "Môn Tiếng Anh", "Môn Khoa học"]) {
+    await expect(page.getByRole("heading", { name: subject })).toBeVisible();
+  }
+  await page.getByRole("heading", { name: "Môn Tiếng Anh" }).click();
+  const solving = page.getByRole("form", { name: "Môn Tiếng Anh" });
+  await solving.getByLabel("Nhà cung cấp").selectOption({ label: "Google Gemini" });
   await expect(solving.getByLabel("Tên mô hình")).toHaveValue("gemini-4-hydrogen");
   await solving.getByRole("button", { name: "Kiểm tra kết nối" }).click();
   await expect(solving.getByRole("alert")).toHaveText("Vui lòng nhập khoá API.");

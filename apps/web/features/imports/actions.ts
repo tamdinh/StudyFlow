@@ -134,12 +134,16 @@ export async function saveAnswersAction(
 }
 
 /** Asks a language model about the questions that have no answer. */
-export async function requestSuggestionsAction(importId: string): Promise<ActionResult> {
+export async function requestSuggestionsAction(
+  importId: string,
+  subjectId: string,
+): Promise<ActionResult> {
   const { claims } = await requireAdult();
   const { form, imports } = getMessages();
   const id = idSchema.safeParse(importId);
-  if (!id.success) return { ok: false, error: form.failed };
-  const result = await requestSuggestions(getDatabase(), claims, id.data);
+  const subject = idSchema.safeParse(subjectId);
+  if (!id.success || !subject.success) return { ok: false, error: form.failed };
+  const result = await requestSuggestions(getDatabase(), claims, id.data, subject.data);
   revalidatePath("/", "layout");
   return "error" in result
     ? { ok: false, error: imports.sheet.ai.refusals[result.error] }

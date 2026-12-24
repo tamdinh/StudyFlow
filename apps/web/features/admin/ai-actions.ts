@@ -31,18 +31,29 @@ export async function saveAiProviderAction(values: AiProviderInput): Promise<Act
   return saved === "saved" ? done() : failed(getMessages().admin.ai.keyRequired);
 }
 
-/** The model that suggests answers, when it is not the reading one. */
-export async function saveSolverAction(values: AiProviderInput): Promise<ActionResult> {
+/** Null for the default model, or else the subject that the choice is for. */
+const solverSlot = z.uuid().nullable();
+
+/** The model that suggests answers, when it is not the one that would otherwise. */
+export async function saveSolverAction(
+  values: AiProviderInput,
+  subjectId: string | null,
+): Promise<ActionResult> {
   const { claims } = await requireAdmin();
   const input = aiProviderSchema.safeParse(values);
   if (!input.success) return failed(input.error.issues[0]?.message);
-  const saved = await saveSolver(getDatabase(), claims, input.data);
-  return saved === "saved" ? done() : failed(getMessages().admin.ai.keyRequired);
+  const slot = solverSlot.safeParse(subjectId);
+  if (!slot.success) return failed();
+  const saved = await saveSolver(getDatabase(), claims, input.data, slot.data);
+  if (saved === "saved") return done();
+  return saved === "key_required" ? failed(getMessages().admin.ai.keyRequired) : failed();
 }
 
-export async function clearSolverAction(): Promise<ActionResult> {
+export async function clearSolverAction(subjectId: string | null): Promise<ActionResult> {
   const { claims } = await requireAdmin();
-  await clearSolver(getDatabase(), claims);
+  const slot = solverSlot.safeParse(subjectId);
+  if (!slot.success) return failed();
+  await clearSolver(getDatabase(), claims, slot.data);
   return done();
 }
 

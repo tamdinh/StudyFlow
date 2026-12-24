@@ -98,9 +98,28 @@ def read_ai_choice(connection: Connection) -> AiChoice | None:
         ).fetchone()
 
 
-def read_solver_choice(connection: Connection) -> AiChoice | None:
-    """The model that suggests answers, or None while the one that reads documents does."""
+def read_solver_choice(connection: Connection, subject_id: uuid.UUID | None = None) -> AiChoice | None:
+    """
+    The model that suggests answers to the questions of a subject: the subject's own, or else the
+    default one. None while the one that reads documents does.
+    """
     with connection.cursor(row_factory=class_row(AiChoice)) as cursor:
+        # A subject that someone added themselves uses the model of the shared one with its name.
+        own = cursor.execute(
+            """
+            select m.provider, m.model, p.base_url, k.decrypted_secret as api_key,
+              coalesce(p.allow_training, true) as allow_training
+            from subjects asked
+            join subjects shared on lower(shared.name) = lower(asked.name) and shared.owner_id is null
+            join ai_subject_models m on m.subject_id = shared.id
+            left join ai_providers p on p.provider = m.provider
+            left join vault.decrypted_secrets k on k.id = p.secret_id
+            where asked.id = %s
+            """,
+            (subject_id,),
+        ).fetchone()
+        if own:
+            return own
         return cursor.execute(
             """
             select s.solver_provider as provider, s.solver_model as model, p.base_url,
@@ -397,6 +416,7 @@ class SuggestionJob:
     attempts: int
     questions: list[dict[str, object]]
     """As `AskedQuestion` reads them."""
+    subject_id: uuid.UUID | None = None
 
     def asked(self) -> list[AskedQuestion]:
         return [AskedQuestion.model_validate(each) for each in self.questions]
@@ -422,7 +442,7 @@ def claim_suggestions(connection: Connection) -> SuggestionJob | None:
               where status = 'queued' or (status = 'processing' and started_at < now() - %s)
               order by created_at limit 1 for update skip locked
             )
-            returning id, import_id, owner_id, attempts, questions
+            returning id, import_id, owner_id, attempts, questions, subject_id
             """,
             (STALE,),
         ).fetchone()

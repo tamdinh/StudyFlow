@@ -268,6 +268,7 @@ export const readLatestVersions = (tx: UserTransaction, ids: string[]) =>
   tx
     .select({
       id: questions.id,
+      subjectId: questions.subjectId,
       status: questions.status,
       latestVersion: questions.latestVersion,
       publishedVersion: questions.publishedVersion,
