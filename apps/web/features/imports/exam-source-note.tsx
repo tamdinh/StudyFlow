@@ -3,7 +3,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { getMessages } from "@/lib/i18n";
 import type { ExamSource } from "@/services/imports";
 
-/** What is left to do for a draft exam that was made of a document. */
+/** What is left to do for an exam that was made of a document. */
 export function ExamSourceNote({ source }: { source: ExamSource }) {
   const text = getMessages().imports.examSource;
   const missing = (

@@ -18,6 +18,7 @@ import {
   publishExam,
   saveExam,
   setExamArchived,
+  setExamOfficial,
   type ExamSaveResult,
 } from "@/services/exams";
 import { listPublishedQuestions, type PublishedQuestion } from "@/services/questions";
@@ -27,6 +28,7 @@ const idSchema = z.uuid();
 function report(result: ExamSaveResult): SaveExamResult {
   const { exams, form } = getMessages();
   if (result === "notFound") return { ok: false, error: form.failed };
+  if (result === "official") return { ok: false, error: exams.official.refused };
   if (Array.isArray(result)) return { ok: false, error: exams.problemsTitle, problems: result };
   revalidatePath("/", "layout");
   return { ok: true, id: result.id };
@@ -69,6 +71,20 @@ export async function archiveExamAction(
     id.success &&
       archived.success &&
       (await setExamArchived(getDatabase(), claims, id.data, archived.data)),
+  );
+}
+
+export async function setExamOfficialAction(
+  examId: string,
+  isOfficial: boolean,
+): Promise<ActionResult> {
+  const { claims } = await requireAdult();
+  const id = idSchema.safeParse(examId);
+  const official = z.boolean().safeParse(isOfficial);
+  return finish(
+    id.success &&
+      official.success &&
+      (await setExamOfficial(getDatabase(), claims, id.data, official.data)),
   );
 }
 

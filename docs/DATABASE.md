@@ -51,6 +51,10 @@ Only our server writes attempts, answers, results and grades, with the owner's r
 the service. `authenticated` can read them under RLS, except `exam_attempt_questions.answer_key`, which it
 has no grant for. A new column there needs a grant to be readable.
 
+`exams.is_official` marks a copy of an official paper. The service refuses to add, remove or move its
+questions, and approving a question of its document still puts it in, also after publishing. It guards
+against changing the paper by mistake and is no access rule: its author can take the mark away.
+
 An import may have a second file, with the answers (`answers_storage_key` and its type, both or neither).
 
 The document worker connects as the owner too. Users cannot insert an import or change one, except to

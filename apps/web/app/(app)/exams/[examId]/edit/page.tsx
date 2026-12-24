@@ -35,6 +35,7 @@ export default async function EditExamPage({ params }: PageProps<"/exams/[examId
       <ExamForm
         examId={exam.id}
         isPublished={exam.status === "published"}
+        isOfficial={exam.isOfficial}
         curriculum={curriculum}
         initialDetails={{
           title: exam.title,

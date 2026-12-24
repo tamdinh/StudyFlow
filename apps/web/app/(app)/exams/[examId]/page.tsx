@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ConfirmAction } from "@/components/confirm-action";
 import { Excerpt } from "@/components/question/excerpt";
 import { StatusBadge } from "@/components/question/status-badge";
+import { Alert } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { releaseResultsAction, withdrawAssignmentAction } from "@/features/assignments/actions";
 import { AssignForm } from "@/features/assignments/assign-form";
@@ -30,8 +31,11 @@ export default async function ExamPage({ params }: PageProps<"/exams/[examId]">)
   const [assignments, students, source] = await Promise.all([
     listExamAssignments(db, claims, exam.id),
     listFamilyStudents(db, claims),
-    exam.status === "draft" ? getExamSource(db, claims, exam.id) : null,
+    getExamSource(db, claims, exam.id),
   ]);
+  // While it is a draft, or while an official paper still misses questions of its document.
+  const isUnfinished =
+    source !== null && (exam.status === "draft" || (exam.isOfficial && source.pending > 0));
   const questions = exam.sections.flatMap((section) => section.questions);
   const numberOf = (id: string) => questions.findIndex((question) => question.id === id) + 1;
   const isKeptBack = assignments.some(({ attempts }) =>
@@ -65,6 +69,11 @@ export default async function ExamPage({ params }: PageProps<"/exams/[examId]">)
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-3xl font-extrabold wrap-anywhere">{exam.title}</h1>
           <StatusBadge status={exam.status} />
+          {exam.isOfficial && (
+            <span className="rounded-full border border-primary px-2.5 py-0.5 text-xs font-semibold text-primary">
+              {text.official.badge}
+            </span>
+          )}
         </div>
         {exam.description && (
           <p className="whitespace-pre-wrap text-muted-foreground wrap-anywhere">
@@ -72,8 +81,15 @@ export default async function ExamPage({ params }: PageProps<"/exams/[examId]">)
           </p>
         )}
       </div>
-      {source && <ExamSourceNote source={source} />}
-      <ExamActions examId={exam.id} status={exam.status} isAssigned={assignments.length > 0} />
+      {isUnfinished && <ExamSourceNote source={source} />}
+      {exam.isOfficial && <Alert>{text.official.locked}</Alert>}
+      <ExamActions
+        examId={exam.id}
+        status={exam.status}
+        isAssigned={assignments.length > 0}
+        isOfficial={exam.isOfficial}
+        canBeOfficial={source !== null || exam.isOfficial}
+      />
 
       <section aria-labelledby="assignments" className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

@@ -235,7 +235,10 @@ test("a photo in the format of an iPhone becomes questions", async ({ page }) =>
 test("a draft exam is made of a document", async ({ page }) => {
   test.setTimeout(120_000);
   await register(page, "Phụ huynh", "Chị Hoa");
-  await upload(page, exam);
+  await page.goto("/imports");
+  await page.getByLabel("Tài liệu (PDF, DOCX hoặc ảnh chụp)").setInputFiles(exam);
+  await page.getByRole("checkbox", { name: "Đây là đề của kỳ thi chính thức" }).check();
+  await page.getByRole("button", { name: "Tải lên và tìm câu hỏi" }).click();
   await expect(page).toHaveURL(/\/imports\/[0-9a-f-]{36}$/);
   await runWorker();
   await expect(page.getByText("7 chờ duyệt")).toBeVisible({ timeout: 15_000 });
@@ -268,8 +271,29 @@ test("a draft exam is made of a document", async ({ page }) => {
   await expect(all).toBeHidden();
   await draft.click();
   await expect(page.getByText(/^6 câu · /)).toBeVisible();
+
+  // An official paper keeps its questions: none can be added, removed or moved.
+  await expect(page.getByText("Đề chính thức", { exact: true })).toBeVisible();
+  const address = page.url();
   await page.getByRole("link", { name: "Sửa", exact: true }).click();
   await expect(page.getByLabel("Thời gian làm bài (phút)")).toHaveValue("");
+  const remove = page.getByRole("button", { name: "Bỏ câu 1 khỏi đề" });
+  const picker = page.getByRole("heading", { name: "Thêm câu hỏi từ ngân hàng" });
+  await expect(page.getByLabel("Điểm của câu 1")).toBeVisible();
+  for (const hidden of [remove, picker, page.getByRole("button", { name: "Thêm phần" })]) {
+    await expect(hidden).toBeHidden();
+  }
+  await expectNoSidewaysScroll(page);
+  // Saving what it may still change keeps the mark and the questions.
+  await page.getByRole("button", { name: "Lưu thay đổi" }).click();
+  await expect(page).toHaveURL(address);
+  await expect(page.getByText(/^6 câu · /)).toBeVisible();
+  await page.getByRole("button", { name: "Mở khóa câu hỏi" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Mở khóa câu hỏi" }).click();
+  await expect(page.getByText("Đề chính thức", { exact: true })).toBeHidden();
+  await page.getByRole("link", { name: "Sửa", exact: true }).click();
+  await expect(remove).toBeVisible();
+  await expect(picker).toBeVisible();
 });
 
 test("a link must lead to a file that everyone can open", async ({ page }) => {

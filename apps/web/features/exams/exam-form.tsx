@@ -51,6 +51,8 @@ type ExamFormProps = {
   /** Null for a new exam. */
   examId: string | null;
   isPublished: boolean;
+  /** Its questions stay as they are: none is added, removed or moved. */
+  isOfficial?: boolean;
   initialDetails: ExamFormDetails;
   initialSections: ExamFormSection[];
   curriculum: CurriculumTree;
@@ -78,6 +80,7 @@ const toNumber = (text: string) => (text.trim() === "" ? null : Number(text));
 export function ExamForm({
   examId,
   isPublished,
+  isOfficial = false,
   initialDetails,
   initialSections,
   curriculum,
@@ -252,6 +255,7 @@ export function ExamForm({
       }}
     >
       {isPublished && <Alert>{text.publishedNotice}</Alert>}
+      {isOfficial && <Alert>{text.official.locked}</Alert>}
       <section
         aria-labelledby={settingsId}
         className="flex flex-col gap-5 rounded-lg border bg-card p-5"
@@ -381,16 +385,18 @@ export function ExamForm({
                     )}
                   </FormField>
                 </div>
-                <Button
-                  variant="outline"
-                  onClick={() =>
-                    changeSections((current) =>
-                      current.filter((_, position) => position !== sectionIndex),
-                    )
-                  }
-                >
-                  {text.removeSection}
-                </Button>
+                {!isOfficial && (
+                  <Button
+                    variant="outline"
+                    onClick={() =>
+                      changeSections((current) =>
+                        current.filter((_, position) => position !== sectionIndex),
+                      )
+                    }
+                  >
+                    {text.removeSection}
+                  </Button>
+                )}
               </div>
             )}
             {section.questions.length === 0 ? (
@@ -432,38 +438,40 @@ export function ExamForm({
                           />
                         </div>
                       )}
-                      <span className="flex gap-1">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          aria-label={text.moveUp(number)}
-                          disabled={isFirst}
-                          onClick={() => move(sectionIndex, index, -1)}
-                        >
-                          <ArrowUp aria-hidden className="size-4" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          aria-label={text.moveDown(number)}
-                          disabled={isLast}
-                          onClick={() => move(sectionIndex, index, 1)}
-                        >
-                          <ArrowDown aria-hidden className="size-4" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          aria-label={text.remove(number)}
-                          onClick={() =>
-                            changeSection(sectionIndex, {
-                              questions: section.questions.filter(({ id }) => id !== question.id),
-                            })
-                          }
-                        >
-                          <X aria-hidden className="size-4" />
-                        </Button>
-                      </span>
+                      {!isOfficial && (
+                        <span className="flex gap-1">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            aria-label={text.moveUp(number)}
+                            disabled={isFirst}
+                            onClick={() => move(sectionIndex, index, -1)}
+                          >
+                            <ArrowUp aria-hidden className="size-4" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            aria-label={text.moveDown(number)}
+                            disabled={isLast}
+                            onClick={() => move(sectionIndex, index, 1)}
+                          >
+                            <ArrowDown aria-hidden className="size-4" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            aria-label={text.remove(number)}
+                            onClick={() =>
+                              changeSection(sectionIndex, {
+                                questions: section.questions.filter(({ id }) => id !== question.id),
+                              })
+                            }
+                          >
+                            <X aria-hidden className="size-4" />
+                          </Button>
+                        </span>
+                      )}
                     </li>
                   );
                 })}
@@ -471,44 +479,54 @@ export function ExamForm({
             )}
           </section>
         ))}
-        <Button
-          variant="outline"
-          className="self-start"
-          disabled={sections.length >= MAX_SECTIONS}
-          onClick={() =>
-            changeSections((current) => [
-              ...current,
-              { key: newPartId(), title: "", questions: [] },
-            ])
-          }
-        >
-          <Plus aria-hidden className="size-4" />
-          {text.addSection}
-        </Button>
+        {!isOfficial && (
+          <Button
+            variant="outline"
+            className="self-start"
+            disabled={sections.length >= MAX_SECTIONS}
+            onClick={() =>
+              changeSections((current) => [
+                ...current,
+                { key: newPartId(), title: "", questions: [] },
+              ])
+            }
+          >
+            <Plus aria-hidden className="size-4" />
+            {text.addSection}
+          </Button>
+        )}
       </section>
 
-      <QuestionPicker
-        // It starts again with the exam's own subject and grade when those change.
-        key={`${details.subjectId} ${details.gradeId}`}
-        curriculum={curriculum}
-        subjectId={details.subjectId}
-        gradeId={details.gradeId}
-        usedIds={all.map(({ id }) => id)}
-        sectionLabels={sections.map(labelOf)}
-        onAdd={(added, index) =>
-          changeSections((current) => {
-            const used = current.flatMap(({ questions }) => questions.map(({ id }) => id));
-            const fresh = added
-              .filter(({ id }) => !used.includes(id))
-              .map(({ id, type, excerpt, score }) => ({ id, type, excerpt, score, points: null }));
-            return current.map((section, position) =>
-              position === index
-                ? { ...section, questions: [...section.questions, ...fresh] }
-                : section,
-            );
-          })
-        }
-      />
+      {!isOfficial && (
+        <QuestionPicker
+          // It starts again with the exam's own subject and grade when those change.
+          key={`${details.subjectId} ${details.gradeId}`}
+          curriculum={curriculum}
+          subjectId={details.subjectId}
+          gradeId={details.gradeId}
+          usedIds={all.map(({ id }) => id)}
+          sectionLabels={sections.map(labelOf)}
+          onAdd={(added, index) =>
+            changeSections((current) => {
+              const used = current.flatMap(({ questions }) => questions.map(({ id }) => id));
+              const fresh = added
+                .filter(({ id }) => !used.includes(id))
+                .map(({ id, type, excerpt, score }) => ({
+                  id,
+                  type,
+                  excerpt,
+                  score,
+                  points: null,
+                }));
+              return current.map((section, position) =>
+                position === index
+                  ? { ...section, questions: [...section.questions, ...fresh] }
+                  : section,
+              );
+            })
+          }
+        />
+      )}
 
       <div ref={messages} className="flex flex-col gap-3 empty:hidden">
         {error && <Alert variant="error">{error}</Alert>}

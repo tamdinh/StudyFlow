@@ -113,6 +113,13 @@
       "when": 1798080053037,
       "tag": "0015_ai_allow_training",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798095564215,
+      "tag": "0016_add_official_exams",
+      "breakpoints": true
     }
   ]
 }

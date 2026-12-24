@@ -43,7 +43,7 @@ import {
 import { questionInputSchema, totalScore, type QuestionInput } from "@/lib/question-schemas";
 import { detectDocumentType, mimeTypes, type DocumentType } from "@/services/files/document-type";
 import type { Storage } from "@/services/files/storage";
-import { addToDraftExam } from "@/services/exams";
+import { addImportedQuestion } from "@/services/exams";
 import { createPublishedQuestion } from "@/services/questions";
 import { downloadFile } from "./download";
 import { endDownload, startDownload } from "./download-limit";
@@ -68,7 +68,15 @@ export async function createImport(
   db: Database,
   storage: Storage,
   claims: UserClaims,
-  { fileName, details, createExam, examTitle, durationMinutes, answersSize }: ImportRequest,
+  {
+    fileName,
+    details,
+    createExam,
+    examTitle,
+    durationMinutes,
+    official,
+    answersSize,
+  }: ImportRequest,
   body: Uint8Array<ArrayBuffer>,
 ): Promise<{ id: string } | { error: UploadError }> {
   if (body.byteLength > MAX_DOCUMENT_BYTES) return { error: "size" };
@@ -105,7 +113,7 @@ export async function createImport(
         answersFileType: answers?.type,
         answersStorageKey: answers?.key,
         // With what the owner said about the exam, which the worker reads when it makes it.
-        details: { ...details, examTitle, durationMinutes },
+        details: { ...details, examTitle, durationMinutes, official },
         createExam,
       });
       return true;
@@ -402,14 +410,14 @@ async function approve(tx: UserTransaction, claims: UserClaims, row: FoundRow) {
       )
       .orderBy(desc(extractedQuestions.position));
     const earlierIds = earlier.flatMap((each) => each.id ?? []);
-    await addToDraftExam(tx, claims, row.examId, questionId, earlierIds);
+    await addImportedQuestion(tx, claims, row.examId, questionId, earlierIds);
   }
   return { questionId };
 }
 
 /**
- * Puts a question into the question bank, published, and into the draft exam of its document, if there
- * is one. Only this and `approveFoundQuestions` do, and both take a person: the worker never calls them.
+ * Puts a question into the question bank, published, and into the exam of its document, if there is one
+ * that still takes it. Only this and `approveFoundQuestions` do, and both take a person: the worker never calls them.
  * Refuses a question without an answer.
  */
 export function approveFoundQuestion(

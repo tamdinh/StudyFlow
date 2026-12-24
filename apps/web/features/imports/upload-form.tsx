@@ -56,6 +56,7 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
   const { form, imports: text, questions } = getMessages();
   const router = useRouter();
   const examHintId = useId();
+  const officialHintId = useId();
   const [source, setSource] = useState<"file" | "link">("file");
   const [files, setFiles] = useState<File[]>([]);
   const [isAiming, setAiming] = useState(false);
@@ -65,6 +66,7 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
   const [minutes, setMinutes] = useState("");
   const [url, setUrl] = useState("");
   const [createExam, setCreateExam] = useState(true);
+  const [official, setOfficial] = useState(false);
   const [placement, setPlacement] = useState(initialPlacement);
   const [difficulty, setDifficulty] = useState<Difficulty>("medium");
   const [tags, setTags] = useState("");
@@ -134,6 +136,7 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
         ...(createExam && {
           examTitle: examTitle.trim() || undefined,
           durationMinutes: duration,
+          official,
         }),
       };
       if (source === "link") {
@@ -362,6 +365,21 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
         </div>
         {createExam && (
           <>
+            <div className="flex flex-col gap-1">
+              <label className="flex min-h-11 items-center gap-3 font-semibold">
+                <input
+                  type="checkbox"
+                  className="size-5 shrink-0 accent-primary"
+                  aria-describedby={officialHintId}
+                  checked={official}
+                  onChange={(event) => setOfficial(event.target.checked)}
+                />
+                {text.official}
+              </label>
+              <p id={officialHintId} className="text-sm text-muted-foreground">
+                {text.officialHint}
+              </p>
+            </div>
             <FormField label={text.examName} hint={text.examNameHint}>
               {(control) => (
                 <Input

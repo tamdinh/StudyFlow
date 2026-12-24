@@ -228,9 +228,10 @@ def finish(connection: Connection, job: Job, result: Result) -> bool:
 def _create_exam(cursor: psycopg.Cursor[tuple[object, ...]], job: Job, exam: ExtractedExam) -> None:
     """
     A draft without questions, if the owner asked for one. The web application adds each question when
-    its owner approves it. A title or a duration that the owner typed wins over the document's. Subject
-    and grade are what the document states, or else what the owner chose for its questions; without a
-    title, the name of the file stands in for it.
+    its owner approves it. It is official if the owner said the document is an official paper. A title or
+    a duration that the owner typed wins over the document's. Subject and grade are what the document
+    states, or else what the owner chose for its questions; without a title, the name of the file stands
+    in for it.
     """
     cursor.execute(
         """
@@ -266,7 +267,8 @@ def _create_exam(cursor: psycopg.Cursor[tuple[object, ...]], job: Job, exam: Ext
         with created as (
           insert into exams (
             created_by, title, description, subject_id, grade_id, mode, duration_minutes,
-            max_attempts, shuffle_questions, shuffle_options, result_release, allow_review
+            max_attempts, shuffle_questions, shuffle_options, result_release, allow_review,
+            is_official
           )
           select
             owner_id,
@@ -276,7 +278,8 @@ def _create_exam(cursor: psycopg.Cursor[tuple[object, ...]], job: Job, exam: Ext
             ),
             %(instructions)s, (details ->> 'subjectId')::uuid, (details ->> 'gradeId')::uuid,
             (case when minutes is null then 'homework' else 'timed' end)::exam_mode,
-            minutes, 1, false, false, 'immediate', true
+            minutes, 1, false, false, 'immediate', true,
+            coalesce((details ->> 'official')::boolean, false)
           from (
             select *, coalesce((details ->> 'durationMinutes')::int, %(minutes)s::int) as minutes
             from document_imports

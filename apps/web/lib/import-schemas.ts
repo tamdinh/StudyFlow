@@ -36,6 +36,8 @@ const importOptions = {
   /** For that exam. Without them, what the document states is used. */
   examTitle: z.string().trim().min(1).max(200).optional(),
   durationMinutes: z.number().int().min(1).max(1440).optional(),
+  /** The document is an official paper: that exam keeps exactly its questions. */
+  official: z.boolean().optional(),
 };
 export type ImportOptions = z.infer<z.ZodObject<typeof importOptions>>;
 

@@ -65,6 +65,11 @@ export const exams = pgTable(
     resultRelease: resultRelease("result_release").notNull(),
     /** Whether a released result includes the questions with their answers. */
     allowReview: boolean("allow_review").notNull(),
+    /**
+     * A copy of an official paper. Its author cannot add, remove or move questions until they take the
+     * mark away; only approving a question of its document still puts it in.
+     */
+    isOfficial: boolean("is_official").notNull().default(false),
     ...timestamps(),
   },
   (table) => [

@@ -118,6 +118,7 @@ export type ExamQuestion = {
 export type Exam = ExamDetails & {
   id: string;
   status: ExamStatus;
+  isOfficial: boolean;
   subject: string;
   grade: string;
   sections: { title: string | null; questions: ExamQuestion[] }[];
@@ -194,7 +195,7 @@ export function getExam(db: Database, claims: UserClaims, id: string): Promise<E
   });
 }
 
-export type ExamSaveResult = { id: string } | "notFound" | ExamProblem[];
+export type ExamSaveResult = { id: string } | "notFound" | "official" | ExamProblem[];
 
 async function writeSections(
   tx: UserTransaction,
@@ -224,8 +225,25 @@ async function canUse(tx: UserTransaction, { sections }: ExamInput): Promise<boo
   return found?.total === ids.length;
 }
 
+/** Whether the input has the exam's questions, all of them and in the same order. */
+async function keepsQuestions(
+  tx: UserTransaction,
+  examId: string,
+  { sections }: ExamInput,
+): Promise<boolean> {
+  const present = await tx
+    .select({ id: examQuestions.questionId })
+    .from(examQuestions)
+    .innerJoin(examSections, eq(examSections.id, examQuestions.sectionId))
+    .where(eq(examQuestions.examId, examId))
+    .orderBy(asc(examSections.position), asc(examQuestions.position));
+  const wanted = sections.flatMap((section) => section.questions.map((each) => each.questionId));
+  return wanted.length === present.length && present.every(({ id }, index) => id === wanted[index]);
+}
+
 /**
- * Creates an exam when there is no `id`. A published exam has to stay complete. Attempts that have
+ * Creates an exam when there is no `id`. A published exam has to stay complete, and an official one
+ * keeps its questions. Attempts that have
  * started keep what they started with; new ones get the changes.
  */
 export function saveExam(
@@ -242,6 +260,7 @@ export function saveExam(
     } else {
       const exam = await lockExam(tx, claims, id);
       if (!exam || exam.status === "archived") return "notFound";
+      if (exam.isOfficial && !(await keepsQuestions(tx, id, input))) return "official";
       if (exam.status === "published") {
         const problems = findExamProblems({ ...input.details, sections: input.sections });
         if (problems.length > 0) return problems;
@@ -265,10 +284,12 @@ export async function lockExam(tx: UserTransaction, claims: UserClaims, id: stri
 }
 
 /**
- * Puts a question behind the first of `after` that is in the exam, or else at the beginning. Leaves an
- * exam alone that is no draft any more, or is full: its owner may have finished it without the question.
+ * Puts a question of the exam's document behind the first of `after` that is in the exam, or else at
+ * the beginning. Leaves an exam alone that is no draft any more, or is full: its owner may have finished
+ * it without the question. An official paper is not complete without it, so it takes it also when
+ * published.
  */
-export async function addToDraftExam(
+export async function addImportedQuestion(
   tx: UserTransaction,
   claims: UserClaims,
   examId: string,
@@ -276,7 +297,8 @@ export async function addToDraftExam(
   after: string[],
 ): Promise<void> {
   const exam = await lockExam(tx, claims, examId);
-  if (exam?.status !== "draft") return;
+  if (!exam || exam.status === "archived") return;
+  if (exam.status === "published" && !exam.isOfficial) return;
   const present = await tx
     .select({
       sectionId: examQuestions.sectionId,
@@ -335,6 +357,23 @@ export function publishExam(db: Database, claims: UserClaims, id: string): Promi
     await tx.update(exams).set({ status: "published" }).where(eq(exams.id, id));
     return { id };
   });
+}
+
+/** Marks an exam as a copy of an official paper, which locks its questions, or takes the mark away. */
+export async function setExamOfficial(
+  db: Database,
+  claims: UserClaims,
+  id: string,
+  isOfficial: boolean,
+): Promise<boolean> {
+  const changed = await withUserContext(db, claims, (tx) =>
+    tx
+      .update(exams)
+      .set({ isOfficial })
+      .where(and(eq(exams.id, id), eq(exams.createdBy, claims.sub)))
+      .returning({ id: exams.id }),
+  );
+  return changed.length > 0;
 }
 
 /** An archived exam cannot be started any more. Restoring one makes it a draft, to be checked again. */
