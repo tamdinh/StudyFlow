@@ -1,4 +1,7 @@
-"""`python -m document_worker`: waits for documents. With `--once`, stops when none is left."""
+"""
+`python -m document_worker`: waits for documents, and makes the backups that are asked for or due. With
+`--once`, stops when nothing is left.
+"""
 
 import logging
 import signal
@@ -7,6 +10,7 @@ import time
 
 import psycopg
 
+from . import backup
 from .jobs import claim, connect, fail, read_ai_choice
 from .pipeline import process
 from .providers import create_model
@@ -30,19 +34,24 @@ def main() -> None:
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     is_once = "--once" in sys.argv[1:]
     settings = read_settings()
-    if settings.storage is None:
+    storage = Storage(settings.storage) if settings.storage else None
+    if storage is None:
         log.warning("File storage is not set up, so there are no documents to read")
-        if not is_once:
-            # Exiting would make Docker start it again and again.
-            signal.pause()
-        return
-    storage = Storage(settings.storage)
-    log.info("Ready. Unless the admin page says otherwise, finding questions %s", _describe(settings.ai))
+    else:
+        log.info(
+            "Ready. Unless the admin page says otherwise, finding questions %s", _describe(settings.ai)
+        )
 
     while True:
         try:
             with connect(settings.database_url) as connection:
                 while True:
+                    backup.run_due(connection, settings.storage)
+                    if storage is None:
+                        if is_once:
+                            return
+                        time.sleep(POLL_SECONDS)
+                        continue
                     # Read anew each time, so that a change on the admin page needs no restart, and
                     # before a document is taken, in case the database is not migrated yet.
                     choice = read_ai_choice(connection)

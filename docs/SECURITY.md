@@ -27,6 +27,13 @@ allows it.
   browser again. Only the server and the worker read it. A stored key is not sent to a new address: changing
   the address of a compatible service asks for the key again. That address is not restricted, so the
   administrator can name a server inside the network. Changes are written to the audit log, without the key.
+- **Backups.** Encrypted with the administrator's password (OpenPGP, AES-256) before they leave the server.
+  The password, the storage key and Google's client secret and token are in Supabase Vault and are never
+  sent to a browser again. In Google Drive the app can reach only the files that it made (`drive.file`).
+  Whoever has the app's server or admin account can also delete the backups, which versioning or object
+  lock at an S3 provider guards against. An administrator can send a copy of all data to a destination of
+  their own, so that account needs a strong password. Deleted accounts stay in old backups until those are
+  removed (`docs/BACKUPS.md`).
 - **Questions and answer keys.** Only the person who wrote a question can read or change it, in the
   database too. Tests cover other parents and students, and references to other people's
   subjects, curricula and pictures.
@@ -107,5 +114,6 @@ allows it.
 | Rate limits on uploading pictures                                                                                        | Before many people use it                 |
 | A limit on the cost of AI for all users together. Registration is open, and each account may import 20 documents a day   | Set a budget at the provider with the key |
 | A virus scan of imported documents. Only their owner can download them                                                   | When documents are shared                 |
+| A restore into a hosted project, and alerts when a backup fails                                                          | Before real student data                  |
+| The administrator's password asked again before the place or password of backups changes                                 | Before real student data                  |
 | Content-Security-Policy                                                                                                  | Before launch; needs the editors first    |
-| Database backups and a restore test                                                                                      | Before real student data                  |

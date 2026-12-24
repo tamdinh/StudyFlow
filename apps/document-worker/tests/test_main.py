@@ -13,12 +13,13 @@ SETTINGS = Settings("postgresql://unused", StorageSettings("http://unused", "b",
 def claims(monkeypatch: pytest.MonkeyPatch):
     """Runs the worker's loop with these answers to `claim`, one after the other."""
     monkeypatch.setattr(worker, "read_settings", lambda: SETTINGS)
-    monkeypatch.setattr(worker, "Storage", lambda settings: None)
+    monkeypatch.setattr(worker, "Storage", lambda settings: object())
     monkeypatch.setattr(worker, "connect", lambda url: contextlib.nullcontext())
     monkeypatch.setattr(worker.time, "sleep", lambda seconds: None)
     monkeypatch.setattr(worker.signal, "signal", lambda *_: None)
     monkeypatch.setattr(worker.sys, "argv", ["document_worker"])
     monkeypatch.setattr(worker, "read_ai_choice", lambda connection: None)
+    monkeypatch.setattr(worker.backup, "run_due", lambda *_: None)
 
     def answer(*answers: BaseException) -> list[BaseException]:
         left = list(answers)

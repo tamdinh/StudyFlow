@@ -30,7 +30,8 @@
   // Stands in for Cloudflare R2, which speaks the same S3 protocol. Hosted environments use R2.
   "storage": {
     "enabled": true,
-    "buckets": { "studyflow": { "public": false } },
+    // "backups" stands in for the destination that the admin page asks for.
+    "buckets": { "studyflow": { "public": false }, "backups": { "public": false } },
   },
   // Not used by the MVP so far.
   "realtime": { "enabled": false },

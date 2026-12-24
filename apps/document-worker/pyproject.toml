@@ -15,7 +15,7 @@ select = ["E", "F", "I", "B", "UP", "S", "RUF"]
 ignore = ["RUF001", "RUF002", "RUF003", "S603", "S607"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["E501", "S101", "S106"]
+"tests/*" = ["E501", "S101", "S105", "S106"]
 # The only text put into a statement is a constant.
 "src/document_worker/jobs.py" = ["S608"]
 

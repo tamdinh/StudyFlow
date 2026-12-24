@@ -10,6 +10,7 @@ export function AdminNav() {
   const pages = [
     { href: "/admin", label: admin.users },
     { href: "/admin/ai", label: admin.ai.title },
+    { href: "/admin/backup", label: admin.backup.title },
   ];
   return (
     <nav aria-label={admin.sections} className="flex flex-wrap gap-6 border-b border-line">
