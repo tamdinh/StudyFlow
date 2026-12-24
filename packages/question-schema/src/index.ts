@@ -9,3 +9,4 @@ export * from "./problems.ts";
 export * from "./question.ts";
 export * from "./rich-text.ts";
 export * from "./text.ts";
+export * from "./to-text.ts";

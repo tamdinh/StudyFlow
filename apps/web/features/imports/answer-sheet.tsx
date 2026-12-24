@@ -10,6 +10,7 @@ import {
   sameAnswers,
   withAnswers,
   blankIds,
+  richTextFromImport,
   type SimpleContent,
 } from "@studyflow/question-schema";
 import Link from "next/link";
@@ -17,20 +18,24 @@ import { useEffect, useRef, useState, useTransition, type KeyboardEvent } from "
 import { ConfirmAction } from "@/components/confirm-action";
 import { Excerpt } from "@/components/question/excerpt";
 import { QuestionView } from "@/components/question/question-view";
+import { RichContent } from "@/components/question/rich-content";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { parseAnswerText } from "@/lib/answer-text";
+import { canSuggest } from "@/lib/answer-suggestions";
 import { getMessages } from "@/lib/i18n";
 import type { AnswerChange } from "@/lib/import-schemas";
 import { cn } from "@/lib/utils";
 import type { AnswerFile, SheetRow } from "@/services/imports/answers";
+import type { Suggestions } from "@/services/imports/suggestions";
 import { approveFoundQuestionsAction, saveAnswersAction } from "./actions";
 import { AnswerFileBox } from "./answer-file";
 import { DocumentWorkspace } from "./document-workspace";
 import { matchByNumber } from "./match-answers";
 import type { SourcePageData } from "./source-page";
+import { SuggestionBox } from "./suggestion-box";
 
 /** What the file of answers says about one line. `answers` is null when it does not fit. */
 type Suggestion = {
@@ -40,11 +45,15 @@ type Suggestion = {
   checked: boolean;
 };
 
+/** What a language model suggests for one line. `answers` is null when it does not fit. */
+type Hint = { answers: string[] | null; written: string; reason: string; sure: boolean };
+
 type AnswerSheetProps = {
   importId: string;
   pages: SourcePageData[];
   rows: SheetRow[];
   file: AnswerFile | null;
+  suggestions: Suggestions;
   /** False when the server has nowhere to store files. */
   canUpload: boolean;
 };
@@ -53,11 +62,14 @@ const hasText = (answers: string[]) => answers.some((answer) => answer.trim() !=
 const isTypedInTheEditor = ({ type }: SimpleContent) => type === "matching" || type === "ordering";
 
 /** Every question of a document on one side with its answer, and the document on the other. */
-export function AnswerSheet({ importId, pages, rows, file, canUpload }: AnswerSheetProps) {
+export function AnswerSheet(props: AnswerSheetProps) {
+  const { importId, pages, rows, file, suggestions, canUpload } = props;
   const text = getMessages().imports.sheet;
   const form = getMessages().form;
   /** What the owner typed or chose and has not saved. */
   const [edits, setEdits] = useState<Record<string, string[]>>({});
+  /** The lines whose answer was taken over from the language model. */
+  const [fromModel, setFromModel] = useState<string[]>([]);
   const [refused, setRefused] = useState<string[]>([]);
   const [notice, setNotice] = useState<string>();
   const [error, setError] = useState<string>();
@@ -84,6 +96,13 @@ export function AnswerSheet({ importId, pages, rows, file, canUpload }: AnswerSh
     const answers = edits[row.key] ?? filled ?? saved;
     const given = hasText(answers) ? answers : [];
     const next = withAnswers(row.body, given);
+    const suggested = suggestions.byKey[row.key];
+    const hint: Hint | undefined = suggested && {
+      answers: readAnswer(row.body.content, suggested.answer),
+      written: suggested.answer,
+      reason: suggested.reason,
+      sure: suggested.sure,
+    };
     return {
       row,
       saved,
@@ -91,6 +110,8 @@ export function AnswerSheet({ importId, pages, rows, file, canUpload }: AnswerSh
       answers,
       isChanged: !row.isLocked && !sameAnswers(given, saved),
       isFromFile: !!suggestion?.answers && sameAnswers(given, suggestion.answers),
+      hint,
+      matchesHint: !!hint?.answers && sameAnswers(given, hint.answers),
       /** Null for answers that the question cannot have, such as one gap of two filled in. */
       next,
       isAnswered: isTypedInTheEditor(row.body.content)
@@ -102,9 +123,11 @@ export function AnswerSheet({ importId, pages, rows, file, canUpload }: AnswerSh
   const changed = lines.filter(({ isChanged }) => isChanged);
   const done = lines.filter(({ isAnswered }) => isAnswered).length;
 
+  const wanted = lines.filter(({ row }) => canSuggest(row));
+
   // A question can be approved when every line of it has what it needs.
   const pendingLines = lines.filter(({ row }) => row.status === "pending");
-  const ready = [...new Set(pendingLines.map(({ row }) => row.foundId))].filter((foundId) =>
+  const whole = [...new Set(pendingLines.map(({ row }) => row.foundId))].filter((foundId) =>
     pendingLines
       .filter(({ row }) => row.foundId === foundId)
       .every(
@@ -114,6 +137,11 @@ export function AnswerSheet({ importId, pages, rows, file, canUpload }: AnswerSh
           (isAnswered || row.body.content.type === "essay"),
       ),
   );
+  // Those with a warning are approved one by one, on the page where they are checked.
+  const ready = whole.filter(
+    (foundId) => !pendingLines.some(({ row }) => row.foundId === foundId && row.isUnsure),
+  );
+  const unsure = whole.length - ready.length;
   const doubtful = pendingLines.filter(
     ({ row }) => row.isDoubtful && ready.includes(row.foundId),
   ).length;
@@ -126,7 +154,11 @@ export function AnswerSheet({ importId, pages, rows, file, canUpload }: AnswerSh
     return () => window.removeEventListener("beforeunload", warn);
   }, [isDirty]);
 
-  const set = (key: string, answers: string[]) => {
+  const set = (key: string, answers: string[], isFromModel = false) => {
+    setFromModel((current) => [
+      ...current.filter((other) => other !== key),
+      ...(isFromModel ? [key] : []),
+    ]);
     setEdits((current) => ({ ...current, [key]: answers }));
     setRefused((current) => current.filter((other) => other !== key));
     setNotice(undefined);
@@ -167,6 +199,7 @@ export function AnswerSheet({ importId, pages, rows, file, canUpload }: AnswerSh
       failed.push(...unknown);
     }
     setEdits((current) => ({ ...current, ...filled }));
+    setFromModel((current) => current.filter((key) => !(key in filled)));
     setRefused([]);
     setNotice(
       [
@@ -182,12 +215,17 @@ export function AnswerSheet({ importId, pages, rows, file, canUpload }: AnswerSh
   const save = async () => {
     setError(undefined);
     if (changed.length === 0) return true;
-    const changes: AnswerChange[] = changed.map(({ row, answers, suggestion, isFromFile }) => ({
-      foundId: row.foundId,
-      part: row.part,
-      answers: hasText(answers) ? answers.map((answer) => answer.trim()) : [],
-      explanation: isFromFile ? (suggestion?.explanation ?? undefined) : undefined,
-    }));
+    const changes: AnswerChange[] = changed.map((line) => {
+      const { row, answers, suggestion, isFromFile, hint, matchesHint } = line;
+      const isTaken = matchesHint && fromModel.includes(row.key);
+      const fromFileExplanation = isFromFile ? (suggestion?.explanation ?? undefined) : undefined;
+      return {
+        foundId: row.foundId,
+        part: row.part,
+        answers: hasText(answers) ? answers.map((answer) => answer.trim()) : [],
+        explanation: fromFileExplanation ?? (isTaken ? hint?.reason || undefined : undefined),
+      };
+    });
     const result = await saveAnswersAction(importId, changes).catch(
       () => ({ ok: false, error: form.requestFailed }) as const,
     );
@@ -235,6 +273,12 @@ export function AnswerSheet({ importId, pages, rows, file, canUpload }: AnswerSh
           unmatched={unmatched}
         />
       )}
+      <SuggestionBox
+        importId={importId}
+        run={suggestions.run}
+        wanted={wanted.length}
+        found={wanted.filter(({ row }) => suggestions.byKey[row.key]).length}
+      />
       <PasteAnswers onFill={fill} />
       {lines.some(({ isChanged, isFromFile }) => isChanged && isFromFile) && (
         <Alert variant="warning">{text.check}</Alert>
@@ -248,14 +292,17 @@ export function AnswerSheet({ importId, pages, rows, file, canUpload }: AnswerSh
             {...line}
             isSelected={line.row.key === selected}
             isRefused={refused.includes(line.row.key)}
+            isTaken={line.matchesHint && line.isChanged && fromModel.includes(line.row.key)}
             onSelect={() => select(line.row.key)}
             onChange={(answers) => set(line.row.key, answers)}
+            onUseHint={() => set(line.row.key, line.hint!.answers!, true)}
             onDone={() => focusAfter(line.row.key)}
           />
         ))}
       </ol>
       {/* Above the bar that a phone has at the bottom. */}
       <div className="sticky bottom-0 z-10 flex flex-col gap-2 rounded-lg border-2 border-primary bg-card p-3 max-md:bottom-22">
+        {unsure > 0 && <p className="text-sm text-muted-foreground">{text.unsureLeft(unsure)}</p>}
         {notice && <Alert>{notice}</Alert>}
         {error && <Alert variant="error">{error}</Alert>}
         <div className="flex flex-wrap items-center gap-3">
@@ -329,8 +376,13 @@ type LineProps = {
   isAnswered: boolean;
   isSelected: boolean;
   isRefused: boolean;
+  hint: Hint | undefined;
+  matchesHint: boolean;
+  /** Taken over from the hint, and not saved yet. */
+  isTaken: boolean;
   onSelect: () => void;
   onChange: (answers: string[]) => void;
+  onUseHint: () => void;
   /** The answer is complete: on to the next line. */
   onDone: () => void;
 };
@@ -338,6 +390,7 @@ type LineProps = {
 function Line(props: LineProps) {
   const { row, saved, suggestion, answers, isChanged, isFromFile, isAnswered } = props;
   const { isSelected, isRefused, onSelect, onChange, onDone, importId } = props;
+  const { hint, matchesHint, isTaken, onUseHint } = props;
   const { imports, questions } = getMessages();
   const text = imports.sheet;
   const { content } = row.body;
@@ -393,7 +446,7 @@ function Line(props: LineProps) {
       className={cn(
         "flex flex-col gap-3 rounded-lg border-2 bg-card p-3",
         isSelected && "border-primary",
-        isSuggested && "border-warning bg-warning/30",
+        (isSuggested || isTaken) && "border-warning bg-warning/30",
         isRefused && "border-destructive",
       )}
     >
@@ -463,7 +516,10 @@ function Line(props: LineProps) {
         {isWritten && first && <span>{isNumber ? text.auto : text.byHand}</span>}
         {content.type === "essay" && <span>{text.byHand}</span>}
         {isSuggested && <span className="font-semibold">{text.fromFile}</span>}
-        {isChanged && !isSuggested && <span className="font-semibold">{text.changed}</span>}
+        {isTaken && !isSuggested && <span className="font-semibold">{text.ai.chosen}</span>}
+        {isChanged && !isSuggested && !isTaken && (
+          <span className="font-semibold">{text.changed}</span>
+        )}
         {isSuggested && !suggestion!.checked && <span>{text.unchecked}</span>}
         {suggestion && !isFromFile && !row.isLocked && (
           <span className="flex flex-wrap items-center gap-2">
@@ -484,7 +540,74 @@ function Line(props: LineProps) {
           </span>
         )}
       </div>
+      {hint && !row.isLocked && (
+        <AiHint
+          label={row.label}
+          content={content}
+          hint={hint}
+          isSame={matchesHint}
+          isSaved={matchesHint && !isChanged}
+          onUse={onUseHint}
+        />
+      )}
     </li>
+  );
+}
+
+type AiHintProps = {
+  label: string;
+  content: SimpleContent;
+  hint: Hint;
+  /** The line has the suggested answer, saved or not. */
+  isSame: boolean;
+  isSaved: boolean;
+  onUse: () => void;
+};
+
+/** What a language model suggests, with its reasons. It is no answer until the owner takes it. */
+function AiHint({ label, content, hint, isSame, isSaved, onUse }: AiHintProps) {
+  const { imports, questions } = getMessages();
+  const text = imports.sheet.ai;
+  const shown =
+    content.type === "true_false" && hint.answers
+      ? hint.answers.map((value) => questions[value as "true" | "false"]).join()
+      : (hint.answers?.join(content.type === "fill_blank" ? "; " : ", ") ?? hint.written);
+  const reason = hint.reason && (
+    <RichContent doc={richTextFromImport(hint.reason)} className="wrap-anywhere" />
+  );
+
+  // Saved already: only worth a line, until someone wants to read why.
+  if (isSaved) {
+    return (
+      <details className="text-sm">
+        <summary className="cursor-pointer font-semibold text-muted-foreground">
+          {text.agrees(shown)}
+        </summary>
+        <div className="pt-1">{reason}</div>
+      </details>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-dashed border-primary bg-background p-3 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-bold wrap-anywhere">{text.suggests(shown)}</span>
+        {!hint.sure && <span className="font-semibold text-pen">{text.unsure}</span>}
+        {hint.answers && !isSame && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="ml-auto"
+            aria-label={text.useFor(label)}
+            onClick={onUse}
+          >
+            {text.use}
+          </Button>
+        )}
+      </div>
+      {reason}
+      {!hint.answers && <span className="text-muted-foreground">{text.unusable}</span>}
+      {isSame && hint.reason && <span className="text-muted-foreground">{text.explains}</span>}
+    </div>
   );
 }
 

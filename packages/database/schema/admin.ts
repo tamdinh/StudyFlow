@@ -34,6 +34,12 @@ export const appSettings = pgTable(
      * has not chosen, and the worker follows its own environment variables.
      */
     aiProvider: text("ai_provider"),
+    /**
+     * Which provider and model suggest answers. Null, both: the one that reads documents does. Its key
+     * and address are those of its row in `ai_providers`.
+     */
+    solverProvider: text("solver_provider"),
+    solverModel: text("solver_model"),
     ...timestamps(),
   },
   (table) => [
@@ -42,6 +48,11 @@ export const appSettings = pgTable(
     check(
       "app_settings_ai_provider_check",
       sql`${table.aiProvider} = 'none' or ${table.aiProvider} in (${providers})`,
+    ),
+    check("app_settings_solver_provider_check", sql`${table.solverProvider} in (${providers})`),
+    check(
+      "app_settings_solver_check",
+      sql`(${table.solverProvider} is null) = (${table.solverModel} is null)`,
     ),
   ],
 ).enableRLS();

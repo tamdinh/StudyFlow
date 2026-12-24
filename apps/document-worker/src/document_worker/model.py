@@ -64,6 +64,31 @@ class FoundAnswer(BaseModel):
     """False when it was read from a picture and the line it comes from was not found again."""
 
 
+class AskedQuestion(BaseModel):
+    """A question without an answer, as the web application wrote it out. Same as in its schema."""
+
+    key: str
+    number: str
+    page: int
+    type: str
+    passage: str | None = None
+    prompt: str
+    options: list[str] = Field(default_factory=list)
+    unit: str = ""
+
+    def all_texts(self) -> list[str]:
+        return [self.passage or "", self.prompt, *self.options]
+
+
+class SuggestedAnswer(BaseModel):
+    """What a language model suggests. `SuggestedAnswer` in the database's schema is the same."""
+
+    key: str
+    answer: str
+    reason: str
+    sure: bool
+
+
 Align = Literal["left", "center", "right"]
 
 

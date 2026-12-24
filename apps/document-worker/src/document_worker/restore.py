@@ -58,7 +58,9 @@ def restore_rows(connection: Connection, folder: Path, manifest: dict[str, Any])
                     copy.write(block)
         # Their keys stayed in the old project's Vault. They are entered again on the admin page.
         connection.execute("update ai_providers set secret_id = null, key_hint = null")
-        connection.execute("update app_settings set ai_provider = null")
+        connection.execute(
+            "update app_settings set ai_provider = null, solver_provider = null, solver_model = null"
+        )
 
 
 class Source(Protocol):

@@ -14,11 +14,11 @@ const root = join(import.meta.dirname, "../../..");
  * Reads all documents and makes all backups that are waiting, without AI. The worker itself is tested
  * in Python.
  */
-export async function runWorker() {
+export async function runWorker(ai: Record<string, string> = {}) {
   if (existsSync(join(root, ".env"))) process.loadEnvFile(join(root, ".env"));
   await promisify(execFile)(process.env.PYTHON ?? "python3", ["-m", "document_worker", "--once"], {
     cwd: join(root, "apps/document-worker/src"),
-    env: { ...process.env, AI_PROVIDER: "", OPENAI_API_KEY: "" },
+    env: { ...process.env, AI_PROVIDER: "", OPENAI_API_KEY: "", ...ai },
   });
 }
 

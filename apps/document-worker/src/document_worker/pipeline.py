@@ -17,16 +17,22 @@ from .jobs import (
     Job,
     Result,
     StoredFile,
+    SuggestionJob,
     fail,
     fail_answers,
+    fail_suggestions,
     finish,
     finish_answers,
+    finish_suggestions,
+    page_image_keys,
+    picture_files,
     record_ai_error,
     release,
     release_answers,
+    release_suggestions,
 )
-from .model import Document, ExtractedExam, FoundAnswer, FoundQuestion
-from .providers import LanguageModel, describe_failure
+from .model import AskedQuestion, Document, ExtractedExam, FoundAnswer, FoundQuestion, SuggestedAnswer
+from .providers import LanguageModel, Picture, describe_failure
 from .reading.pdf import MAX_PAGES
 from .reading.tables import with_alignment
 from .sandbox import read_document
@@ -145,7 +151,7 @@ def _report(
         "Import %s: the AI failed (%s), %s: %s",
         job_id,
         code,
-        "reading by rules instead" if used_rules else "and rules cannot read the document",
+        "reading by rules instead" if used_rules else "and rules cannot do it instead",
         detail,
         exc_info=error if code == "unexpected" else None,
     )
@@ -268,6 +274,99 @@ def process_answers(
         fail_answers(connection, job, "unavailable")
     else:
         release_answers(connection, job, counts=True)
+    return False
+
+
+QUESTIONS_AT_ONCE = 15
+"""Few enough that the model works each of them out, with the pages of only these."""
+_PICTURE = re.compile(r"!\[[^\]]*\]\(([0-9a-f-]{36})\)")
+
+
+def _ask_about(
+    connection: Connection,
+    storage: Storage,
+    model: LanguageModel,
+    job: SuggestionJob,
+    batch: list[AskedQuestion],
+    page_keys: dict[int, str],
+    folder: Path,
+) -> list[SuggestedAnswer]:
+    """Downloads what the model has to see of these questions, and asks it."""
+
+    def download(key: str) -> bytes:
+        path = folder / str(uuid.uuid4())
+        storage.download(key, path)
+        return path.read_bytes()
+
+    numbers = {question.page for question in batch}
+    pages = {number: Picture(download(key)) for number, key in page_keys.items() if number in numbers}
+    ids: set[uuid.UUID] = set()
+    for question in batch:
+        for text in question.all_texts():
+            for match in _PICTURE.finditer(text):
+                try:
+                    ids.add(uuid.UUID(match[1]))
+                except ValueError:
+                    continue
+    pictures = {
+        asset_id: Picture(download(key), "image/png" if mime == "image/png" else "image/jpeg")
+        for asset_id, (key, mime) in picture_files(connection, job, sorted(ids)).items()
+    }
+    return ai.suggest_answers(model, batch, pages, pictures)
+
+
+def process_suggestions(
+    connection: Connection,
+    storage: Storage,
+    model: LanguageModel | None,
+    job: SuggestionJob,
+) -> bool:
+    """Asks the model about questions without an answer. False when a service did not answer."""
+    log.info("Suggestions %s: %s questions, attempt %s", job.id, len(job.questions), job.attempts)
+    try:
+        if model is None:
+            # Rules find what a document says. They cannot solve anything.
+            raise ImportFailure("noAi")
+        # Those of one page together, so that fewer pictures are sent twice.
+        questions = sorted(job.asked(), key=lambda question: question.page)
+        page_keys = page_image_keys(connection, job)
+        found: list[SuggestedAnswer] = []
+        with tempfile.TemporaryDirectory() as directory:
+            for start in range(0, len(questions), QUESTIONS_AT_ONCE):
+                batch = questions[start : start + QUESTIONS_AT_ONCE]
+                try:
+                    found += _ask_about(connection, storage, model, job, batch, page_keys, Path(directory))
+                except (ImportFailure, TemporaryFailure) as failure:
+                    # What the model has answered before is kept, rather than paid for twice.
+                    is_last = isinstance(failure, ImportFailure) or job.attempts >= MAX_ATTEMPTS
+                    if not (found and is_last):
+                        raise
+                    _report(connection, model, job.id, failure, used_rules=False)
+                    break
+        if not found:
+            raise ImportFailure("noAnswers")
+        finish_suggestions(connection, job, model.name, found)
+        log.info("Suggestions %s: %s found", job.id, len(found))
+        return True
+    except ImportFailure as failure:
+        log.warning("Suggestions %s failed: %s", job.id, failure.code)
+        if model is not None and failure.code != "noAnswers":
+            _report(connection, model, job.id, failure, used_rules=False)
+        fail_suggestions(connection, job, failure.code)
+        return True
+    except (KeyboardInterrupt, SystemExit):
+        release_suggestions(connection, job, counts=False)
+        raise
+    except TemporaryFailure as error:
+        log.warning("Suggestions %s: no answer from a service: %s", job.id, error.__cause__)
+        if model is not None and job.attempts >= MAX_ATTEMPTS:
+            _report(connection, model, job.id, error, used_rules=False)
+    except Exception:
+        log.exception("Suggestions %s: unexpected error", job.id)
+    if job.attempts >= MAX_ATTEMPTS:
+        fail_suggestions(connection, job, "unavailable")
+    else:
+        release_suggestions(connection, job, counts=True)
     return False
 
 

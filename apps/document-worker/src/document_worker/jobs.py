@@ -15,7 +15,16 @@ from psycopg.types.json import Jsonb
 
 from .errors import FailureCode
 from .exam import subject_name
-from .model import ExtractedExam, FileType, FoundAnswer, FoundQuestion, Method, Page
+from .model import (
+    AskedQuestion,
+    ExtractedExam,
+    FileType,
+    FoundAnswer,
+    FoundQuestion,
+    Method,
+    Page,
+    SuggestedAnswer,
+)
 from .settings import AiChoice
 from .words import paragraphs
 
@@ -85,6 +94,21 @@ def read_ai_choice(connection: Connection) -> AiChoice | None:
             left join ai_providers p on p.provider = s.ai_provider
             left join vault.decrypted_secrets k on k.id = p.secret_id
             where s.ai_provider is not null
+            """
+        ).fetchone()
+
+
+def read_solver_choice(connection: Connection) -> AiChoice | None:
+    """The model that suggests answers, or None while the one that reads documents does."""
+    with connection.cursor(row_factory=class_row(AiChoice)) as cursor:
+        return cursor.execute(
+            """
+            select s.solver_provider as provider, s.solver_model as model, p.base_url,
+              k.decrypted_secret as api_key, coalesce(p.allow_training, true) as allow_training
+            from app_settings s
+            left join ai_providers p on p.provider = s.solver_provider
+            left join vault.decrypted_secrets k on k.id = p.secret_id
+            where s.solver_provider is not null
             """
         ).fetchone()
 
@@ -360,4 +384,95 @@ def finish_answers(
         "update import_answer_files set status = 'ready', method = %s, answers = %s, finished_at = now()"
         f" where {_IS_OURS}",
         (method, Jsonb([each.model_dump() for each in answers]), job.id, job.attempts),
+    )
+
+
+@dataclass(frozen=True)
+class SuggestionJob:
+    """Questions without an answer, about which a language model is to be asked."""
+
+    id: uuid.UUID
+    import_id: uuid.UUID
+    owner_id: uuid.UUID
+    attempts: int
+    questions: list[dict[str, object]]
+    """As `AskedQuestion` reads them."""
+
+    def asked(self) -> list[AskedQuestion]:
+        return [AskedQuestion.model_validate(each) for each in self.questions]
+
+
+def claim_suggestions(connection: Connection) -> SuggestionJob | None:
+    """The oldest request for suggestions that is waiting, taken as `claim` takes a document."""
+    connection.execute(
+        """
+        update import_answer_suggestions
+        set status = 'failed', error_code = 'timeout', finished_at = now()
+        where status = 'processing' and started_at < now() - %s and attempts >= %s
+        """,
+        (STALE, MAX_ATTEMPTS),
+    )
+    with connection.cursor(row_factory=class_row(SuggestionJob)) as cursor:
+        return cursor.execute(
+            """
+            update import_answer_suggestions
+            set status = 'processing', attempts = attempts + 1, started_at = now()
+            where id = (
+              select id from import_answer_suggestions
+              where status = 'queued' or (status = 'processing' and started_at < now() - %s)
+              order by created_at limit 1 for update skip locked
+            )
+            returning id, import_id, owner_id, attempts, questions
+            """,
+            (STALE,),
+        ).fetchone()
+
+
+def page_image_keys(connection: Connection, job: SuggestionJob) -> dict[int, str]:
+    """Where the pictures of the document's pages are, by page number. A Word file has none."""
+    rows = connection.execute(
+        "select number, image_key from document_import_pages"
+        " where import_id = %s and owner_id = %s and image_key is not null",
+        (job.import_id, job.owner_id),
+    ).fetchall()
+    return {int(str(number)): str(key) for number, key in rows}
+
+
+def picture_files(
+    connection: Connection, job: SuggestionJob, ids: list[uuid.UUID]
+) -> dict[str, tuple[str, str]]:
+    """The key and type of each of the owner's pictures among `ids`. Nobody else's."""
+    rows = connection.execute(
+        "select id, storage_key, mime_type from question_assets where owner_id = %s and id = any(%s)",
+        (job.owner_id, ids),
+    ).fetchall()
+    return {str(asset_id): (str(key), str(mime)) for asset_id, key, mime in rows}
+
+
+def release_suggestions(connection: Connection, job: SuggestionJob, *, counts: bool) -> None:
+    connection.execute(
+        "update import_answer_suggestions"
+        " set status = 'queued', attempts = attempts - %s, started_at = null"
+        f" where {_IS_OURS}",
+        (0 if counts else 1, job.id, job.attempts),
+    )
+
+
+def fail_suggestions(connection: Connection, job: SuggestionJob, code: FailureCode) -> None:
+    connection.execute(
+        "update import_answer_suggestions set status = 'failed', error_code = %s, finished_at = now()"
+        f" where {_IS_OURS}",
+        (code, job.id, job.attempts),
+    )
+
+
+def finish_suggestions(
+    connection: Connection, job: SuggestionJob, model: str, suggestions: list[SuggestedAnswer]
+) -> None:
+    """Writes into this table only. No question and no answer key is touched: a person decides."""
+    connection.execute(
+        "update import_answer_suggestions"
+        " set status = 'ready', model = %s, suggestions = %s, finished_at = now()"
+        f" where {_IS_OURS}",
+        (model, Jsonb([each.model_dump() for each in suggestions]), job.id, job.attempts),
     )

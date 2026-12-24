@@ -201,6 +201,83 @@ export const importAnswerFiles = pgTable(
   ],
 );
 
+/** A question as a language model is asked to solve it, written as the web application has it now. */
+export type AskedQuestion = {
+  /** Its line on the answer sheet. */
+  key: string;
+  number: string;
+  /** Of the document, so that the model can see its figures. */
+  page: number;
+  type: string;
+  /** Of a question about a reading passage or a picture. */
+  passage: string | null;
+  prompt: string;
+  options: string[];
+  unit: string;
+};
+
+/** What the model suggests. `SuggestedAnswer` in the document worker is the same. */
+export type SuggestedAnswer = {
+  key: string;
+  /** In the notation of an extracted question. */
+  answer: string;
+  reason: string;
+  /** What the model says about itself. It can be sure and wrong. */
+  sure: boolean;
+};
+
+/**
+ * Answers that a language model suggests for questions without one, and the job of asking it. They are
+ * no answer of any question: they count only once the owner takes one over and saves it. The worker
+ * writes this table and no answer key. Users cannot insert or change rows themselves.
+ */
+export const importAnswerSuggestions = pgTable(
+  "import_answer_suggestions",
+  {
+    id: primaryId(),
+    importId: uuid("import_id").notNull(),
+    ownerId: uuid("owner_id").notNull(),
+    status: importStatus("status").notNull().default("queued"),
+    attempts: smallint("attempts").notNull().default(0),
+    startedAt: time("started_at"),
+    finishedAt: time("finished_at"),
+    errorCode: text("error_code"),
+    /** The language model that was asked. */
+    model: text("model"),
+    questions: jsonb("questions").$type<AskedQuestion[]>().notNull(),
+    suggestions: jsonb("suggestions").$type<SuggestedAnswer[]>(),
+    ...timestamps(),
+  },
+  (table) => [
+    index("import_answer_suggestions_import_id_created_at_index").on(
+      table.importId,
+      table.createdAt,
+    ),
+    index("import_answer_suggestions_open_index")
+      .on(table.createdAt)
+      .where(sql`${table.status} in ('queued', 'processing')`),
+    foreignKey({
+      name: "import_answer_suggestions_import_fk",
+      columns: [table.importId, table.ownerId],
+      foreignColumns: [documentImports.id, documentImports.ownerId],
+    }).onDelete("cascade"),
+    check(
+      "import_answer_suggestions_error_check",
+      sql`(${table.status} = 'failed') = (${table.errorCode} is not null)`,
+    ),
+    check(
+      "import_answer_suggestions_ready_check",
+      sql`${table.status} <> 'ready' or ${table.suggestions} is not null`,
+    ),
+    pgPolicy("import_answer_suggestions_select_own", {
+      for: "select",
+      to: authenticatedRole,
+      using: sql`${table.ownerId} = ${authUid}`,
+    }),
+    hiddenInStudentMode("import_answer_suggestions"),
+  ],
+);
+
 /** A part of a page, each value from 0 to 1. */
 export type PageRegion = { x: number; y: number; width: number; height: number };
 

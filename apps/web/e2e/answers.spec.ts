@@ -1,3 +1,4 @@
+import { createServer } from "node:http";
 import { expect, test, type Browser } from "@playwright/test";
 import { expectNoSidewaysScroll, register, runWorker } from "./helpers";
 
@@ -98,4 +99,121 @@ test("a parent adds the answers that an exam does not have", async ({ page, brow
   await expect(page.getByText("Đề chính thức", { exact: true })).toBeVisible();
   await expect(page.getByText(/^3 câu · /)).toBeVisible();
   await expect(page.getByRole("link", { name: "Đáp án", exact: true })).toBeVisible();
+});
+
+type Asked = { key: string; number: string };
+
+/**
+ * Answers as a language model with OpenAI's Chat Completions API would: B for 1, 12 for 2. Its worker
+ * also takes what other tests have queued, and refuses those, so that they are read by rules.
+ */
+async function fakeModel() {
+  const replies: Record<string, { answer: string; reason: string; sure: boolean }> = {
+    "1": { answer: "B", reason: "9 lớn hơn 5 và 3.", sure: true },
+    "2": { answer: "12", reason: "Ta có $6 + 6 = 12$.", sure: false },
+  };
+  const server = createServer((request, response) => {
+    let body = "";
+    request.on("data", (chunk) => (body += chunk));
+    request.on("end", () => {
+      const { messages } = JSON.parse(body) as {
+        messages: { content: { text?: string }[] | string }[];
+      };
+      const parts = messages[1]!.content as { text?: string }[];
+      const last = parts.at(-1)?.text;
+      if (!last?.startsWith("Questions to solve: ")) {
+        response.writeHead(400).end();
+        return;
+      }
+      const listed = last.replace("Questions to solve: ", "");
+      const answers = (JSON.parse(listed) as Asked[]).map(({ key, number }) => ({
+        key,
+        ...replies[number],
+      }));
+      response.setHeader("Content-Type", "application/json");
+      response.end(
+        JSON.stringify({
+          id: "chat-1",
+          object: "chat.completion",
+          created: 0,
+          model: "solver",
+          choices: [
+            {
+              index: 0,
+              finish_reason: "stop",
+              message: { role: "assistant", content: JSON.stringify({ answers }) },
+            },
+          ],
+        }),
+      );
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address() as { port: number };
+  return {
+    env: {
+      AI_PROVIDER: "compatible",
+      AI_BASE_URL: `http://127.0.0.1:${address.port}/v1`,
+      AI_API_KEY: "test",
+      AI_MODEL: "solver",
+    },
+    close: () => server.close(),
+  };
+}
+
+test("a parent takes over suggested answers one by one", async ({ page, browser }) => {
+  test.setTimeout(180_000);
+  await register(page, "Phụ huynh", "Chị Hoa");
+  await page.goto("/imports");
+  await page
+    .getByLabel("Tài liệu (PDF, DOCX hoặc ảnh chụp)")
+    .setInputFiles(
+      await pdfOf(browser, "de-nho-ai.pdf", [
+        "Câu 1. Số nào lớn nhất?",
+        "A. 3 &nbsp; B. 9 &nbsp; C. 5",
+        "Câu 2. Sáu cộng sáu bằng mấy?",
+      ]),
+    );
+  await page.getByRole("button", { name: "Tải lên và tìm câu hỏi" }).click();
+  await expect(page).toHaveURL(/\/imports\/[0-9a-f-]{36}$/);
+  await runWorker();
+  await expect(page.getByText("2 câu chưa có đáp án.")).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("link", { name: "Thêm đáp án" }).click();
+
+  const line = (number: number) =>
+    page.getByRole("listitem", { name: `Câu ${number}`, exact: true });
+  const model = await fakeModel();
+  try {
+    // The worker of a test that runs beside this one has no model, and may take the job first. It
+    // fails it, and the parent asks again.
+    const done = page.getByText("AI đã gợi ý 2/2 câu chưa có đáp án.");
+    await expect(async () => {
+      if (await done.isHidden()) {
+        // Disabled while another worker still has the job.
+        const ask = page.getByRole("button", { name: "Nhờ AI giải 2 câu chưa có đáp án" });
+        await ask.click({ timeout: 5000 });
+        await runWorker(model.env);
+      }
+      await expect(done).toBeVisible({ timeout: 10_000 });
+    }).toPass({ timeout: 100_000 });
+  } finally {
+    model.close();
+  }
+  // Shown beside each question, and not filled in by itself.
+  await expect(line(1).getByText("AI gợi ý: B")).toBeVisible();
+  await expect(line(2).getByText("AI chưa chắc")).toBeVisible();
+  await expect(line(2).getByRole("textbox")).toHaveValue("");
+  await expect(page.getByText("Đã có đáp án 0/2 câu")).toBeVisible();
+  await expectNoSidewaysScroll(page);
+
+  await page.getByRole("button", { name: "Chọn đáp án này cho câu 1" }).click();
+  await expect(line(1).getByText("Theo gợi ý của AI, chưa lưu")).toBeVisible();
+  await expect(page.getByText("1 câu chưa lưu")).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("suggestions.png"), fullPage: true });
+  await page.getByRole("button", { name: "Lưu đáp án" }).click();
+  await expect(page.getByText("Đã lưu 1 câu.")).toBeVisible();
+  await expect(line(1).getByText("AI cũng chọn: B")).toBeVisible();
+  // The other one is still only a suggestion.
+  await expect(line(2).getByText("Chưa có đáp án")).toBeVisible();
+  await expect(line(2).getByText("AI gợi ý: 12")).toBeVisible();
 });

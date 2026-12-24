@@ -11,8 +11,15 @@ import time
 import psycopg
 
 from . import backup
-from .jobs import claim, claim_answers, connect, read_ai_choice
-from .pipeline import process, process_answers
+from .jobs import (
+    claim,
+    claim_answers,
+    claim_suggestions,
+    connect,
+    read_ai_choice,
+    read_solver_choice,
+)
+from .pipeline import process, process_answers, process_suggestions
 from .providers import LanguageModel, UnusableModel, create_model
 from .settings import AiSettings, choose_ai, read_settings
 from .storage import Storage
@@ -55,13 +62,18 @@ def main() -> None:
                     # Read anew each time, so that a change on the admin page needs no restart, and
                     # before a document is taken, in case the database is not migrated yet.
                     choice = read_ai_choice(connection)
+                    solver = read_solver_choice(connection)
                     job = claim(connection)
                     answers = claim_answers(connection) if job is None else None
-                    if job is None and answers is None:
+                    wanted = claim_suggestions(connection) if job is None and answers is None else None
+                    if job is None and answers is None and wanted is None:
                         if is_once:
                             return
                         time.sleep(POLL_SECONDS)
                         continue
+                    # Answers may be suggested by another model than the one that reads.
+                    if wanted and solver:
+                        choice = solver
                     model: LanguageModel | None
                     try:
                         ai = choose_ai(choice, settings.ai)
@@ -73,9 +85,11 @@ def main() -> None:
                         model = UnusableModel(choice.provider, choice.model or "", str(problem))
                     if job:
                         answered = process(connection, storage, model, job)
-                    else:
-                        assert answers is not None  # noqa: S101
+                    elif answers:
                         answered = process_answers(connection, storage, model, answers)
+                    else:
+                        assert wanted is not None  # noqa: S101
+                        answered = process_suggestions(connection, storage, model, wanted)
                     if not answered and not is_once:
                         time.sleep(RETRY_SECONDS)
         except psycopg.OperationalError as error:

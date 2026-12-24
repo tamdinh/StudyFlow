@@ -9,6 +9,7 @@ import { getDatabase } from "@/lib/db";
 import { getMessages } from "@/lib/i18n";
 import { getStorage } from "@/services/files/storage";
 import { getAnswerSheet } from "@/services/imports/answers";
+import { getSuggestions } from "@/services/imports/suggestions";
 
 const { imports: text } = getMessages();
 
@@ -21,6 +22,7 @@ export default async function AnswerSheetPage({
   const document = await findImport(claims, (await params).importId);
   if (document.status !== "ready") redirect(`/imports/${document.id}`);
   const { rows, file } = await getAnswerSheet(getDatabase(), claims, document.id);
+  const suggestions = await getSuggestions(getDatabase(), claims, document.id, rows);
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
@@ -50,6 +52,7 @@ export default async function AnswerSheetPage({
         pages={document.pages}
         rows={rows}
         file={file}
+        suggestions={suggestions}
         canUpload={getStorage() !== null}
       />
     </>

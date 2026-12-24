@@ -24,6 +24,7 @@ import {
   setRejected,
 } from "@/services/imports";
 import { saveAnswers, type SaveAnswersResult } from "@/services/imports/answers";
+import { requestSuggestions } from "@/services/imports/suggestions";
 
 const idSchema = z.uuid();
 
@@ -130,4 +131,17 @@ export async function saveAnswersAction(
   const result = await saveAnswers(getDatabase(), claims, id.data, input.data);
   revalidatePath("/", "layout");
   return { ok: true, ...result };
+}
+
+/** Asks a language model about the questions that have no answer. */
+export async function requestSuggestionsAction(importId: string): Promise<ActionResult> {
+  const { claims } = await requireAdult();
+  const { form, imports } = getMessages();
+  const id = idSchema.safeParse(importId);
+  if (!id.success) return { ok: false, error: form.failed };
+  const result = await requestSuggestions(getDatabase(), claims, id.data);
+  revalidatePath("/", "layout");
+  return "error" in result
+    ? { ok: false, error: imports.sheet.ai.refusals[result.error] }
+    : { ok: true };
 }

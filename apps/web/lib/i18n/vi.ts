@@ -139,7 +139,17 @@ export const vi = {
     ai: {
       title: "AI đọc đề",
       intro:
-        "Chọn dịch vụ AI dùng để tìm câu hỏi trong tài liệu tải lên. Thay đổi có hiệu lực từ tài liệu tiếp theo.",
+        "Chọn dịch vụ AI dùng để tìm câu hỏi trong tài liệu tải lên. Thay đổi có hiệu lực từ tài liệu tiếp theo. Model giải toán chọn riêng ở bên dưới.",
+      solver: {
+        title: "Model giải toán (gợi ý đáp án)",
+        intro:
+          "Dùng khi phụ huynh bấm nhờ AI giải các câu chưa có đáp án. Nên chọn một model giỏi suy luận, có thể khác model đọc đề.",
+        provider: "Nhà cung cấp cho việc giải toán",
+        same: "Dùng chung với model đọc đề",
+        sameInUse: "Đang dùng chung với model đọc đề.",
+        modelHint: "Model cũng phải đọc được ảnh, để xem hình vẽ trong đề.",
+        save: "Lưu model giải toán",
+      },
       privacy:
         "Nội dung tài liệu được gửi đến nhà cung cấp bạn chọn, và bạn trả phí cho họ. Hãy đặt hạn mức chi tiêu hằng tháng ở đó. Khoá được mã hoá trong Supabase Vault và không hiển thị lại.",
       providers: {
@@ -202,7 +212,7 @@ export const vi = {
       errors: "Lỗi AI gần đây",
       noErrors: "Chưa ghi nhận lỗi nào.",
       usedRules: "Đã đọc bằng cách thông thường (OCR) thay thế.",
-      notRead: "Cách thông thường cũng không đọc được tài liệu.",
+      notRead: "Không có cách nào khác làm thay, nên việc này chưa xong.",
     },
     backup: {
       title: "Sao lưu",
@@ -1171,6 +1181,39 @@ export const vi = {
       unmatched: (numbers: string) => `Không khớp được câu ${numbers}. Hãy so với đề và tự điền.`,
       check: "Ô tô vàng là đáp án điền từ tệp, chưa lưu. Hãy xem lại rồi bấm Lưu.",
       openFile: "Mở tệp đáp án",
+      ai: {
+        title: "AI gợi ý đáp án",
+        intro:
+          "Cho đề không có đáp án. AI giải các câu còn trống và để gợi ý bên cạnh từng câu. Bạn xem lời giải, chọn từng câu rồi bấm Lưu thì máy mới chấm theo. AI có thể giải sai.",
+        ask: (count: number) => `Nhờ AI giải ${count} câu chưa có đáp án`,
+        askAgain: (count: number) => `Hỏi lại AI ${count} câu`,
+        asking: "AI đang giải. Bạn vẫn điền được các câu trong lúc chờ.",
+        askingLong:
+          "Đã chờ hơn hai phút. Có thể máy chủ đang bận, hoặc chương trình đọc tài liệu (document-worker) chưa chạy.",
+        done: (found: number, wanted: number) =>
+          `AI đã gợi ý ${found}/${wanted} câu chưa có đáp án.`,
+        refusals: {
+          notFound: "Không tìm thấy tài liệu này.",
+          nothing: "Không còn câu nào cần gợi ý.",
+          busy: "AI đang giải đề này rồi. Hãy đợi xong.",
+          tooMany: "Hôm nay bạn đã nhờ AI giải quá nhiều lần. Hãy thử lại vào ngày mai.",
+        },
+        failures: {
+          noAi: "Chưa chọn AI. Quản trị viên chọn nhà cung cấp AI ở trang quản trị.",
+          noAnswers: "AI không giải được câu nào. Hãy thử mô hình khác, hoặc tự điền.",
+          tooLong: "Câu trả lời của AI quá dài. Hãy thử mô hình khác.",
+          aiRefused: "Dịch vụ AI từ chối giải các câu này.",
+          timeout: "AI giải quá lâu. Hãy thử lại sau.",
+        },
+        suggests: (answer: string) => `AI gợi ý: ${answer}`,
+        agrees: (answer: string) => `AI cũng chọn: ${answer}`,
+        unsure: "AI chưa chắc",
+        unusable: "Gợi ý này không hợp với câu hỏi nên không điền được.",
+        use: "Chọn đáp án này",
+        useFor: (label: string) => `Chọn đáp án này cho câu ${label}`,
+        chosen: "Theo gợi ý của AI, chưa lưu",
+        explains: "Khi lưu, lời giải này đi kèm đáp án nếu câu chưa có lời giải.",
+      },
       paste: "Dán hoặc gõ cả bảng đáp án",
       pasteHint:
         "Ví dụ: 1A 2C 3B, mỗi dòng một câu như 1. 12, bảng chép từ Word hay Excel, hoặc chỉ các chữ cái ACBDA theo thứ tự câu trắc nghiệm.",
@@ -1212,6 +1255,8 @@ export const vi = {
         (doubtful > 0
           ? `Trong đó có ${doubtful} câu máy chưa chắc chắn, bạn nên so với đề gốc trước. `
           : "") + "Các câu này sẽ vào ngân hàng câu hỏi và vào đề nháp.",
+      unsureLeft: (count: number) =>
+        `${count} câu có cảnh báo nên không duyệt chung. Hãy so với đề gốc và duyệt từng câu ở trang kiểm tra.`,
     },
     document: "Đề gốc",
     documentHint: "Bấm vào câu để xem",
@@ -1261,6 +1306,8 @@ export const vi = {
       (doubtful > 0
         ? `Trong đó có ${doubtful} câu máy chưa chắc chắn, bạn nên so với tài liệu trước. `
         : "") + "Các câu này sẽ vào ngân hàng câu hỏi. Câu còn thiếu đáp án vẫn chờ bạn bổ sung.",
+    unsureLeft: (count: number) =>
+      `${count} câu có cảnh báo: hãy so với tài liệu rồi duyệt từng câu.`,
     edit: "Sửa",
     reject: "Từ chối",
     undoReject: "Xem xét lại",

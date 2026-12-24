@@ -50,7 +50,8 @@ person -> compares each with the document -> edits, rejects or approves -> quest
 ```
 
 - Answers that a document does not have are added on the import's answer sheet (`/imports/:id/answers`),
-  by hand, by pasting a list, or from a file that is added then. See [Answer sheet](#answer-sheet).
+  by hand, by pasting a list, from a file that is added then, or from a language model's suggestions.
+  See [Answer sheet](#answer-sheet).
 - The database is the queue. The worker asks for a waiting row every three seconds, and `skip locked` lets
   several workers share the work. A document gets three attempts, and its owner can ask again three times.
 - The worker cannot publish. It writes `extracted_questions`; only approving, in
@@ -97,6 +98,25 @@ A file of answers is a row in `import_answer_files`, a second queue of the worke
 the model or by rules, and writes there what the file states for each number. It writes nowhere else. The
 page matches those by number, fills the lines that are empty, and marks them; where a line has another
 answer already, it shows both. A list that someone pastes is read in the browser (`lib/answer-text.ts`).
+
+A language model can suggest the answers that are missing, when the owner asks
+(`services/imports/suggestions.ts`):
+
+- The web application writes the questions out as it has them then, with their corrections, into a row of
+  `import_answer_suggestions`, a third queue of the worker. The worker adds the pictures of their pages, asks
+  the model in groups of 15, and writes what it suggests into that row. It writes nowhere else.
+- A suggestion is never filled in by itself. The sheet shows it with the model's reasons beside its
+  question, the owner takes it over one at a time, and saves as if it had been typed. The reasons become the
+  explanation of a question that has none.
+- A suggestion is shown only while its question is worded as it was asked.
+- The administrator can give this work to another provider or model than the one that reads documents
+  (`app_settings.solver_provider` and `solver_model`, with the key of that provider). Without that choice the
+  reading model does it. Turning AI off turns off both.
+- There are no rules to fall back on. Without a model the request fails and says so. Matching, ordering and
+  essay questions are not asked about.
+
+One button approves several questions at once. It leaves out those with a warning, or whose text was read with
+low confidence (`isUnsure` in `lib/import-schemas.ts`): those are approved one by one.
 
 ## Decisions
 

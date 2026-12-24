@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AiProviderCard, AiStatus } from "@/features/admin/ai-settings";
+import { SolverSettings } from "@/features/admin/solver-settings";
 import { aiProblem } from "@/lib/ai-failures";
 import { aiProviderIds, type AiProviderId } from "@/lib/ai-providers";
 import { requireAdmin } from "@/lib/auth/current-user";
@@ -15,7 +16,7 @@ export const metadata: Metadata = { title: text.title };
 
 export default async function AdminAiPage() {
   await requireAdmin();
-  const [{ choice, providers }, errors] = await Promise.all([
+  const [{ choice, solver, providers }, errors] = await Promise.all([
     getAiSettings(getDatabase()),
     listAiErrors(getDatabase()),
   ]);
@@ -38,6 +39,12 @@ export default async function AdminAiPage() {
           />
         ))}
       </div>
+      <SolverSettings
+        // Read anew after a change, so that the form shows what is stored.
+        key={solver ? `${solver.provider} ${solver.model}` : ""}
+        solver={solver}
+        providers={providers}
+      />
       <section aria-labelledby="errors" className="flex flex-col gap-3">
         <h2 id="errors" className="text-lg font-bold">
           {text.errors}
