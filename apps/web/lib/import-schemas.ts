@@ -152,6 +152,8 @@ export type FoundQuestion = {
   questionId: string | null;
   input: QuestionInput;
   problems: Problem[];
+  /** How its question stands in the bank. Null before it is approved, or once it was deleted. */
+  bank: { hasDraft: boolean; isArchived: boolean } | null;
 };
 
 export const importPagePath = (importId: string, page: number) =>

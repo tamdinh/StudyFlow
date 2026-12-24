@@ -14,6 +14,9 @@ import {
   exams,
   extractedQuestions,
   questionAssets,
+  questions,
+  questionVersions,
+  type PageRegion,
 } from "@studyflow/database/schema";
 import {
   bodyFromExtracted,
@@ -21,6 +24,7 @@ import {
   extractedQuestionSchema,
   findProblems,
   imageIds,
+  questionBodySchema,
   type ExtractedExam,
   type Problem,
   type QuestionType,
@@ -255,6 +259,46 @@ function toFound(row: FoundRow, asType?: QuestionType): FoundQuestion {
     questionId: row.questionId,
     input,
     problems: findProblems(input.body),
+    bank: null,
+  };
+}
+
+/** The newest version of each of these questions of the bank. */
+export const readLatestVersions = (tx: UserTransaction, ids: string[]) =>
+  tx
+    .select({
+      id: questions.id,
+      status: questions.status,
+      latestVersion: questions.latestVersion,
+      publishedVersion: questions.publishedVersion,
+      score: questionVersions.score,
+      content: questionVersions.content,
+      answerKey: questionVersions.answerKey,
+    })
+    .from(questions)
+    .innerJoin(
+      questionVersions,
+      and(
+        eq(questionVersions.questionId, questions.id),
+        eq(questionVersions.version, questions.latestVersion),
+      ),
+    )
+    .where(inArray(questions.id, ids));
+
+type LatestVersion = Awaited<ReturnType<typeof readLatestVersions>>[number];
+
+/** An approved question may have been corrected since, so it is shown as the bank has it now. */
+function asInBank(found: FoundQuestion, stored: LatestVersion): FoundQuestion {
+  const body = questionBodySchema.parse({ content: stored.content, answerKey: stored.answerKey });
+  const { details } = found.input;
+  return {
+    ...found,
+    input: { details: { ...details, score: stored.score }, body },
+    problems: findProblems(body),
+    bank: {
+      hasDraft: stored.latestVersion !== stored.publishedVersion,
+      isArchived: stored.status === "archived",
+    },
   };
 }
 
@@ -275,6 +319,18 @@ export type Import = {
   questions: FoundQuestion[];
 };
 
+const readPages = (tx: UserTransaction, importId: string): Promise<ImportPage[]> =>
+  tx
+    .select({
+      number: documentImportPages.number,
+      text: documentImportPages.text,
+      isScanned: documentImportPages.isScanned,
+      hasImage: sql<boolean>`${documentImportPages.imageKey} is not null`,
+    })
+    .from(documentImportPages)
+    .where(eq(documentImportPages.importId, importId))
+    .orderBy(asc(documentImportPages.number));
+
 /** Null when there is no such import, or when it is someone else's. */
 export function getImport(db: Database, claims: UserClaims, id: string): Promise<Import | null> {
   return withUserContext(db, claims, async (tx) => {
@@ -294,25 +350,26 @@ export function getImport(db: Database, claims: UserClaims, id: string): Promise
       .leftJoin(exams, eq(exams.id, documentImports.examId))
       .where(eq(documentImports.id, id));
     if (!found) return null;
-    const pages = await tx
-      .select({
-        number: documentImportPages.number,
-        text: documentImportPages.text,
-        isScanned: documentImportPages.isScanned,
-        hasImage: sql<boolean>`${documentImportPages.imageKey} is not null`,
-      })
-      .from(documentImportPages)
-      .where(eq(documentImportPages.importId, id))
-      .orderBy(asc(documentImportPages.number));
+    const pages = await readPages(tx, id);
     const rows = await selectFound(tx)
       .where(eq(extractedQuestions.importId, id))
       .orderBy(asc(extractedQuestions.position));
     const { retries, ...document } = found;
+    const approved = rows.flatMap((row) => row.questionId ?? []);
+    const bank = new Map(
+      (approved.length ? await readLatestVersions(tx, approved) : []).map((each) => [
+        each.id,
+        each,
+      ]),
+    );
     return {
       ...document,
       canRetry: document.status === "failed" && retries < MAX_RETRIES,
       pages,
-      questions: rows.map((row) => toFound(row)),
+      questions: rows.map((row) => {
+        const stored = row.questionId ? bank.get(row.questionId) : undefined;
+        return stored ? asInBank(toFound(row), stored) : toFound(row);
+      }),
     };
   });
 }
@@ -330,6 +387,36 @@ export function getFoundQuestion(
       and(eq(extractedQuestions.id, id), eq(extractedQuestions.importId, importId)),
     );
     return row ? toFound(row, asType) : null;
+  });
+}
+
+/** Where a question of the bank was read, to compare it with the original. */
+export type QuestionSource = {
+  importId: string;
+  foundId: string;
+  fileName: string;
+  /** As printed in the document. */
+  number: string | null;
+  pageNumber: number;
+  region: PageRegion | null;
+  pages: ImportPage[];
+};
+
+/**
+ * Null for a question that did not come from a document, whose document was deleted, or that is
+ * someone else's.
+ */
+export function getQuestionSource(
+  db: Database,
+  claims: UserClaims,
+  questionId: string,
+): Promise<QuestionSource | null> {
+  return withUserContext(db, claims, async (tx) => {
+    const [row] = await selectFound(tx).where(eq(extractedQuestions.questionId, questionId));
+    if (!row) return null;
+    const { id: foundId, importId, fileName, data, pageNumber, region } = row;
+    const pages = await readPages(tx, importId);
+    return { importId, foundId, fileName, number: data.number, pageNumber, region, pages };
   });
 }
 

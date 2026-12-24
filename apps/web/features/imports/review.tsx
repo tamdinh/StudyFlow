@@ -16,6 +16,7 @@ import {
   changeFoundPictureAction,
   setRejectedAction,
 } from "./actions";
+import { publishQuestionAction } from "@/features/questions/actions";
 import { CropPicture } from "./crop-picture";
 import { DocumentWorkspace } from "./document-workspace";
 import type { SourcePageData } from "./source-page";
@@ -210,7 +211,7 @@ function FoundCard({ importId, pages, question, label, onShow, onApproved }: Fou
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
   const [cropping, setCropping] = useState(false);
-  const { id, status, problems, input } = question;
+  const { id, status, problems, input, questionId, bank } = question;
   const { body } = input;
 
   const run = (
@@ -302,6 +303,18 @@ function FoundCard({ importId, pages, question, label, onShow, onApproved }: Fou
           </ul>
         </div>
       )}
+      {questionId && bank?.hasDraft && !bank.isArchived && (
+        <div className="flex flex-wrap items-center gap-3 rounded-md border-2 border-warning px-4 py-3">
+          <p className="font-medium">{text.unpublishedFix}</p>
+          <Button
+            size="sm"
+            disabled={pending}
+            onClick={() => run(() => publishQuestionAction(questionId))}
+          >
+            {text.publishFix}
+          </Button>
+        </div>
+      )}
       {error && <Alert variant="error">{error}</Alert>}
       <div className="flex flex-wrap gap-2">
         {status === "pending" && (
@@ -345,13 +358,23 @@ function FoundCard({ importId, pages, question, label, onShow, onApproved }: Fou
           </Button>
         )}
         {status === "approved" &&
-          (question.questionId ? (
-            <Link
-              href={`/questions/${question.questionId}`}
-              className={buttonVariants({ size: "sm", variant: "outline" })}
-            >
-              {text.openQuestion}
-            </Link>
+          (questionId ? (
+            <>
+              {!bank?.isArchived && (
+                <Link
+                  href={`/questions/${questionId}/edit?from=import`}
+                  className={buttonVariants({ size: "sm" })}
+                >
+                  {text.editQuestion}
+                </Link>
+              )}
+              <Link
+                href={`/questions/${questionId}`}
+                className={buttonVariants({ size: "sm", variant: "outline" })}
+              >
+                {text.openQuestion}
+              </Link>
+            </>
           ) : (
             <p className="self-center text-sm text-muted-foreground">{text.questionDeleted}</p>
           ))}

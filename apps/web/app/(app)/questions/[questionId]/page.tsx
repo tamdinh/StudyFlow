@@ -6,11 +6,14 @@ import { LanguageView } from "@/components/question/language-view";
 import { QuestionView } from "@/components/question/question-view";
 import { StatusBadge } from "@/components/question/status-badge";
 import { buttonVariants } from "@/components/ui/button";
+import { QuestionSourceWorkspace } from "@/features/imports/question-source";
 import { findQuestion } from "@/features/questions/find-question";
 import { QuestionActions } from "@/features/questions/question-actions";
 import { requireAdult } from "@/lib/auth/current-user";
 import { formatDateTime } from "@/lib/dates";
+import { getDatabase } from "@/lib/db";
 import { getMessages } from "@/lib/i18n";
+import { getQuestionSource } from "@/services/imports";
 
 const { questions: text } = getMessages();
 
@@ -29,6 +32,7 @@ export default async function QuestionPage({
   const { version, view } = viewSchema.parse(await searchParams);
   const question = await findQuestion(claims, (await params).questionId, version);
   const { id, body, latestVersion, publishedVersion } = question;
+  const source = await getQuestionSource(getDatabase(), claims, id);
   const isLatest = question.version === latestVersion;
   const hasDraft = publishedVersion !== latestVersion;
   const isStudentView = view === "student";
@@ -51,6 +55,66 @@ export default async function QuestionPage({
     [text.fields.tags, question.tags.join(", ") || null],
     [text.fields.source, question.source],
   ];
+  const panels = (
+    <>
+      <section
+        aria-label={text.content}
+        className="flex min-w-0 flex-col gap-5 rounded-lg border bg-card p-5"
+      >
+        <LanguageView translated={hasTranslations(body.content)}>
+          <QuestionView
+            content={body.content}
+            answerKey={isStudentView ? undefined : body.answerKey}
+          />
+        </LanguageView>
+        <Link
+          href={href({ version: question.version, student: !isStudentView })}
+          className={buttonVariants({ variant: "outline", size: "sm", className: "self-start" })}
+        >
+          {isStudentView ? text.withAnswers : text.asStudent}
+        </Link>
+      </section>
+      <div className="flex flex-col gap-6">
+        <section aria-labelledby="details" className="rounded-lg border bg-card p-5">
+          <h2 id="details" className="mb-3 font-semibold">
+            {text.details}
+          </h2>
+          <dl className="flex flex-col gap-3 text-sm">
+            {facts.map(
+              ([label, value]) =>
+                value && (
+                  <div key={label}>
+                    <dt className="text-muted-foreground">{label}</dt>
+                    <dd className="wrap-anywhere">{value}</dd>
+                  </div>
+                ),
+            )}
+          </dl>
+        </section>
+        <section aria-labelledby="versions" className="rounded-lg border bg-card p-5">
+          <h2 id="versions" className="mb-3 font-semibold">
+            {text.versions}
+          </h2>
+          <ul className="flex flex-col gap-2 text-sm">
+            {question.versions.map(({ version: number, publishedAt }) => (
+              <li key={number}>
+                <Link
+                  href={href({ version: number, student: false })}
+                  aria-current={number === question.version ? "true" : undefined}
+                  className="font-medium text-primary underline aria-[current]:text-foreground aria-[current]:no-underline"
+                >
+                  {text.version(number)}
+                </Link>{" "}
+                <span className="text-muted-foreground">
+                  {publishedAt ? text.publishedOn(formatDateTime(publishedAt)) : text.notPublished}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+    </>
+  );
   return (
     <>
       <div className="flex flex-col gap-3">
@@ -85,66 +149,11 @@ export default async function QuestionPage({
         />
       )}
 
-      <div className="grid items-start gap-8 lg:grid-cols-[1fr_20rem]">
-        <section
-          aria-label={text.content}
-          className="flex min-w-0 flex-col gap-5 rounded-lg border bg-card p-5"
-        >
-          <LanguageView translated={hasTranslations(body.content)}>
-            <QuestionView
-              content={body.content}
-              answerKey={isStudentView ? undefined : body.answerKey}
-            />
-          </LanguageView>
-          <Link
-            href={href({ version: question.version, student: !isStudentView })}
-            className={buttonVariants({ variant: "outline", size: "sm", className: "self-start" })}
-          >
-            {isStudentView ? text.withAnswers : text.asStudent}
-          </Link>
-        </section>
-        <div className="flex flex-col gap-6">
-          <section aria-labelledby="details" className="rounded-lg border bg-card p-5">
-            <h2 id="details" className="mb-3 font-semibold">
-              {text.details}
-            </h2>
-            <dl className="flex flex-col gap-3 text-sm">
-              {facts.map(
-                ([label, value]) =>
-                  value && (
-                    <div key={label}>
-                      <dt className="text-muted-foreground">{label}</dt>
-                      <dd className="wrap-anywhere">{value}</dd>
-                    </div>
-                  ),
-              )}
-            </dl>
-          </section>
-          <section aria-labelledby="versions" className="rounded-lg border bg-card p-5">
-            <h2 id="versions" className="mb-3 font-semibold">
-              {text.versions}
-            </h2>
-            <ul className="flex flex-col gap-2 text-sm">
-              {question.versions.map(({ version: number, publishedAt }) => (
-                <li key={number}>
-                  <Link
-                    href={href({ version: number, student: false })}
-                    aria-current={number === question.version ? "true" : undefined}
-                    className="font-medium text-primary underline aria-[current]:text-foreground aria-[current]:no-underline"
-                  >
-                    {text.version(number)}
-                  </Link>{" "}
-                  <span className="text-muted-foreground">
-                    {publishedAt
-                      ? text.publishedOn(formatDateTime(publishedAt))
-                      : text.notPublished}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </div>
-      </div>
+      {source ? (
+        <QuestionSourceWorkspace source={source}>{panels}</QuestionSourceWorkspace>
+      ) : (
+        <div className="grid items-start gap-8 lg:grid-cols-[1fr_20rem]">{panels}</div>
+      )}
     </>
   );
 }

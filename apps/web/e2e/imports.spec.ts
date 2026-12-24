@@ -133,6 +133,24 @@ test("a parent imports an exam and decides on every question", async ({
   await card(page, 4).getByRole("link", { name: "Mở trong ngân hàng câu hỏi" }).click();
   await expect(page.getByText("Hoa và Mai")).toBeVisible();
   await expect(page.getByText("exam.pdf, trang 1")).toBeVisible();
+
+  // The question stands beside the place in the document where it was read.
+  await expect(page.getByText("Lấy từ exam.pdf, câu 4, trang 1")).toBeVisible();
+  await expect(page.getByTestId("source-region")).toBeVisible();
+  await expectNoSidewaysScroll(page);
+
+  // A mistake found later is corrected from the document, and published from there.
+  await page.getByRole("link", { name: "Đối chiếu cả đề" }).click();
+  await card(page, 4).getByRole("link", { name: "Sửa câu này" }).click();
+  await expect(page.getByTestId("source-region")).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await page.getByRole("textbox", { name: "Lựa chọn C", exact: true }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Lan");
+  await page.getByRole("button", { name: "Lưu thay đổi" }).click();
+  await expect(card(page, 4)).toContainText("Hoa và Mai Lan");
+  await card(page, 4).getByRole("button", { name: "Xuất bản bản sửa" }).click();
+  await expect(card(page, 4).getByText("Bản sửa chưa xuất bản")).toBeHidden();
   await page.goto("/questions");
   await expect(page.getByRole("main").getByText("Số nào lớn nhất trong các số sau?")).toBeVisible();
   await expect(page.getByRole("main").getByText("Hình tam giác dưới đây")).toBeHidden();
