@@ -9,7 +9,14 @@ import psycopg
 import pytest
 
 from document_worker import jobs
-from document_worker.model import ExtractedExam, ExtractedQuestion, FoundQuestion, Line, Page
+from document_worker.model import (
+    ExtractedExam,
+    ExtractedQuestion,
+    FoundAnswer,
+    FoundQuestion,
+    Line,
+    Page,
+)
 from document_worker.settings import AiChoice
 
 pytestmark = pytest.mark.database
@@ -263,3 +270,24 @@ def test_only_the_newest_failures_of_the_model_stay(database, monkeypatch):
             )
         left = database.execute("select detail from ai_errors order by created_at").fetchall()
     assert [row[0] for row in left] == ["second", "third"]
+
+
+def test_a_file_of_answers_is_taken_once_and_finished(database, owner):
+    import_id = queue(database, owner, 1903)
+    answers_id = database.execute(
+        """
+        insert into import_answer_files (import_id, owner_id, file_name, file_type, storage_key, created_at)
+        values (%s, %s, 'dap-an.pdf', 'pdf', %s, make_timestamptz(1900, 1, 1, 0, 0, 0)) returning id
+        """,
+        (import_id, owner, f"test/{uuid.uuid4()}"),
+    ).fetchone()[0]
+    job = jobs.claim_answers(database)
+    assert (job.id, job.attempts) == (answers_id, 1)
+    jobs.release_answers(database, job, counts=False)
+    job = jobs.claim_answers(database)
+    jobs.finish_answers(database, job, "rules", [FoundAnswer(number="1", answer="A")])
+    status, answers = database.execute(
+        "select status::text, answers from import_answer_files where id = %s", (answers_id,)
+    ).fetchone()
+    assert status == "ready"
+    assert answers == [{"number": "1", "answer": "A", "explanation": None, "checked": True}]

@@ -1,5 +1,5 @@
 {
-  "id": "085869fd-8e26-4317-bb3c-d8ad5d0eec6c",
+  "id": "fafafd69-0c59-403b-8ad8-62310553e864",
   "prevId": "b80fb136-313a-4be5-9de6-1fea495dbccf",
   "version": "7",
   "dialect": "postgresql",
@@ -2443,13 +2443,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "is_official": {
-          "name": "is_official",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4715,6 +4708,211 @@
         "extracted_questions_question_check": {
           "name": "extracted_questions_question_check",
           "value": "\"extracted_questions\".\"question_id\" is null or \"extracted_questions\".\"status\" = 'approved'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.import_answer_files": {
+      "name": "import_answer_files",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "import_id": {
+          "name": "import_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "file_name": {
+          "name": "file_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "file_type": {
+          "name": "file_type",
+          "type": "import_file_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "storage_key": {
+          "name": "storage_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "import_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'queued'"
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error_code": {
+          "name": "error_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "method": {
+          "name": "method",
+          "type": "import_method",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "answers": {
+          "name": "answers",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "import_answer_files_import_id_created_at_index": {
+          "name": "import_answer_files_import_id_created_at_index",
+          "columns": [
+            {
+              "expression": "import_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "import_answer_files_open_index": {
+          "name": "import_answer_files_open_index",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"import_answer_files\".\"status\" in ('queued', 'processing')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "import_answer_files_import_fk": {
+          "name": "import_answer_files_import_fk",
+          "tableFrom": "import_answer_files",
+          "tableTo": "document_imports",
+          "columnsFrom": [
+            "import_id",
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id",
+            "owner_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "import_answer_files_storage_key_unique": {
+          "name": "import_answer_files_storage_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "storage_key"
+          ]
+        }
+      },
+      "policies": {
+        "import_answer_files_select_own": {
+          "name": "import_answer_files_select_own",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "\"import_answer_files\".\"owner_id\" = (select auth.uid())"
+        },
+        "import_answer_files_not_in_student_mode": {
+          "name": "import_answer_files_not_in_student_mode",
+          "as": "RESTRICTIVE",
+          "for": "ALL",
+          "to": [
+            "authenticated"
+          ],
+          "using": "not (select app_private.in_student_mode())"
+        }
+      },
+      "checkConstraints": {
+        "import_answer_files_file_name_check": {
+          "name": "import_answer_files_file_name_check",
+          "value": "char_length(\"import_answer_files\".\"file_name\") between 1 and 200 and \"import_answer_files\".\"file_name\" = btrim(\"import_answer_files\".\"file_name\")"
+        },
+        "import_answer_files_error_check": {
+          "name": "import_answer_files_error_check",
+          "value": "(\"import_answer_files\".\"status\" = 'failed') = (\"import_answer_files\".\"error_code\" is not null)"
+        },
+        "import_answer_files_answers_check": {
+          "name": "import_answer_files_answers_check",
+          "value": "\"import_answer_files\".\"status\" <> 'ready' or (\"import_answer_files\".\"answers\" is not null and \"import_answer_files\".\"method\" is not null)"
         }
       },
       "isRLSEnabled": false

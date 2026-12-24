@@ -102,6 +102,8 @@ Decided on 2026-12-22: Tesseract reads scanned pages, not PaddleOCR. See
 - On a phone, a camera that says when all four corners of the page are in view. The worker still cuts the
   sheet out of the full photo. An iPhone's HEIC photos are converted in the browser, but not from a link.
 - A second file with the answers. Its pages follow those of the exam, and no questions are taken from them.
+- An answer sheet for each import: all questions with their answers, filled in by hand, from a pasted
+  list, or from a file of answers added afterwards. It also corrects answers of questions in the bank.
 - Cutting the picture of a question out of the page by hand, and taking it away, while reviewing.
 - A draft exam of the document, if wanted, with the title, subject, grade, time and instructions that it
   prints. Approved questions join it in order.

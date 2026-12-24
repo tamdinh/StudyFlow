@@ -9,6 +9,7 @@ import {
 import {
   auditLog,
   documentImportPages,
+  importAnswerFiles,
   documentImports,
   exams,
   extractedQuestions,
@@ -48,19 +49,24 @@ import { createPublishedQuestion } from "@/services/questions";
 import { downloadFile } from "./download";
 import { endDownload, startDownload } from "./download-limit";
 
-async function isWithinDailyLimit(tx: UserTransaction, claims: UserClaims): Promise<boolean> {
+export async function isWithinDailyLimit(
+  tx: UserTransaction,
+  claims: UserClaims,
+  table: "document_imports" | "import_answer_files" = "document_imports",
+  limit = MAX_IMPORTS_PER_DAY,
+): Promise<boolean> {
   const [today] = await tx
     .select({ imports: count() })
     .from(auditLog)
     .where(
       and(
-        eq(auditLog.tableName, "document_imports"),
+        eq(auditLog.tableName, table),
         eq(auditLog.action, "insert"),
         eq(auditLog.actorId, claims.sub),
         gt(auditLog.createdAt, sql`now() - interval '1 day'`),
       ),
     );
-  return today!.imports < MAX_IMPORTS_PER_DAY;
+  return today!.imports < limit;
 }
 
 /** Stores a document and queues it for the worker. */
@@ -204,16 +210,16 @@ const foundColumns = {
   details: documentImports.details,
   examId: documentImports.examId,
 };
-const selectFound = (tx: UserTransaction) =>
+export const selectFound = (tx: UserTransaction) =>
   tx
     .select(foundColumns)
     .from(extractedQuestions)
     .innerJoin(documentImports, eq(documentImports.id, extractedQuestions.importId));
 
-type FoundRow = Awaited<ReturnType<typeof selectFound>>[number];
+export type FoundRow = Awaited<ReturnType<typeof selectFound>>[number];
 
 /** What approving would publish: the owner's version, or else what the worker found. */
-function inputOf(row: FoundRow, asType?: QuestionType): QuestionInput {
+export function inputOf(row: FoundRow, asType?: QuestionType): QuestionInput {
   if (row.edited !== null && !asType) return questionInputSchema.parse(row.edited);
   const extracted = extractedQuestionSchema.parse(row.data);
   const { body, score } = bodyFromExtracted({ ...extracted, type: asType ?? extracted.type });
@@ -229,7 +235,7 @@ function inputOf(row: FoundRow, asType?: QuestionType): QuestionInput {
   };
 }
 
-const levelOf = (confidence: number) =>
+export const levelOf = (confidence: number) =>
   confidence >= 0.9 ? "high" : confidence >= 0.7 ? "medium" : "low";
 
 function toFound(row: FoundRow, asType?: QuestionType): FoundQuestion {
@@ -571,12 +577,20 @@ export async function deleteImport(
       .select({ key: documentImportPages.imageKey })
       .from(documentImportPages)
       .where(eq(documentImportPages.importId, id));
+    // They go with the import.
+    const answerFiles = await tx
+      .select({ key: importAnswerFiles.storageKey })
+      .from(importAnswerFiles)
+      .where(eq(importAnswerFiles.importId, id));
     const [deleted] = await tx.delete(documentImports).where(eq(documentImports.id, id)).returning({
       key: documentImports.storageKey,
       answersKey: documentImports.answersStorageKey,
     });
     return (
-      deleted && [deleted, { key: deleted.answersKey }, ...pages].flatMap(({ key }) => key ?? [])
+      deleted &&
+      [deleted, { key: deleted.answersKey }, ...pages, ...answerFiles].flatMap(
+        ({ key }) => key ?? [],
+      )
     );
   });
   if (!keys) return false;

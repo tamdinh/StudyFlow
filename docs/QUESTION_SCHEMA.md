@@ -72,6 +72,12 @@ Figures that stand side by side are one picture, with their captions (`reading/f
 the question is left out, never guessed, so `findProblems` reports it. The worker's `model.py` has the same
 shape in Python.
 
+## Answers as short texts
+
+`answer-key.ts` reads and writes the answer of a question in the notation of `answers` above, for the
+answer sheet of an import: `answersOf`, `readAnswer` for what someone typed, pasted or had in a file, and
+`withAnswers`. Matching and ordering are set in the editor.
+
 ## Drafts and publishing
 
 The schemas accept an unfinished question, so a draft can be saved at any time. `findProblems` lists

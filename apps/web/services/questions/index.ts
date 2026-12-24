@@ -510,6 +510,55 @@ async function publishLatest(
   return "published";
 }
 
+/**
+ * Publishes another version of a published question, with the answer that `change` gives it. Exams
+ * use that version from then on; attempts that have started keep what they started with. False when
+ * the question has changes that are not published, which would go out with it, or when `change`
+ * leaves it unfinished.
+ */
+export async function publishAnswerChange(
+  tx: UserTransaction,
+  claims: UserClaims,
+  id: string,
+  change: (body: QuestionBody) => QuestionBody | null,
+): Promise<boolean> {
+  const locked = await lockQuestion(tx, id);
+  if (!locked || !canChangeAnswer(locked.question)) return false;
+  const { question, latest } = locked;
+  const body = questionBodySchema.parse(latest);
+  const next = change(body);
+  if (!next || findProblems(next).length > 0 || !questionBodySchema.safeParse(next).success) {
+    return false;
+  }
+  if (isDeepStrictEqual(next, body)) return true;
+  const version = question.latestVersion + 1;
+  await tx.insert(questionVersions).values({
+    questionId: id,
+    version,
+    content: next.content,
+    answerKey: next.answerKey,
+    score: latest.score,
+    estimatedSeconds: latest.estimatedSeconds,
+  });
+  await tx
+    .update(questions)
+    .set({
+      latestVersion: version,
+      updatedBy: claims.sub,
+      // Only a short answer and a numeric question turn into each other.
+      ...(next.content.type !== body.content.type && { type: next.content.type }),
+    })
+    .where(eq(questions.id, id));
+  return (await publishLatest(tx, claims, id)) === "published";
+}
+
+/** Whether a question is published as it stands, so that a new answer changes nothing else. */
+export const canChangeAnswer = (question: {
+  status: QuestionStatus;
+  latestVersion: number;
+  publishedVersion: number | null;
+}) => question.status === "published" && question.publishedVersion === question.latestVersion;
+
 /** Makes the newest version final and gives it to new exams. Refuses an unfinished question. */
 export function publishQuestion(
   db: Database,

@@ -9,6 +9,8 @@ export const MAX_PAGES = 30;
 /** For each person, because reading a document can cost money. */
 export const MAX_IMPORTS_PER_DAY = 20;
 export const MAX_RETRIES = 3;
+/** Files of answers added later, for each person and day. */
+export const MAX_ANSWER_FILES_PER_DAY = 20;
 
 export type ImportStatus = "queued" | "processing" | "ready" | "failed";
 export type ReviewStatus = "pending" | "approved" | "rejected";
@@ -91,6 +93,9 @@ export const uploadErrors = [
   "size",
   "tooMany",
   "storage",
+  /** A file of answers is still being read for this import. */
+  "answersBusy",
+  "notFound",
   ...linkErrors,
 ] as const;
 export type UploadError = (typeof uploadErrors)[number];
@@ -98,6 +103,24 @@ export const uploadResponseSchema = z.union([
   z.object({ id: z.uuid() }),
   z.object({ error: z.enum(uploadErrors) }),
 ]);
+
+/** The name of a file of answers that is added later, URI-encoded, beside a body that is the file. */
+export const FILE_NAME_HEADER = "x-file-name";
+
+export const answerChangesSchema = z
+  .array(
+    z.object({
+      foundId: z.uuid(),
+      /** The question of a reading passage, from 0. */
+      part: z.number().int().min(0).max(100).nullable(),
+      /** In the notation of an extracted question. Empty takes the answer away. */
+      answers: z.array(z.string().max(20_000)).max(100),
+      explanation: z.string().max(20_000).optional(),
+    }),
+  )
+  .min(1)
+  .max(1000);
+export type AnswerChange = z.infer<typeof answerChangesSchema>[number];
 
 /** A question found in a document, as its owner reviews it. */
 export type FoundQuestion = {
@@ -120,3 +143,6 @@ export const importPagePath = (importId: string, page: number) =>
 export const importPagePicturePath = (importId: string, page: number) =>
   `${importPagePath(importId, page)}/picture`;
 export const importFilePath = (importId: string) => `/api/v1/document-imports/${importId}/file`;
+/** Adds a file of answers, and opens the newest. */
+export const answerFilePath = (importId: string) => `/api/v1/document-imports/${importId}/answers`;
+export const answerSheetPath = (importId: string) => `/imports/${importId}/answers`;

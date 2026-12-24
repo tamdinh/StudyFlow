@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { getMessages } from "@/lib/i18n";
+import { answerSheetPath } from "@/lib/import-schemas";
+import { cn } from "@/lib/utils";
 import type { ExamSource } from "@/services/imports";
 
 /** What is left to do for an exam that was made of a document. */
@@ -25,6 +27,12 @@ export function ExamSourceNote({ source }: { source: ExamSource }) {
           {source.fileName}
         </Link>
       </p>
+      <Link
+        href={answerSheetPath(source.importId)}
+        className={cn(buttonVariants({ variant: "outline", size: "sm" }), "self-start")}
+      >
+        {getMessages().imports.sheet.open}
+      </Link>
       {source.pending > 0 && (
         <div className="flex flex-wrap items-center gap-3">
           <p>{text.pending(source.pending)}</p>
