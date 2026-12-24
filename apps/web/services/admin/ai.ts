@@ -1,8 +1,8 @@
 import "server-only";
 import { withOwnerRights, type Database, type UserTransaction } from "@studyflow/database";
-import { aiProviders, appSettings, auditLog } from "@studyflow/database/schema";
+import { aiErrors, aiProviders, appSettings, auditLog } from "@studyflow/database/schema";
 import type { UserClaims } from "@studyflow/validation/user-claims";
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import type { AiChoice, AiProviderId, AiProviderInput } from "@/lib/ai-providers";
 import { deleteSecret, readSecret, storeSecret } from "./vault";
 
@@ -36,6 +36,11 @@ export async function getAiSettings(
       keyHint: row.keyHint,
     })),
   };
+}
+
+/** The model's latest failures, newest first, as the worker noted them. */
+export function listAiErrors(db: Database, limit = 20) {
+  return db.select().from(aiErrors).orderBy(desc(aiErrors.createdAt)).limit(limit);
 }
 
 /** Enough to recognise a key by, and nothing of a short one. */

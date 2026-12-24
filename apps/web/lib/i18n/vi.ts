@@ -168,7 +168,8 @@ export const vi = {
       save: "Lưu và dùng",
       test: "Kiểm tra kết nối",
       testing: "Đang kiểm tra…",
-      testOk: "Kết nối được: khoá đúng và có mô hình này. Việc đọc ảnh chưa được kiểm tra.",
+      testOk:
+        "Gửi thử một ảnh nhỏ thành công: khoá, mô hình, việc đọc ảnh và định dạng trả lời đều được chấp nhận.",
       remove: "Xoá cài đặt",
       removeTitle: (name: string) => `Xoá cài đặt của ${name}?`,
       removeHint: "Khoá và tên mô hình đã lưu sẽ bị xoá. Nếu đang dùng, AI sẽ tắt.",
@@ -177,11 +178,28 @@ export const vi = {
       modelTooLong: "Tên mô hình dài tối đa 200 ký tự.",
       badKeyText: "Khoá API không được có khoảng trắng hoặc ký tự lạ.",
       badAddress: "Vui lòng nhập địa chỉ bắt đầu bằng http:// hoặc https://.",
-      checks: {
+      answer: (status: number | null, detail: string) =>
+        `Nhà cung cấp trả lời${status === null ? "" : ` (mã ${status})`}: ${detail}`,
+      problems: {
+        data_policy:
+          "Mô hình này bị chặn vì quy định dữ liệu: ứng dụng chỉ cho phép nơi không lưu và không dùng bài của con để huấn luyện. Mô hình miễn phí (đuôi :free) thường vi phạm điều này. Hãy chọn bản trả phí, và xem cài đặt quyền riêng tư ở openrouter.ai.",
         bad_key: "Nhà cung cấp không chấp nhận khoá này.",
+        no_credit: "Tài khoản ở nhà cung cấp đã hết tiền hoặc hết hạn mức.",
         unknown_model: "Nhà cung cấp không có mô hình tên này, hoặc khoá không được dùng nó.",
+        no_pictures: "Mô hình này không đọc được ảnh. Hãy chọn mô hình khác.",
+        rate_limit: "Nhà cung cấp đang giới hạn số yêu cầu. Hãy đợi một lúc rồi thử lại.",
+        rejected:
+          "Nhà cung cấp không nhận yêu cầu này. Mô hình có thể không đọc được ảnh hoặc không trả lời được theo định dạng JSON.",
+        refused: "Dịch vụ AI từ chối đọc tài liệu này.",
+        bad_answer: "Mô hình trả lời không đúng định dạng. Hãy chọn mô hình khác.",
+        too_long: "Tài liệu quá dài so với mô hình này.",
         no_answer: "Không kết nối được với dịch vụ. Hãy kiểm tra địa chỉ rồi thử lại.",
+        other: "Lỗi khi đọc bằng AI.",
       },
+      errors: "Lỗi AI gần đây",
+      noErrors: "Chưa ghi nhận lỗi nào.",
+      usedRules: "Đã đọc bằng cách thông thường (OCR) thay thế.",
+      notRead: "Cách thông thường cũng không đọc được tài liệu.",
     },
     backup: {
       title: "Sao lưu",

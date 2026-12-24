@@ -22,6 +22,7 @@ from .words import paragraphs
 MAX_ATTEMPTS = 3
 STALE = datetime.timedelta(minutes=45)
 """Longer than any import takes. A worker that has not finished by then has died."""
+KEPT_AI_ERRORS = 100
 
 type Connection = psycopg.Connection[tuple[object, ...]]
 
@@ -75,6 +76,31 @@ def read_ai_choice(connection: Connection) -> AiChoice | None:
             where s.ai_provider is not null
             """
         ).fetchone()
+
+
+def record_ai_error(
+    connection: Connection,
+    *,
+    provider: str,
+    model: str,
+    code: str,
+    http_status: int | None,
+    detail: str | None,
+    used_rules: bool,
+) -> None:
+    """For the admin page, which shows the newest. Older ones are dropped."""
+    connection.execute(
+        """
+        insert into ai_errors (provider, model, code, http_status, detail, used_rules)
+        values (%s, %s, %s, %s, %s, %s)
+        """,
+        (provider, model, code, http_status, detail, used_rules),
+    )
+    connection.execute(
+        "delete from ai_errors where id not in"
+        " (select id from ai_errors order by created_at desc limit %s)",
+        (KEPT_AI_ERRORS,),
+    )
 
 
 def claim(connection: Connection) -> Job | None:

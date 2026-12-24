@@ -1,11 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { createDatabase } from "@studyflow/database";
-import { aiProviders, appSettings, auditLog } from "@studyflow/database/schema";
+import { aiErrors, aiProviders, appSettings, auditLog } from "@studyflow/database/schema";
 import type { UserClaims } from "@studyflow/validation/user-claims";
 import { eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { localDatabaseUrl } from "../../../../packages/database/test/local-database.ts";
-import { getAiSettings, keyForTest, removeAiProvider, saveAiProvider, turnAiOff } from "./ai";
+import {
+  getAiSettings,
+  keyForTest,
+  listAiErrors,
+  removeAiProvider,
+  saveAiProvider,
+  turnAiOff,
+} from "./ai";
 
 const { db, close } = createDatabase(localDatabaseUrl(), { maxConnections: 3 });
 const admin: UserClaims = { sub: randomUUID(), role: "authenticated" };
@@ -103,5 +110,29 @@ describe("the AI settings", () => {
     expect(new Set(entries.map(({ action }) => action))).toEqual(
       new Set(["set_key", "update", "delete"]),
     );
+  });
+});
+
+describe("the model's failures", () => {
+  it("are listed newest first", async () => {
+    const model = `test-${randomUUID()}`;
+    const failure = { provider: "openrouter", model, code: "aiSetup", usedRules: true };
+    const rows = await db
+      .insert(aiErrors)
+      .values([
+        { ...failure, createdAt: new Date("2999-01-01"), detail: "older" },
+        { ...failure, createdAt: new Date("2999-01-02"), detail: "newer" },
+      ])
+      .returning({ id: aiErrors.id });
+    try {
+      expect((await listAiErrors(db, 2)).map(({ detail }) => detail)).toEqual(["newer", "older"]);
+    } finally {
+      await db.delete(aiErrors).where(
+        inArray(
+          aiErrors.id,
+          rows.map(({ id }) => id),
+        ),
+      );
+    }
   });
 });

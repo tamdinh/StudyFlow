@@ -138,8 +138,12 @@ not formulas in PDF files, reading passages or unusual layouts. To use a languag
 1. Create a key at a provider. **Set a monthly budget or spending limit there**, and check whether it stops
    requests or only warns. Registration is open to anyone, and every account may import 20 documents a day.
 2. As the [administrator](#the-administrator), open **Quản trị → AI đọc đề**, choose the provider, and enter
-   the key and the model. **Kiểm tra kết nối** asks the provider whether it knows both. **Lưu và dùng** takes
-   effect with the next document; nothing needs a restart.
+   the key and the model. **Kiểm tra kết nối** sends the provider a tiny picture in the shape of a real
+   request, which costs next to nothing, and shows the provider's answer when it is turned down. **Lưu và dùng**
+   takes effect with the next document; nothing needs a restart.
+
+When the model fails for any reason, the rules read the document instead. **Lỗi AI gần đây** on the same page
+lists the latest failures, with the provider's answer.
 
 The key is stored encrypted in [Supabase Vault](https://supabase.com/docs/guides/database/vault) and is not
 shown again. **Tắt AI** goes back to the rules.
@@ -172,7 +176,7 @@ What to know about each:
 - **OpenRouter:** the model is written `company/model`, such as `google/gemini-4-hydrogen` or
   `anthropic/claude-sonnet-5.6`. The worker only allows the companies behind a model that neither keep what is
   sent nor train with it, and that can answer in a JSON schema. A model that no such company runs, which is
-  often so for free ones, fails with "Cài đặt AI trên máy chủ chưa đúng".
+  often so for free ones (`:free`), fails with "No endpoints found matching your data policy".
 - **compatible:** any service with OpenAI's Chat Completions API, for example one that you run yourself.
   Its address (`AI_BASE_URL`) usually ends in `/v1`. From a container, `localhost` is the container itself.
 
@@ -260,6 +264,6 @@ keeps seven days; the Free plan has none to rely on, and neither covers the file
 | Health check answers 503                                               | The database is unreachable or paused. The `web` log has the reason                                                                                                                    |
 | Importing says the server has no file storage                          | The four `R2_` variables of step 5 are missing                                                                                                                                         |
 | An imported document keeps waiting                                     | The `worker` container is not running. Its log has the reason                                                                                                                          |
-| "Cài đặt AI trên máy chủ chưa đúng"                                    | A wrong key, or a model that the account cannot use or that cannot read pictures. The `worker` log has the provider's answer                                                           |
+| "Cài đặt AI trên máy chủ chưa đúng"                                    | The model failed and the rules found nothing either. **Quản trị → AI đọc đề** shows the provider's answer                                                                              |
 | The worker stops with "… is missing" or "AI_PROVIDER has to be one of" | The settings of step 6 are incomplete or misspelled                                                                                                                                    |
 | Domain answers 404 or 502                                              | Wrong service or port in Domains, or not redeployed after adding it                                                                                                                    |

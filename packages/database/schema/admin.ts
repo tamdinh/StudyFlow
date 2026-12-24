@@ -162,3 +162,21 @@ export const backupRuns = pgTable(
     ),
   ],
 ).enableRLS();
+
+/**
+ * The latest failures of the language model, for the admin page. The worker writes them and keeps only
+ * the newest. It has no policies or grants. Nothing of a document belongs here.
+ */
+export const aiErrors = pgTable("ai_errors", {
+  id: primaryId(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  provider: text("provider").notNull(),
+  model: text("model").notNull(),
+  /** As `document_imports.error_code`, or "unexpected". */
+  code: text("code").notNull(),
+  httpStatus: integer("http_status"),
+  /** The provider's own words. */
+  detail: text("detail"),
+  /** True when rules read the document instead. */
+  usedRules: boolean("used_rules").notNull(),
+}).enableRLS();

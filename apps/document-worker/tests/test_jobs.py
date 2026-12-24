@@ -225,3 +225,24 @@ def test_reads_the_ai_that_the_administrator_chose(database):
         assert jobs.read_ai_choice(database) == AiChoice("anthropic", "a-model", None, "sk-test")
         database.execute("update app_settings set ai_provider = 'none'")
         assert jobs.read_ai_choice(database) == AiChoice("none")
+
+
+def test_only_the_newest_failures_of_the_model_stay(database, monkeypatch):
+    monkeypatch.setattr(jobs, "KEPT_AI_ERRORS", 2)
+    # Rolled back, so that the database keeps what it had.
+    with database.transaction(force_rollback=True):
+        database.execute("delete from ai_errors")
+        for detail in ("first", "second", "third"):
+            # Within one transaction `now()` stands still, so the older rows are moved into the past.
+            database.execute("update ai_errors set created_at = created_at - interval '1 minute'")
+            jobs.record_ai_error(
+                database,
+                provider="openrouter",
+                model="a-model",
+                code="aiSetup",
+                http_status=404,
+                detail=detail,
+                used_rules=True,
+            )
+        left = database.execute("select detail from ai_errors order by created_at").fetchall()
+    assert [row[0] for row in left] == ["second", "third"]

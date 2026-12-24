@@ -58,6 +58,10 @@ person -> compares each with the document -> edits, rejects or approves -> quest
 - The administrator chooses the provider and model on the admin page (`ai_providers`, with the key in
   Supabase Vault). The worker reads that choice for each document. While nothing has been chosen, it follows
   its environment variables.
+- When the model fails, for whatever reason, the rules read the document instead, and the import says that no
+  AI was used. The failure goes into `ai_errors` with the provider's status and words, never with anything of
+  the document, and the admin page lists it. If the rules cannot read the document either, the import fails or
+  is tried again as the model's failure says.
 - `providers.py` has one class for OpenAI, one for Anthropic, and one for every service with OpenAI's Chat
   Completions API, which covers Gemini and OpenRouter. All take the same pages and the same structure, so the
   checks below do not depend on the provider. The specification names OpenAI; on 2026-12-23 the product owner
