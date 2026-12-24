@@ -8,7 +8,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { imageIds } from "@studyflow/question-schema";
 import { getMessages } from "@/lib/i18n";
-import type { FoundQuestion } from "@/lib/import-schemas";
+import { isUnsure, type FoundQuestion } from "@/lib/import-schemas";
 import { cn } from "@/lib/utils";
 import {
   approveFoundQuestionAction,
@@ -51,9 +51,12 @@ export function Review({ importId, pages, questions }: ReviewProps) {
   const index = current ? questions.indexOf(current) : 0;
   const labelOf = (question: FoundQuestion) =>
     question.number ?? `(${questions.indexOf(question) + 1})`;
-  const complete = questions.filter(
+  const whole = questions.filter(
     ({ status, problems }) => status === "pending" && problems.length === 0,
   );
+  // Those with a warning are approved one by one.
+  const complete = whole.filter(({ confidence, warnings }) => !isUnsure(confidence, warnings));
+  const unsure = whole.length - complete.length;
   const doubtful = complete.filter(isDoubtful).length;
 
   const pick = (id: string) => {
@@ -120,6 +123,7 @@ export function Review({ importId, pages, questions }: ReviewProps) {
             )}
           />
         )}
+        {unsure > 0 && <p className="text-sm text-muted-foreground">{text.unsureLeft(unsure)}</p>}
         <ol aria-label={text.chips} className="flex flex-wrap gap-2">
           {questions.map((question) => {
             const needsLook = question.status === "pending" && isDoubtful(question);

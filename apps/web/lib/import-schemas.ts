@@ -11,6 +11,20 @@ export const MAX_IMPORTS_PER_DAY = 20;
 export const MAX_RETRIES = 3;
 /** Files of answers added later, for each person and day. */
 export const MAX_ANSWER_FILES_PER_DAY = 20;
+/** Times that a language model is asked to suggest answers, for each person and day. */
+export const MAX_SUGGESTION_RUNS_PER_DAY = 20;
+/** Lines of an answer sheet that are asked about at once. */
+export const MAX_ASKED_QUESTIONS = 200;
+
+/**
+ * Whether the worker names a reason to doubt that it read a question right. Such a question is
+ * approved one by one, not together with others. A medium confidence alone is no reason: rules give
+ * it to every question without options. Nor is "scanned", which every question of a photo has, or an
+ * answer that was dropped because the document does not state it: a person has given one since.
+ */
+export const isUnsure = (confidence: "high" | "medium" | "low", warnings: string[]) =>
+  confidence === "low" ||
+  warnings.some((warning) => warning !== "scanned" && warning !== "answerUnverified");
 
 export type ImportStatus = "queued" | "processing" | "ready" | "failed";
 export type ReviewStatus = "pending" | "approved" | "rejected";
@@ -103,6 +117,9 @@ export const uploadResponseSchema = z.union([
   z.object({ id: z.uuid() }),
   z.object({ error: z.enum(uploadErrors) }),
 ]);
+
+/** Why a language model was not asked for answers. */
+export type SuggestionError = "notFound" | "nothing" | "busy" | "tooMany";
 
 /** The name of a file of answers that is added later, URI-encoded, beside a body that is the file. */
 export const FILE_NAME_HEADER = "x-file-name";

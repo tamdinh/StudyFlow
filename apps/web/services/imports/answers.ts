@@ -17,13 +17,16 @@ import {
 import {
   questionBodySchema,
   withAnswersAt,
+  imageIds,
   type QuestionBody,
+  type RichText,
   type SimpleBody,
 } from "@studyflow/question-schema";
 import type { UserClaims } from "@studyflow/validation/user-claims";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import {
   fileNameSchema,
+  isUnsure,
   MAX_ANSWER_FILES_PER_DAY,
   MAX_DOCUMENT_BYTES,
   type AnswerChange,
@@ -62,6 +65,8 @@ export type SheetRow = {
   /** What the sheet calls it. */
   label: string;
   body: SimpleBody;
+  /** The passage that a question of a passage is about. */
+  passage: RichText | null;
   status: "pending" | "approved";
   /** Its question in the bank has changes of its own, so it is edited there. */
   questionId: string | null;
@@ -70,6 +75,8 @@ export type SheetRow = {
   region: FoundQuestion["region"];
   /** Whether what was read of the question itself should be compared with the document. */
   isDoubtful: boolean;
+  /** It has a warning, so it is not approved together with others. */
+  isUnsure: boolean;
 };
 
 const rowKey = (foundId: string, part: number | null) =>
@@ -118,6 +125,10 @@ function sheetRows(
   if (found.status === "approved" && !stored) return [];
   const body = stored?.body ?? inputOf(found).body;
   const label = found.data.number ?? `(${position + 1})`;
+  // A picture that has been added since answers this warning.
+  const warnings = imageIds(body.content.prompt).length
+    ? found.warnings.filter((warning) => warning !== "missingPicture")
+    : found.warnings;
   const shared = {
     foundId: found.id,
     status: found.status,
@@ -128,6 +139,7 @@ function sheetRows(
     isDoubtful:
       found.status === "pending" &&
       (found.warnings.length > 0 || levelOf(found.confidence) !== "high"),
+    isUnsure: found.status === "pending" && isUnsure(levelOf(found.confidence), warnings),
   };
   const { content, answerKey } = body;
   if (content.type !== "reading" || answerKey.type !== "reading") {
@@ -140,6 +152,7 @@ function sheetRows(
         number: found.data.number,
         label,
         body: simple,
+        passage: null,
       },
     ];
   }
@@ -154,12 +167,25 @@ function sheetRows(
         number: null,
         label: `${label}.${part + 1}`,
         body: { content: child.content, answerKey: own.key },
+        passage: content.prompt,
       },
     ];
   });
 }
 
 export type AnswerSheet = { rows: SheetRow[]; file: AnswerFile | null };
+
+/** Every line of the sheet of an import, in the order of its document. */
+export async function loadSheetRows(tx: UserTransaction, importId: string): Promise<SheetRow[]> {
+  const rows = await selectFound(tx)
+    .where(eq(extractedQuestions.importId, importId))
+    .orderBy(asc(extractedQuestions.position));
+  const bank = await inBank(
+    tx,
+    rows.flatMap((row) => row.questionId ?? []),
+  );
+  return rows.flatMap((row, position) => sheetRows(row, position, bank));
+}
 
 /** Empty when there is no such import, or when it is someone else's. */
 export function getAnswerSheet(
@@ -168,13 +194,7 @@ export function getAnswerSheet(
   importId: string,
 ): Promise<AnswerSheet> {
   return withUserContext(db, claims, async (tx) => {
-    const rows = await selectFound(tx)
-      .where(eq(extractedQuestions.importId, importId))
-      .orderBy(asc(extractedQuestions.position));
-    const bank = await inBank(
-      tx,
-      rows.flatMap((row) => row.questionId ?? []),
-    );
+    const rows = await loadSheetRows(tx, importId);
     const [file] = await tx
       .select({
         id: importAnswerFiles.id,
@@ -189,7 +209,7 @@ export function getAnswerSheet(
       .orderBy(desc(importAnswerFiles.createdAt))
       .limit(1);
     return {
-      rows: rows.flatMap((row, position) => sheetRows(row, position, bank)),
+      rows,
       file: file ? { ...file, answers: file.answers ?? [] } : null,
     };
   });

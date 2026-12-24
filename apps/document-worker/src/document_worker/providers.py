@@ -9,7 +9,7 @@ import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 import anthropic
 import openai
@@ -44,13 +44,14 @@ log = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class Picture:
-    jpeg: bytes
+    data: bytes
+    media_type: Literal["image/jpeg", "image/png"] = "image/jpeg"
 
     def base64(self) -> str:
-        return base64.b64encode(self.jpeg).decode()
+        return base64.b64encode(self.data).decode()
 
     def data_url(self) -> str:
-        return f"data:image/jpeg;base64,{self.base64()}"
+        return f"data:{self.media_type};base64,{self.base64()}"
 
 
 Content = list[str | Picture]
@@ -258,7 +259,7 @@ class AnthropicModel:
             if isinstance(part, str)
             else {
                 "type": "image",
-                "source": {"type": "base64", "media_type": "image/jpeg", "data": part.base64()},
+                "source": {"type": "base64", "media_type": part.media_type, "data": part.base64()},
             }
             for part in content
         ]

@@ -25,6 +25,9 @@ so that neither the rules nor the model take questions from them.
 A file of answers added after the import (`import_answer_files`) is a job of its own. The worker reads
 only what the file states for each question number, with the model or by rules, and writes it to that row.
 
+A request for suggested answers (`import_answer_suggestions`) is a third job. The worker asks the model to
+solve the questions that the row lists, and writes its suggestions to that row. It needs a model.
+
 ## Run it
 
 It needs Python 3.12 or later, and [Tesseract](https://tesseract-ocr.github.io/tessdoc/Installation.html)

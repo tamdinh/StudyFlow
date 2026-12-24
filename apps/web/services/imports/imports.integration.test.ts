@@ -7,7 +7,9 @@ import {
   exams,
   extractedQuestions,
   importAnswerFiles,
+  importAnswerSuggestions,
   questions,
+  type SuggestedAnswer,
 } from "@studyflow/database/schema";
 import { answersOf, imageIds, type ExtractedQuestion } from "@studyflow/question-schema";
 import type { UserClaims } from "@studyflow/validation/user-claims";
@@ -40,6 +42,7 @@ import {
   setRejected,
 } from ".";
 import { addAnswerFile, getAnswerFileLink, getAnswerSheet, saveAnswers } from "./answers";
+import { getSuggestions, requestSuggestions } from "./suggestions";
 
 const { db, close } = createDatabase(localDatabaseUrl(), { maxConnections: 5 });
 const users: string[] = [];
@@ -802,5 +805,109 @@ describe("the answer sheet", () => {
     const device = { ...parent, session_id: randomUUID() };
     expect(await enterStudentMode(db, device, studentId)).toBe(true);
     expect(await getAnswerSheet(db, device, importId)).toEqual({ rows: [], file: null });
+  });
+});
+
+describe("suggestions of a language model", () => {
+  const suggestionsFor = async (user: UserClaims, importId: string) => {
+    const { rows } = await getAnswerSheet(db, user, importId);
+    return getSuggestions(db, user, importId, rows);
+  };
+  /** Does what the worker does at the end. */
+  const answer = (id: string, suggestions: SuggestedAnswer[]) =>
+    db
+      .update(importAnswerSuggestions)
+      .set({ status: "ready", model: "test", suggestions, finishedAt: new Date() })
+      .where(eq(importAnswerSuggestions.id, id));
+  const suggestion = (key: string, value: string): SuggestedAnswer => ({
+    key,
+    answer: value,
+    reason: "Vì thế.",
+    sure: true,
+  });
+  async function asked(user: UserClaims, importId: string) {
+    const result = await requestSuggestions(db, user, importId);
+    if ("error" in result) throw new Error(result.error);
+    const [row] = await db
+      .select()
+      .from(importAnswerSuggestions)
+      .where(eq(importAnswerSuggestions.id, result.id));
+    return row!;
+  }
+
+  it("asks only about questions without an answer, and changes none of them", async () => {
+    const parent = await register();
+    const { importId, ids } = await ready(parent, found(), ...unanswered());
+
+    const run = await asked(parent, importId);
+    expect(run.questions).toEqual([
+      expect.objectContaining({ key: ids[1], type: "single_choice", options: ["1", "2"] }),
+      expect.objectContaining({ key: ids[2], type: "short_answer", prompt: "6 + 6 = ?" }),
+    ]);
+    expect(await requestSuggestions(db, parent, importId)).toEqual({ error: "busy" });
+
+    const before = await answersIn(parent, importId);
+    await answer(run.id, [suggestion(ids[1]!, "B"), suggestion(ids[2]!, "12")]);
+    expect((await suggestionsFor(parent, importId)).byKey).toMatchObject({
+      [ids[1]!]: { answer: "B" },
+      [ids[2]!]: { answer: "12" },
+    });
+    // A suggestion is no answer: nothing can be approved or graded with it.
+    expect(await answersIn(parent, importId)).toEqual(before);
+    expect(await approveFoundQuestions(db, parent, importId, [ids[1]!])).toBe(0);
+
+    // Taken over and saved by a person, it is one, and the model is not asked about it again.
+    expect(await saveAnswers(db, parent, importId, [set(ids[1]!, "B")])).toMatchObject({
+      saved: 1,
+    });
+    expect((await asked(parent, importId)).questions.map(({ key }) => key)).toEqual([ids[2]]);
+    // What was suggested before stays while the newest request waits.
+    expect((await suggestionsFor(parent, importId)).byKey[ids[2]!]).toBeDefined();
+  });
+
+  it("drops a suggestion for a question that has been worded differently since", async () => {
+    const parent = await register();
+    const { importId, ids } = await ready(parent, ...unanswered());
+    const run = await asked(parent, importId);
+    await answer(run.id, [suggestion(ids[1]!, "12")]);
+    expect((await suggestionsFor(parent, importId)).byKey[ids[1]!]).toBeDefined();
+
+    await db
+      .update(extractedQuestions)
+      .set({ data: found({ type: "short_answer", prompt: "7 + 7 = ?", options: [], answers: [] }) })
+      .where(eq(extractedQuestions.id, ids[1]!));
+    expect((await suggestionsFor(parent, importId)).byKey).toEqual({});
+  });
+
+  it("is refused when nothing is missing, and to anyone but the owner", async () => {
+    const parent = await register();
+    const { importId: complete } = await ready(parent, found());
+    expect(await requestSuggestions(db, parent, complete)).toEqual({ error: "nothing" });
+
+    const { importId } = await ready(parent, ...unanswered());
+    expect(await requestSuggestions(db, await register(), importId)).toEqual({
+      error: "notFound",
+    });
+    await asked(parent, importId);
+    expect((await suggestionsFor(await register(), importId)).run).toBeNull();
+    // Only the server and the worker write these rows.
+    expect(
+      await isRefused(
+        withUserContext(db, parent, (tx) =>
+          tx.update(importAnswerSuggestions).set({ questions: [] }),
+        ),
+      ),
+    ).toBe(true);
+
+    const studentId = await createFamilyStudent(
+      db,
+      parent,
+      { displayName: "Bé Na", gradeLevel: 4 },
+      () => "Gia đình",
+    );
+    const device = { ...parent, session_id: randomUUID() };
+    expect(await enterStudentMode(db, device, studentId)).toBe(true);
+    expect((await getSuggestions(db, device, importId, [])).run).toBeNull();
+    expect(await requestSuggestions(db, device, importId)).toEqual({ error: "notFound" });
   });
 });

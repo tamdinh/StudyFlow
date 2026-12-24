@@ -52,7 +52,8 @@ import { endDownload, startDownload } from "./download-limit";
 export async function isWithinDailyLimit(
   tx: UserTransaction,
   claims: UserClaims,
-  table: "document_imports" | "import_answer_files" = "document_imports",
+  table:
+    "document_imports" | "import_answer_files" | "import_answer_suggestions" = "document_imports",
   limit = MAX_IMPORTS_PER_DAY,
 ): Promise<boolean> {
   const [today] = await tx

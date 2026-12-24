@@ -16,6 +16,7 @@ FailureCode = Literal[
     "aiQuota",
     "aiRefused",
     "aiAnswer",
+    "noAi",
     "unavailable",
 ]
 

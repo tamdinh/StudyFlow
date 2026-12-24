@@ -58,6 +58,11 @@ allows it.
   worker opens files in a separate process that has no passwords or keys, and limited memory and time.
   A file of answers added later is under the same rules, up to 20 a day. What is read in it are
   suggestions: the worker has no way to make one an answer, and the owner saves them.
+- **Suggested answers.** Only the owner can ask, up to 20 times a day, and only the server writes the
+  request, so nobody can use the AI key for text of their own. The questions and the pictures of their pages
+  go to the AI provider, as at import. The reply goes into `import_answer_suggestions` and nowhere else: no
+  answer key changes until the owner takes a suggestion over and saves it. A child does not see them, neither
+  in student mode nor with a login of their own.
 - **Links to documents.** Registration is open, and our server fetches what people type. It connects only to
   public addresses, by HTTP or HTTPS on their usual ports, so it cannot be used to reach its own network, other
   containers or a cloud's metadata. The check is part of the connection, also for each of up to five

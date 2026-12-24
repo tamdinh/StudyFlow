@@ -96,7 +96,7 @@ Decided on 2026-12-22: Tesseract reads scanned pages, not PaddleOCR. See
   provider, key and model on the admin page, and can test the key.
 - Checks against the document: answers that it does not state are dropped, and doubts are shown.
 - Review beside the original: a frame around the source of each question, editing, another type, approving
-  and rejecting. One button approves all questions that are complete, after asking. Only
+  and rejecting. One button approves all questions that are complete and have no warning, after asking. Only
   approving puts a question into the question bank.
 - Import from a link to such a file, also a share link of Google Drive, Google Docs or Dropbox.
 - On a phone, a camera that says when all four corners of the page are in view. The worker still cuts the
@@ -104,6 +104,8 @@ Decided on 2026-12-22: Tesseract reads scanned pages, not PaddleOCR. See
 - A second file with the answers. Its pages follow those of the exam, and no questions are taken from them.
 - An answer sheet for each import: all questions with their answers, filled in by hand, from a pasted
   list, or from a file of answers added afterwards. It also corrects answers of questions in the bank.
+- Suggested answers: the model solves the questions that have none, when asked, and shows each answer with
+  its reasons on the sheet. The owner takes them over one at a time.
 - Cutting the picture of a question out of the page by hand, and taking it away, while reviewing.
 - A draft exam of the document, if wanted, with the title, subject, grade, time and instructions that it
   prints. Approved questions join it in order.

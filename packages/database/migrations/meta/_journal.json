@@ -127,6 +127,13 @@
       "when": 1798096290319,
       "tag": "0017_add_official_exams",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798106118792,
+      "tag": "0018_add_answer_suggestions",
+      "breakpoints": true
     }
   ]
 }
