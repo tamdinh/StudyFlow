@@ -54,6 +54,20 @@ class Page(BaseModel):
     """From the separate file of answers: no questions are in it."""
 
 
+Align = Literal["left", "center", "right"]
+
+
+class TableLayout(BaseModel):
+    """How a table is shown on its page."""
+
+    words: list[str]
+    """Those of all its cells, by which it is known again in the text of a question."""
+    align: Align | None = None
+    """Where it stands, if not at the left."""
+    columns: list[Align]
+    """On which side of its cells the text of each column is."""
+
+
 class PictureLayout(BaseModel):
     """How a picture is shown: as large and as far to the side as on its page."""
 
@@ -68,6 +82,7 @@ class Document(BaseModel):
     """The file name of each picture that the text refers to, by its name there."""
     layouts: dict[str, PictureLayout] = Field(default_factory=dict)
     """By the same names. A picture without one keeps its own size."""
+    tables: list[TableLayout] = Field(default_factory=list)
 
 
 class ExtractedFields(BaseModel):

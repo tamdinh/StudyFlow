@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from ..model import Page, PictureLayout
+from ..model import Page, PictureLayout, TableLayout
 from .ocr import recognise
 from .photo import straighten
 from .pictures import PAGE_MAX_SIDE, save_picture
@@ -16,8 +16,9 @@ def read_scan(
     folder: Path,
     pictures: dict[str, str],
     layouts: dict[str, PictureLayout],
+    tables: list[TableLayout],
 ) -> Page:
-    """Adds the drawings on the page to `pictures`, and how to show them to `layouts`."""
+    """Adds the drawings on the page to `pictures`, and how the page shows things to the other two."""
     image = straighten(image)
     scan = recognise(image, first_picture=len(pictures) + 1)
     for name, region in scan.drawings.items():
@@ -26,6 +27,7 @@ def read_scan(
         cut = image.crop((int(left), int(top), int(right) + 1, int(bottom) + 1))
         pictures[name] = save_picture(cut, folder, name, photo=False)
     layouts.update(scan.layouts)
+    tables.extend(scan.tables)
     return Page(
         number=number,
         lines=scan.lines,

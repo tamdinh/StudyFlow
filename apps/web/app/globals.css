@@ -167,10 +167,10 @@
   .rich-text [data-align="right"] {
     text-align: right;
   }
-  .rich-text img[data-align="center"] {
+  .rich-text :is(img, table)[data-align="center"] {
     margin-inline: auto;
   }
-  .rich-text img[data-align="right"] {
+  .rich-text :is(img, table)[data-align="right"] {
     margin-left: auto;
   }
   /* Bilingual text, of which the reader chose one language. See `LanguageView`. */

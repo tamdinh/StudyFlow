@@ -16,12 +16,12 @@ import cv2
 import numpy as np
 from PIL import Image
 
-from ..model import Line, PictureLayout, Region
+from ..model import Align, Line, PictureLayout, Region, TableLayout
 from .columns import Word, find_columns
 from .figures import gather, layout, uncut
 from .paragraphs import Row, arrange
 from .photo import Pixels, black_on_white
-from .tables import table_text
+from .tables import side, table_layout, table_text
 
 LANGUAGES = "vie+eng"
 SECONDS = 120
@@ -53,6 +53,7 @@ class Scan:
     drawings: dict[str, Region]
     layouts: dict[str, PictureLayout] = dataclasses.field(default_factory=dict)
     """How wide each drawing is beside the text, and where it stands."""
+    tables: list[TableLayout] = dataclasses.field(default_factory=list)
 
 
 def recognise(image: Image.Image, first_picture: int = 1) -> Scan:
@@ -67,12 +68,14 @@ def recognise(image: Image.Image, first_picture: int = 1) -> Scan:
     grids = _find_grids(page)
     pieces: list[tuple[Box, str]] = []
     sure: list[float] = []
+    found_tables: list[tuple[Box, list[list[str]], list[list[Align | None]]]] = []
     for box, cells in grids:
         rows, accuracy = _read_cells(page, cells)
         filled = sum(bool(cell) for row in rows for cell in row)
         # A grid with a few signs in it is a drawing.
         if filled >= 2 and filled >= sum(len(row) for row in rows) * 0.4:
             pieces.append((box, "\n".join(table_text(rows))))
+            found_tables.append((box, rows, [[_side(page, cell) for cell in row] for row in cells]))
             sure.extend(accuracy)
             page[box[1] : box[3], box[0] : box[2]] = 255
 
@@ -112,6 +115,16 @@ def recognise(image: Image.Image, first_picture: int = 1) -> Scan:
         )
         if shown := layout(box, span, width * (0.35 if column in (1, 2) else 0.7)):
             layouts[name] = shown
+    tables = []
+    for box, rows, sides in found_tables:
+        column = part_of(box)
+        in_column = [w for w in known if part_of((w.left, w.top, w.right, w.bottom)) == column]
+        span = (
+            min((w.left for w in in_column), default=box[0]),
+            max((w.right for w in in_column), default=box[2]),
+        )
+        shown = layout(box, span, width * (0.35 if column in (1, 2) else 0.7))
+        tables.append(table_layout(rows, sides, shown.align if shown else None))
     if drawings:
         for name, (left, top, right, bottom) in drawings.items():
             pieces.append(((left, top, right, bottom), f"![]({name})"))
@@ -201,6 +214,7 @@ def recognise(image: Image.Image, first_picture: int = 1) -> Scan:
         accuracy=statistics.fmean(sure) if sure else 0.0,
         drawings={name: region(box) for name, box in drawings.items()},
         layouts=layouts,
+        tables=tables,
     )
 
 
@@ -588,6 +602,15 @@ def _read_cells(page: Pixels, rows: list[list[Box]]) -> tuple[list[list[str]], l
         for top, bottom in places
     )
     return [[_tidy(next(texts)) for _ in row] for row in rows], [word.sure for word in words]
+
+
+def _side(page: Pixels, cell: Box) -> Align | None:
+    left, top, right, bottom = cell
+    # Without what remains of the lines around it.
+    ink = np.flatnonzero((page[top + 3 : bottom - 3, left + 3 : right - 3] < 150).any(axis=0))
+    if not ink.size:
+        return None
+    return side(float(ink[0]) + 3, float(right - left - 4 - ink[-1]), right - left)
 
 
 # --- Drawings -------------------------------------------------------------------------------------

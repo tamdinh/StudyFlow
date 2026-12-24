@@ -49,8 +49,8 @@ produces only what the schema accepts.
 
 A picture is a reference to `question_assets`, which holds diagrams too. Audio is not supported yet.
 
-A paragraph or a heading may have `align` (`center` or `right`), and a picture `align` and `width` (10 to
-100, percent of the room for the text).
+A paragraph or a heading may have `align` (`center` or `right`), a table `align` (where it stands), and a
+picture `align` and `width` (10 to 100, percent of the room for the text).
 
 ## Two languages
 
@@ -66,7 +66,9 @@ show one of them; a paragraph without a language, such as a number, is always sh
 `<i>`, `<u>`, `<sup>` and `<sub>`, and answers as letters or words. A new line is a new paragraph: the worker
 has joined the lines that a page broke only because they were full (`reading/paragraphs.py`). `layouts`
 says by id how wide each picture is beside the text of its page (percent) and whether it is centred or at
-the right. Figures that stand side by side are one picture, with their captions (`reading/figures.py`). `bodyFromExtracted` turns it into `content` and `answerKey`. An answer that does not fit
+the right. A table says the same about itself and its cells with rules of hyphens and colons, as in
+Markdown: one above its first row for where it stands, one below its last for the text of each column.
+Figures that stand side by side are one picture, with their captions (`reading/figures.py`). `bodyFromExtracted` turns it into `content` and `answerKey`. An answer that does not fit
 the question is left out, never guessed, so `findProblems` reports it. The worker's `model.py` has the same
 shape in Python.
 

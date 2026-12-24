@@ -109,6 +109,25 @@ it("shows a picture as large and where the document has it", () => {
   });
 });
 
+it("shows a table and the text in its cells where the document has them", () => {
+  const [table] = richTextFromImport(
+    "| :---: |\n| a | b | c |\n| --- | --- | --- |\n| 1 | 2 | 3 |\n| :---: | --- | ---: |",
+  ).content;
+  if (table?.type !== "table") throw new Error("not a table");
+  expect(table.attrs).toEqual({ align: "center" });
+  expect(table.content.map((row) => row.content.map((cell) => cell.type))).toEqual([
+    ["tableHeader", "tableHeader", "tableHeader"],
+    ["tableCell", "tableCell", "tableCell"],
+  ]);
+  for (const row of table.content) {
+    expect(row.content.map(({ content }) => (content[0] as { attrs?: unknown }).attrs)).toEqual([
+      { align: "center" },
+      undefined,
+      { align: "right" },
+    ]);
+  }
+});
+
 it("reads the notation of imported documents", () => {
   const id = "0b8e3f7e-3f0a-4a55-9a52-0e5bb3a6f1d2";
   const doc = richTextFromImport(

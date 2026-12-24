@@ -79,17 +79,36 @@ const cellsOf = (line: string) =>
     .split(/(?<!\\)\|/)
     .map((cell) => cell.replaceAll("\\|", "|").trim());
 
+/** `---:` is at the right and `:---:` in the middle, as in Markdown. */
+const alignOf = (rule: string) =>
+  rule.endsWith(":") ? (rule.startsWith(":") ? "center" : "right") : undefined;
+
+/**
+ * A rule above the first row says where the table stands, and one below says on which side of its
+ * cells the text of each column is. The rule below the first row makes that one the header.
+ */
 function table(lines: string[], blankIds?: BlankIds): BlockNode {
-  const hasHeader = lines.length > 1 && isRule(lines[1]!);
-  const rows = lines.filter((line) => !isRule(line)).map(cellsOf);
+  const first = lines.findIndex((line) => !isRule(line));
+  const place = first > 0 ? alignOf(cellsOf(lines[0]!)[0]!) : undefined;
+  const body = lines.slice(Math.max(0, first));
+  const hasHeader = body.length > 1 && isRule(body[1]!);
+  const columns = body.findLast(isRule);
+  const aligns = columns ? cellsOf(columns).map(alignOf) : [];
+  const cell = (text: string, column: number): BlockNode => {
+    const node = paragraph(text, blankIds);
+    const align = aligns[column];
+    return align && node.type === "paragraph" ? { ...node, attrs: { align } } : node;
+  };
+  const rows = body.filter((line) => !isRule(line)).map(cellsOf);
   const width = Math.min(50, Math.max(...rows.map((row) => row.length)));
   return {
     type: "table",
+    ...(place && { attrs: { align: place } }),
     content: rows.slice(0, 100).map((row, index) => ({
       type: "tableRow",
       content: Array.from({ length: width }, (_, column) => ({
         type: hasHeader && index === 0 ? "tableHeader" : "tableCell",
-        content: [paragraph(row[column] ?? "", blankIds)],
+        content: [cell(row[column] ?? "", column)],
       })),
     })),
   };

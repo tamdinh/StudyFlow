@@ -15,7 +15,7 @@ from pdfminer.pdfdocument import PDFPasswordIncorrect
 from PIL import Image
 
 from ..errors import ImportFailure
-from ..model import Document, Line, Page, PictureLayout, Region
+from ..model import Align, Document, Line, Page, Region, TableLayout
 from ..words import tidy_tags, without_tags
 from .columns import Word, find_columns
 from .figures import gather, layout, uncut
@@ -23,7 +23,7 @@ from .paragraphs import Row, arrange
 from .pictures import PAGE_MAX_SIDE, save_picture
 from .scan import read_scan
 from .symbols import meaning
-from .tables import table_text
+from .tables import side, table_layout, table_text
 
 MAX_PAGES = 30
 DPI = 200
@@ -51,17 +51,16 @@ def read_pdf(path: Path, folder: Path) -> Document:
             raise ImportFailure("tooManyPages")
         document = Document(pages=[], pictures={})
         for page in pdf.pages:
-            document.pages.append(_read_page(page, folder, document.pictures, document.layouts))
+            document.pages.append(_read_page(page, folder, document))
             page.close()
         return document
 
 
-def _read_page(
-    page: Any, folder: Path, pictures: dict[str, str], layouts: dict[str, PictureLayout]
-) -> Page:
+def _read_page(page: Any, folder: Path, document: Document) -> Page:
+    pictures, layouts = document.pictures, document.layouts
     image: Image.Image = page.to_image(resolution=DPI).original.convert("RGB")
     if _is_unreadable(page):
-        return read_scan(image, page.page_number, folder, pictures, layouts)
+        return read_scan(image, page.page_number, folder, pictures, layouts, document.tables)
     result = Page(
         number=page.page_number,
         lines=[],
@@ -137,6 +136,12 @@ def _read_page(
         if shown := layout(box, spans.get(part, (box[0], box[2])), least):
             layouts[name] = shown
         return f"![]({name})"
+
+    for table in tables:
+        part = part_of(table.bbox)
+        least = float(page.width) * (0.35 if part in (1, 2) else 0.7)
+        shown = layout(table.bbox, spans.get(part, (table.bbox[0], table.bbox[2])), least)
+        document.tables.append(_table_layout(table, page.chars, shown.align if shown else None))
 
     in_line = _signs_in_line(page, elsewhere, picture_boxes, image, picture)
     for word in words:
@@ -231,6 +236,24 @@ def _is_real_table(table: Any) -> bool:
 def _table_lines(table: Any) -> list[str]:
     rows = [[cell or "" for cell in row] for row in table.extract()]
     return table_text([[unicodedata.normalize("NFC", cell) for cell in row] for row in rows])
+
+
+def _table_layout(table: Any, chars: list[dict[str, Any]], align: Align | None) -> TableLayout:
+    sides: list[list[Align | None]] = []
+    for row in table.rows:
+        sides.append([])
+        for cell in row.cells:
+            inside = [c for c in chars if cell and c["text"].strip() and _holds(cell, c)]
+            sides[-1].append(
+                side(
+                    min(c["x0"] for c in inside) - cell[0],
+                    cell[2] - max(c["x1"] for c in inside),
+                    cell[2] - cell[0],
+                )
+                if cell and inside
+                else None
+            )
+    return table_layout([[cell or "" for cell in row] for row in table.extract()], sides, align)
 
 
 # --- Pictures -------------------------------------------------------------------------------------
