@@ -511,6 +511,21 @@ export const vi = {
       fewer: (count: number) => `Chỉ còn ${count} câu phù hợp, đã thêm tất cả.`,
       write: "Soạn câu hỏi mới",
     },
+    official: {
+      badge: "Đề chính thức",
+      locked:
+        "Đề chính thức: không thêm, bỏ hay đổi thứ tự câu hỏi, để giữ đúng như đề gốc. Bạn vẫn sửa được nội dung, đáp án và điểm.",
+      mark: "Đánh dấu là đề chính thức",
+      markTitle: "Khóa câu hỏi của đề này?",
+      markHint:
+        "Bạn sẽ không thêm, bỏ hay đổi thứ tự câu hỏi được nữa. Câu còn chờ duyệt từ đề gốc vẫn vào đề khi bạn duyệt. Bạn mở khóa lại được.",
+      unmark: "Mở khóa câu hỏi",
+      unmarkTitle: "Mở khóa câu hỏi của đề này?",
+      unmarkHint:
+        "Đề không còn được đánh dấu là đề chính thức, và bạn có thể thêm, bỏ, đổi thứ tự câu hỏi. Chỉ nên mở khi đề đang thiếu hoặc sai so với đề gốc.",
+      refused:
+        "Đây là đề chính thức nên không thêm, bỏ hay đổi thứ tự câu hỏi được. Hãy tải lại trang, hoặc mở khóa ở trang của đề.",
+    },
     saveAndPublish: "Lưu và xuất bản",
     publishedNotice:
       "Đề này đã xuất bản. Thay đổi áp dụng cho những lần làm bài bắt đầu sau khi bạn lưu.",
@@ -1027,6 +1042,8 @@ export const vi = {
     linkHint:
       "Link đến tệp PDF, DOCX, JPG hoặc PNG, hay link chia sẻ Google Drive, Google Docs, Dropbox. Ai có link cũng phải mở được. Tối đa 20 MB và 30 trang.",
     invalidLink: "Link này không đúng. Link thường bắt đầu bằng https://",
+    official: "Đây là đề của kỳ thi chính thức",
+    officialHint: "Giữ đúng các câu hỏi của đề gốc: không thêm, bỏ hay đổi thứ tự câu trong đề.",
     createExam: "Tạo đề thi nháp từ tài liệu này",
     createExamHint:
       "Tên đề, môn, lớp, thời gian và hướng dẫn được lấy từ nội dung tài liệu. Thông tin nào tài liệu không ghi thì bạn tự bổ sung. Câu hỏi vào đề khi bạn duyệt.",
@@ -1115,7 +1132,7 @@ export const vi = {
     finishedExam: "Đề thi từ tài liệu này:",
     finishedExamHint: "Đề không còn là bản nháp, nên câu duyệt thêm sẽ không tự vào đề.",
     examSource: {
-      title: "Đề nháp được tạo từ",
+      title: "Đề được tạo từ",
       pending: (count: number) =>
         `Còn ${count} câu trong tài liệu chờ bạn duyệt. Câu được duyệt sẽ tự vào đề.`,
       review: "Duyệt câu hỏi",

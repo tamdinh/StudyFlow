@@ -15,7 +15,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { examDetailsSchema } from "@/lib/exam-schemas";
 import { MAX_IMPORTS_PER_DAY, MAX_RETRIES, type ImportRequest } from "@/lib/import-schemas";
-import { getExam, saveExam } from "@/services/exams";
+import { getExam, saveExam, setExamOfficial } from "@/services/exams";
 import { getCurriculumTree } from "@/services/curriculum";
 import { addQuestionImage, listStoredFiles } from "@/services/files";
 import type { Storage } from "@/services/files/storage";
@@ -577,6 +577,71 @@ describe("a draft exam", () => {
     await db.delete(exams).where(eq(exams.id, examId));
     expect((await getImport(db, user, importId))!.exam).toBeNull();
     expect(await approveFoundQuestion(db, user, ids[2]!)).toHaveProperty("questionId");
+  });
+
+  it("takes answers from the sheet on an official paper, without changing its questions", async () => {
+    const user = await register();
+    const { importId, ids, examId } = await readyWithExam(user, ["Một?", "Hai?"]);
+    await setExamOfficial(db, user, examId, true);
+    const answer = (foundId: string) => saveAnswers(db, user, importId, [set(foundId, "A")]);
+    const questionIds = async () =>
+      (await getExam(db, user, examId))!.sections.flatMap(({ questions: list }) =>
+        list.map(({ id }) => id),
+      );
+
+    await approveFoundQuestion(db, user, ids[0]!);
+    const before = await questionIds();
+    // A question in the bank gets a new version, which the exam then uses.
+    expect(await answer(ids[0]!)).toEqual({ saved: 1, refused: [] });
+    expect(await questionIds()).toEqual(before);
+    expect((await getExam(db, user, examId))!.sections[0]!.questions[0]).toMatchObject({
+      version: 2,
+      body: { answerKey: { type: "single_choice" } },
+    });
+    // One that still waits keeps its answer, and goes into the paper when approved.
+    expect(await answer(ids[1]!)).toEqual({ saved: 1, refused: [] });
+    await approveFoundQuestion(db, user, ids[1]!);
+    expect(await order(user, examId)).toEqual([["Một?", "Hai?"]]);
+  });
+
+  it("keeps the questions of an official paper, apart from those still to be approved", async () => {
+    const user = await register();
+    const other = await register();
+    const { ids, examId } = await readyWithExam(user, ["Một?", "Hai?", "Ba?"]);
+    await approveFoundQuestion(db, user, ids[0]!);
+    await approveFoundQuestion(db, user, ids[2]!);
+    expect(await setExamOfficial(db, other, examId, true)).toBe(false);
+    expect(await setExamOfficial(db, user, examId, true)).toBe(true);
+    const exam = (await getExam(db, user, examId))!;
+    const [one, three] = exam.sections[0]!.questions.map(({ id }) => id);
+    const save = (...questions: (string | undefined)[]) =>
+      saveExam(db, user, examId, {
+        details: examDetailsSchema.parse({ ...exam, title: "Tên mới", description: "" }),
+        sections: [
+          {
+            title: "Phần A",
+            questions: questions.map((id) => ({ questionId: id!, points: 2 })),
+          },
+        ],
+      });
+    const extra = await readyWithExam(user, ["Thêm?"]);
+    const added = await approveFoundQuestion(db, user, extra.ids[0]!);
+    const { questionId } = added as { questionId: string };
+
+    expect(await save(one)).toBe("official");
+    expect(await save(three, one)).toBe("official");
+    expect(await save(one, three, questionId)).toBe("official");
+    expect(await save(one, questionId)).toBe("official");
+    expect(await order(user, examId)).toEqual([["Một?", "Ba?"]]);
+    // Its settings, its section's title and what a question is worth can still be changed.
+    expect(await save(one, three)).toEqual({ id: examId });
+
+    await db.update(exams).set({ status: "published" }).where(eq(exams.id, examId));
+    await approveFoundQuestion(db, user, ids[1]!);
+    expect(await order(user, examId)).toEqual([["Một?", "Hai?", "Ba?"]]);
+
+    expect(await setExamOfficial(db, user, examId, false)).toBe(true);
+    expect(await save(one)).toEqual({ id: examId });
   });
 });
 

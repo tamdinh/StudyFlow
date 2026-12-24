@@ -27,8 +27,10 @@ test("a parent adds the answers that an exam does not have", async ({ page, brow
         "Câu 3. Sáu cộng sáu bằng mấy?",
       ]),
     );
+  await page.getByRole("checkbox", { name: "Đây là đề của kỳ thi chính thức" }).check();
   await page.getByRole("button", { name: "Tải lên và tìm câu hỏi" }).click();
   await expect(page).toHaveURL(/\/imports\/[0-9a-f-]{36}$/);
+  const importAddress = page.url();
   await runWorker();
   await expect(page.getByText("3 câu chưa có đáp án.")).toBeVisible({ timeout: 15_000 });
   await page.getByRole("link", { name: "Thêm đáp án" }).click();
@@ -89,4 +91,11 @@ test("a parent adds the answers that an exam does not have", async ({ page, brow
     "aria-pressed",
     "true",
   );
+
+  // The paper is official: the sheet filled it in, and it still has exactly its questions.
+  await page.goto(importAddress);
+  await page.getByRole("link", { name: "de-khong-dap-an", exact: true }).click();
+  await expect(page.getByText("Đề chính thức", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^3 câu · /)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Đáp án", exact: true })).toBeVisible();
 });

@@ -191,6 +191,23 @@ def test_a_draft_exam_has_what_the_document_states(database, owner, stated, expe
     assert exam_of(database, import_id) == expected
 
 
+@pytest.mark.parametrize("official", [True, False])
+def test_the_exam_of_an_official_paper_is_marked(database, owner, official):
+    import_id = queue(database, owner, 1900)
+    ask_for_exam(database, import_id)
+    if official:
+        database.execute(
+            """update document_imports set details = details || '{"official": true}' where id = %s""",
+            (import_id,),
+        )
+    assert jobs.finish(database, jobs.claim(database), RESULT)
+    marked = database.execute(
+        "select is_official from exams join document_imports on exam_id = exams.id where document_imports.id = %s",
+        (import_id,),
+    ).fetchone()
+    assert marked == (official,)
+
+
 def test_no_exam_unless_the_owner_asked_for_one(database, owner):
     import_id = queue(database, owner, 1900)
     assert jobs.finish(database, jobs.claim(database), replace(RESULT, exam=ExtractedExam(title="Đề số 1")))

@@ -9,13 +9,31 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import type { ExamStatus, SaveExamResult } from "@/lib/exam-schemas";
 import type { ActionResult } from "@/lib/form-schemas";
 import { getMessages } from "@/lib/i18n";
-import { archiveExamAction, deleteExamAction, publishExamAction } from "./actions";
+import {
+  archiveExamAction,
+  deleteExamAction,
+  publishExamAction,
+  setExamOfficialAction,
+} from "./actions";
 import { ExamProblems } from "./exam-problems";
 
-type ExamActionsProps = { examId: string; status: ExamStatus; isAssigned: boolean };
+type ExamActionsProps = {
+  examId: string;
+  status: ExamStatus;
+  isAssigned: boolean;
+  isOfficial: boolean;
+  /** Whether it can be marked as official: it was made of a document, or is marked already. */
+  canBeOfficial: boolean;
+};
 
 /** What can be done with an exam in its present state. */
-export function ExamActions({ examId, status, isAssigned }: ExamActionsProps) {
+export function ExamActions({
+  examId,
+  status,
+  isAssigned,
+  isOfficial,
+  canBeOfficial,
+}: ExamActionsProps) {
   const { exams: text, form } = getMessages();
   const [error, setError] = useState<string>();
   const [problems, setProblems] = useState<ExamProblem[]>([]);
@@ -56,6 +74,16 @@ export function ExamActions({ examId, status, isAssigned }: ExamActionsProps) {
         <Link href={`/exams/${examId}/preview`} className={outline}>
           {text.preview}
         </Link>
+        {status !== "archived" && canBeOfficial && (
+          <ConfirmAction
+            size="sm"
+            variant="default"
+            label={isOfficial ? text.official.unmark : text.official.mark}
+            title={isOfficial ? text.official.unmarkTitle : text.official.markTitle}
+            hint={isOfficial ? text.official.unmarkHint : text.official.markHint}
+            action={setExamOfficialAction.bind(null, examId, !isOfficial)}
+          />
+        )}
         {status !== "archived" && (
           <ConfirmAction
             size="sm"
