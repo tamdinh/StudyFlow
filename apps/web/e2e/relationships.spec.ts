@@ -18,6 +18,7 @@ test("a second parent joins the family through a link that works once", async ({
   await register(page, "Phụ huynh", "Lan");
   await addChild(page, "An");
   await page.getByRole("link", { name: "Gia đình", exact: true }).click();
+  await page.getByRole("link", { name: "Con và phụ huynh" }).click();
   const link = await invite(page, "Mời phụ huynh khác");
   await expectNoSidewaysScroll(page);
 
@@ -55,6 +56,7 @@ test("a student with a login joins and leaves a family", async ({ page, browser 
   await register(page, "Phụ huynh", "Lan");
   await addChild(page, "An");
   await page.getByRole("link", { name: "Gia đình", exact: true }).click();
+  await page.getByRole("link", { name: "Con và phụ huynh" }).click();
   const link = await invite(page, "Mời học sinh có tài khoản riêng");
 
   const context = await browser.newContext();
@@ -64,7 +66,7 @@ test("a student with a login joins and leaves a family", async ({ page, browser 
   await student.getByRole("button", { name: "Chấp nhận lời mời" }).click();
   await expect(heading(student)).toHaveText("Chào Minh!");
 
-  await page.goto("/family");
+  await page.goto("/family/members");
   await expect(page.getByRole("listitem", { name: "Minh" })).toContainText("Có tài khoản riêng");
 
   await student.getByRole("link", { name: "Tài khoản" }).click();

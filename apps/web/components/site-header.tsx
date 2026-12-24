@@ -1,4 +1,4 @@
-import { Camera, Check, Library } from "lucide-react";
+import { Camera, Library, Users } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "@/components/brand/logo";
@@ -75,9 +75,9 @@ export function PhoneBar() {
         <Camera aria-hidden />
         {nav.capture}
       </Link>
-      <NavLink href="/results" className={barClass}>
-        <Check aria-hidden />
-        {nav.results}
+      <NavLink href="/family" also={["/students", "/learn"]} className={barClass}>
+        <Users aria-hidden />
+        {nav.family}
       </NavLink>
     </nav>
   );

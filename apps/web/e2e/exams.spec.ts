@@ -162,8 +162,11 @@ test("a child takes a timed exam on a parent's account, and the parent grades it
   await page.getByRole("button", { name: "Về trang phụ huynh" }).click();
   await expect(page).toHaveURL("/exams");
 
-  await page.goto(examPage);
-  await page.getByRole("link", { name: "Xem bài làm" }).click();
+  // The menu leads to the family, which opens on what waits for a mark.
+  await page.getByRole("link", { name: "Gia đình", exact: true }).click();
+  const waiting = page.getByRole("region", { name: "Bài chờ chấm (1)" });
+  await expectNoSidewaysScroll(page);
+  await waiting.getByRole("link", { name: "Chấm bài" }).click();
   await expect(page.getByText("Chờ chấm 1 câu")).toBeVisible();
   await expect(page.getByText("Con mèo nhà em màu vàng.")).toBeVisible();
   await page.getByLabel("Điểm (tối đa 1)").last().fill("2");
@@ -178,6 +181,10 @@ test("a child takes a timed exam on a parent's account, and the parent grades it
   await page.getByRole("button", { name: "Lưu lời phê" }).click();
   await expect(page.getByText("Đã lưu lời phê.")).toBeVisible();
   await expectNoSidewaysScroll(page);
+
+  await page.goto("/family");
+  await expect(page.getByRole("region", { name: "Minh" })).toBeVisible();
+  await expect(page.getByRole("region", { name: /^Bài chờ chấm/ })).toHaveCount(0);
 
   await page.goto(examPage);
   await page.getByRole("button", { name: "Công bố kết quả" }).click();
@@ -362,7 +369,9 @@ test("the marks are kept per child, every time, and the exam can be given again"
   await expect(row.getByText("Đã giao cho con")).toBeVisible();
   await expect(row.getByRole("link", { name: "Xem bài làm" })).toHaveCount(0);
 
+  // The old address of the results still leads to them.
   await page.goto("/results");
+  await expect(page).toHaveURL("/family");
   const result = page.getByRole("region", { name: "Minh" }).getByRole("listitem", {
     name: "Bài ôn",
   });
@@ -373,7 +382,7 @@ test("the marks are kept per child, every time, and the exam can be given again"
   await expect(result.getByText("Con làm lại được")).toBeVisible();
 
   await take("Đúng");
-  await page.goto("/results");
+  await page.goto("/family");
   await expect(result.getByText("đã làm 2 lần")).toBeVisible();
   await expect(result.getByText(/Lần 2 · nộp/)).toBeVisible();
   await expect(result.getByText(/Lần 1 · nộp/)).toBeVisible();
