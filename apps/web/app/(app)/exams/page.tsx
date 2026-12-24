@@ -7,8 +7,6 @@ import { LibraryHeader } from "@/features/exams/library-header";
 import { requireAdult } from "@/lib/auth/current-user";
 import { getDatabase } from "@/lib/db";
 import { getMessages } from "@/lib/i18n";
-import { outOfTen } from "@/lib/marks";
-import { listSubmittedAttempts, type SubmittedAttempt } from "@/services/assignments";
 import { listExams, type ExamSummary } from "@/services/exams";
 import { listImports, type ImportSummary } from "@/services/imports";
 import { listFamilyStudents } from "@/services/students";
@@ -17,20 +15,10 @@ const { exams: text } = getMessages();
 
 export const metadata: Metadata = { title: text.title };
 
-/** What an exam waits for, the most pressing first. */
-function stateOf(
-  exam: ExamSummary,
-  source: ImportSummary | undefined,
-  attempt: SubmittedAttempt | undefined,
-): LibraryState {
+/** What the exam itself waits for. Marks belong to the children: see their results. */
+function stateOf(exam: ExamSummary, source: ImportSummary | undefined): LibraryState {
   if (source && source.pending > 0) {
     return { kind: "check", count: source.pending, href: `/imports/${source.id}` };
-  }
-  if (attempt) {
-    const href = `/exams/${exam.id}/attempts/${attempt.id}`;
-    return attempt.score === null
-      ? { kind: "waiting", count: exam.ungradedCount, href }
-      : { kind: "done", score: outOfTen(attempt.score, attempt.maxScore), href };
   }
   if (exam.assignmentCount > 0) return { kind: "given" };
   return { kind: exam.questionCount > 0 ? "ready" : "draft" };
@@ -40,10 +28,9 @@ export default async function ExamsPage({ searchParams }: PageProps<"/exams">) {
   const { claims } = await requireAdult();
   const archived = (await searchParams).view === "archived";
   const db = getDatabase();
-  const [exams, imports, attempts, students] = await Promise.all([
+  const [exams, imports, students] = await Promise.all([
     listExams(db, claims, { archived }),
     listImports(db, claims),
-    listSubmittedAttempts(db, claims),
     listFamilyStudents(db, claims),
   ]);
 
@@ -56,11 +43,7 @@ export default async function ExamsPage({ searchParams }: PageProps<"/exams">) {
       details: [exam.grade, source?.fileName].filter(Boolean).join(" · "),
       subject: exam.subject,
       questionCount: exam.questionCount + (source?.pending ?? 0),
-      state: stateOf(
-        exam,
-        source,
-        attempts.find(({ examId }) => examId === exam.id),
-      ),
+      state: stateOf(exam, source),
       isAssigned: exam.assignmentCount > 0,
       isArchived: archived,
     };

@@ -15,8 +15,6 @@ import { archiveExamAction, deleteExamAction } from "./actions";
 
 export type LibraryState =
   | { kind: "check"; count: number; href: string }
-  | { kind: "done"; score: string; href: string }
-  | { kind: "waiting"; count: number; href: string }
   | { kind: "ready" | "given" | "draft" | "reading" | "unreadable" };
 
 export type LibraryRow = {
@@ -152,7 +150,7 @@ export function ExamLibrary({
 }
 
 function State({ state }: { state: LibraryState }) {
-  const { assignments, exams } = getMessages();
+  const { exams } = getMessages();
   const text = exams.library;
   const flag = "inline-block rounded-sm px-2.5 py-1 text-sm font-semibold";
   switch (state.kind) {
@@ -160,19 +158,6 @@ function State({ state }: { state: LibraryState }) {
       return (
         <span className={cn(flag, "bg-warning text-warning-foreground")}>
           {text.check(state.count)}
-        </span>
-      );
-    case "waiting":
-      return (
-        <span className={cn(flag, "bg-warning text-warning-foreground")}>
-          {assignments.waiting(state.count)}
-        </span>
-      );
-    case "done":
-      return (
-        <span className="flex items-baseline gap-2">
-          <span className="font-hand text-3xl leading-none text-pen">{state.score}</span>
-          <span>{text.points}</span>
         </span>
       );
     case "given":
@@ -202,11 +187,6 @@ function Actions({
       {state.kind === "check" && (
         <Link href={state.href} className={outline}>
           {text.review}
-        </Link>
-      )}
-      {(state.kind === "done" || state.kind === "waiting") && (
-        <Link href={state.href} className={outline}>
-          {text.attempt}
         </Link>
       )}
       {(state.kind === "reading" || state.kind === "unreadable") && (

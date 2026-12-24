@@ -27,6 +27,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { examInputSchema, type AnswerSave, type ExamDraft } from "@/lib/exam-schemas";
 import { questionFiltersSchema, questionInputSchema } from "@/lib/question-schemas";
 import {
+  listChildResults,
   assignExam,
   listExamAssignments,
   listStudentAssignments,
@@ -34,7 +35,14 @@ import {
   withdrawAssignment,
 } from "@/services/assignments";
 import { addToCurriculum, deleteFromCurriculum, getCurriculumTree } from "@/services/curriculum";
-import { deleteExam, getExam, listExams, publishExam, saveExam } from "@/services/exams";
+import {
+  setExamArchived,
+  deleteExam,
+  getExam,
+  listExams,
+  publishExam,
+  saveExam,
+} from "@/services/exams";
 import { getQuestionImageLink } from "@/services/files";
 import type { Storage } from "@/services/files/storage";
 import { gradeByTeacher } from "@/services/grading";
@@ -392,6 +400,41 @@ describe("exams", () => {
     expect(await withdrawAssignment(db, parent, assignmentId)).toBe("started");
     await again();
     expect(await listStudentAssignments(db, child, studentId)).toHaveLength(2);
+  });
+});
+
+describe("results of the children", () => {
+  it("keeps every time a child did an exam together, and tells when to give it again", async () => {
+    const { parent, child, studentId, examId, assignmentId } = await assigned();
+    const retake = async () => (await listChildResults(db, parent))[0]?.retake;
+    const first = await start(child, assignmentId);
+    expect(await listChildResults(db, parent)).toEqual([]);
+    await submitAttempt(db, child, first.id, [answer(first.ids[0]!)]);
+    expect(await retake()).toBe("give");
+
+    await assignExam(db, parent, examId, { studentIds: [studentId], dueAt: null, maxAttempts: 2 });
+    expect(await retake()).toBe("open");
+    const again = (await listStudentAssignments(db, child, studentId)).find(
+      ({ id }) => id !== assignmentId,
+    )!;
+    const second = await start(child, again.id);
+    await submitAttempt(db, child, second.id, [answer(second.ids[0]!), answer(second.ids[1]!)]);
+
+    // Each assignment counts from one, the results count through.
+    expect(await listChildResults(db, parent)).toMatchObject([
+      {
+        studentId,
+        examId,
+        retake: "open",
+        attempts: [
+          { id: second.id, number: 2, score: 4, maxScore: 4 },
+          { id: first.id, number: 1, score: 2, maxScore: 4 },
+        ],
+      },
+    ]);
+    await setExamArchived(db, parent, examId, true);
+    expect(await retake()).toBeNull();
+    expect(await listChildResults(db, await register("parent"))).toEqual([]);
   });
 });
 
