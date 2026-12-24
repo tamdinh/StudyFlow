@@ -25,7 +25,7 @@ import { isPhoto } from "@/lib/open-photo";
 import { cn } from "@/lib/utils";
 import type { CurriculumTree } from "@/services/curriculum";
 import { Camera } from "./camera";
-import { combinePhotos } from "./combine-photos";
+import { asOneDocument, inOrder } from "./as-one-document";
 
 type UploadFormProps = { curriculum: CurriculumTree; initialPlacement: Placement };
 
@@ -48,9 +48,6 @@ const extensionOf = (name: string) => /\.([a-z\d]{1,4})$/i.exec(name)?.[1]?.toUp
 
 const megabytes = (bytes: number) =>
   `${Math.max(0.1, bytes / 1024 / 1024).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} MB`;
-
-/** By name, IMG_9 before IMG_10: cameras count. */
-const inOrder = (a: File, b: File) => a.name.localeCompare(b.name, "vi", { numeric: true });
 
 export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
   const { form, imports: text, questions } = getMessages();
@@ -95,22 +92,6 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
     setError(undefined);
   };
 
-  /** The chosen files as the one file that is uploaded, or what is wrong with them. */
-  const asOneDocument = async (chosen: File[]) => {
-    const first = chosen[0]!;
-    if (chosen.length > 1 && !chosen.every(isPhoto)) return text.onlyPhotosTogether;
-    if (chosen.length > MAX_PAGES) return text.failures.tooManyPages;
-    if (chosen.length === 1 && (!isPhoto(first) || /^image\/(jpeg|png)$/.test(first.type))) {
-      return { document: first as Blob, fileName: first.name };
-    }
-    try {
-      const fileName = `${first.name.replace(/\.[^.]*$/, "")}.pdf`;
-      return { document: await combinePhotos(chosen), fileName };
-    } catch {
-      return text.uploadErrors.type;
-    }
-  };
-
   const submit = () =>
     startTransition(async () => {
       setError(undefined);
@@ -146,9 +127,9 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
       }
       if (files.length === 0) return setError(text.fileMissing);
       if (hasAnswersFile && answerFiles.length === 0) return setError(text.answers.missing);
-      const exam = await asOneDocument(files);
+      const exam = await asOneDocument(files, text);
       if (typeof exam === "string") return setError(exam);
-      const answers = hasAnswersFile ? await asOneDocument(answerFiles) : null;
+      const answers = hasAnswersFile ? await asOneDocument(answerFiles, text) : null;
       if (typeof answers === "string") return setError(answers);
       const body = answers ? new Blob([exam.document, answers.document]) : exam.document;
       if (body.size > MAX_DOCUMENT_BYTES) return setError(text.uploadErrors.size);

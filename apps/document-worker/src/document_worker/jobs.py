@@ -15,7 +15,7 @@ from psycopg.types.json import Jsonb
 
 from .errors import FailureCode
 from .exam import subject_name
-from .model import ExtractedExam, FileType, FoundQuestion, Method, Page
+from .model import ExtractedExam, FileType, FoundAnswer, FoundQuestion, Method, Page
 from .settings import AiChoice
 from .words import paragraphs
 
@@ -37,6 +37,16 @@ class Job:
     answers_file_type: FileType | None = None
     answers_storage_key: str | None = None
     """Both, or neither: a second file with the answers."""
+
+
+@dataclass(frozen=True)
+class AnswerJob:
+    """A file of answers that was added to an import which had already been read."""
+
+    id: uuid.UUID
+    file_type: FileType
+    storage_key: str
+    attempts: int
 
 
 @dataclass(frozen=True)
@@ -292,4 +302,59 @@ def _create_exam(cursor: psycopg.Cursor[tuple[object, ...]], job: Job, exam: Ext
             "instructions": exam.instructions,
             "minutes": exam.duration_minutes,
         },
+    )
+
+
+def claim_answers(connection: Connection) -> AnswerJob | None:
+    """The oldest file of answers that is waiting, taken as `claim` takes a document."""
+    connection.execute(
+        """
+        update import_answer_files set status = 'failed', error_code = 'timeout', finished_at = now()
+        where status = 'processing' and started_at < now() - %s and attempts >= %s
+        """,
+        (STALE, MAX_ATTEMPTS),
+    )
+    with connection.cursor(row_factory=class_row(AnswerJob)) as cursor:
+        return cursor.execute(
+            """
+            update import_answer_files
+            set status = 'processing', attempts = attempts + 1, started_at = now()
+            where id = (
+              select id from import_answer_files
+              where status = 'queued' or (status = 'processing' and started_at < now() - %s)
+              order by created_at limit 1 for update skip locked
+            )
+            returning id, file_type::text, storage_key, attempts
+            """,
+            (STALE,),
+        ).fetchone()
+
+
+def release_answers(connection: Connection, job: AnswerJob, *, counts: bool) -> None:
+    connection.execute(
+        "update import_answer_files set status = 'queued', attempts = attempts - %s, started_at = null"
+        f" where {_IS_OURS}",
+        (0 if counts else 1, job.id, job.attempts),
+    )
+
+
+def fail_answers(connection: Connection, job: AnswerJob, code: FailureCode) -> None:
+    connection.execute(
+        "update import_answer_files set status = 'failed', error_code = %s, finished_at = now()"
+        f" where {_IS_OURS}",
+        (code, job.id, job.attempts),
+    )
+
+
+def finish_answers(
+    connection: Connection,
+    job: AnswerJob,
+    method: Method,
+    answers: list[FoundAnswer],
+) -> None:
+    """Writes only what the file says, into this table. A person decides what becomes an answer."""
+    connection.execute(
+        "update import_answer_files set status = 'ready', method = %s, answers = %s, finished_at = now()"
+        f" where {_IS_OURS}",
+        (method, Jsonb([each.model_dump() for each in answers]), job.id, job.attempts),
     )

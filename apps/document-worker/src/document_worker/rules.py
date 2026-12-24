@@ -42,6 +42,8 @@ _instruction = re.compile(
 )
 _answer_line = re.compile(r"(?i)^\W*(?:đáp\s+án(?:\s+đúng)?|answer|chọn)\s*(?:là)?\s*[:.]?\s+(?=\S)|"
                           r"^\W*(?:đáp\s+án|answer)\s*:\s*")  # fmt: skip
+_result = re.compile(r"(?i)^\W*đáp\s+số\s*:\s*(?=\S)")
+"""How a solution names its result."""
 _explanation = re.compile(r"(?i)^\W*(lời\s+giải|giải\s+thích|hướng\s+dẫn(\s+giải)?|explanation)\s*[:.]?\s*")
 # "~ End of Paper ~" or "--- HẾT ---". A lone "Hết" without capitals or strokes may be part of a question.
 _the_end = re.compile(
@@ -119,6 +121,15 @@ def _is_same(one: FoundQuestion, other: FoundQuestion) -> bool:
         re.findall(r"\d+", a) == re.findall(r"\d+", b)
         and SequenceMatcher(None, a, b, autojunk=False).ratio() > 0.95
     )
+
+
+def read_answer_list(document: Document) -> dict[int, str]:
+    """
+    The answers of a file that has nothing but answers, by the numbers of their questions: a table, a
+    list, or solutions.
+    """
+    lines = [(page, _result.sub("Đáp án: ", text)) for page, text in _lines_of(document)]
+    return _read_answer_file(lines)
 
 
 def _read_answer_file(lines: list[tuple[int, str]]) -> dict[int, str]:
@@ -218,15 +229,27 @@ def _read_key(lines: list[str]) -> dict[int, str]:
             for number, answer in letters:
                 key.setdefault(int(number), answer.upper())
         elif one := _named_start.match(plain) or _plain_start.match(plain):
+            number = int(one[1])
             if rest := plain[one.end() :].strip():
-                key.setdefault(int(one[1]), rest)
+                for each, answer in _numbered_in_a_row(number, rest):
+                    key.setdefault(each, answer)
     return key
+
+
+def _numbered_in_a_row(number: int, rest: str) -> Iterator[tuple[int, str]]:
+    """ "12   2) 45   3) 7" after "1)": several answers in one line, whose numbers count on."""
+    while following := re.search(rf"(?<=\S)(?:\s*[;|]\s*|\s+){number + 1}\s*[.):]\s+(?=\S)", rest):
+        yield number, rest[: following.start()].rstrip(" ;,")
+        number, rest = number + 1, rest[following.end() :]
+    yield number, rest
 
 
 def _key_table(text: str) -> Iterator[tuple[int, str]]:
     rows = [
         [without_tags(cell).strip() for cell in re.split(r"(?<!\\)\|", row.strip()[1:-1])]
         for row in text.split("\n")
+        # The rule below a header holds no answers.
+        if not re.fullmatch(r"[|\s:-]+", row)
     ]
 
     def number_in(cell: str) -> int | None:

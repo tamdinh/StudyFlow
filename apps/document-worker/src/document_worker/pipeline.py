@@ -10,14 +10,28 @@ from pathlib import Path
 
 from . import ai, check, exam, rules
 from .errors import ImportFailure, TemporaryFailure
-from .jobs import MAX_ATTEMPTS, Connection, Job, Result, StoredFile, fail, finish, record_ai_error, release
-from .model import Document, ExtractedExam, FoundQuestion
+from .jobs import (
+    MAX_ATTEMPTS,
+    AnswerJob,
+    Connection,
+    Job,
+    Result,
+    StoredFile,
+    fail,
+    fail_answers,
+    finish,
+    finish_answers,
+    record_ai_error,
+    release,
+    release_answers,
+)
+from .model import Document, ExtractedExam, FoundAnswer, FoundQuestion
 from .providers import LanguageModel, describe_failure
 from .reading.pdf import MAX_PAGES
 from .reading.tables import with_alignment
 from .sandbox import read_document
 from .storage import Storage
-from .words import words_of
+from .words import without_tags, words_of
 
 MAX_QUESTIONS = 200
 MAX_TEXT = 20_000
@@ -114,7 +128,11 @@ def analyse_or_fall_back(
 
 
 def _report(
-    connection: Connection, model: LanguageModel | None, job: Job, error: Exception, used_rules: bool
+    connection: Connection,
+    model: LanguageModel | None,
+    job_id: uuid.UUID,
+    error: Exception,
+    used_rules: bool,
 ) -> None:
     assert model is not None  # noqa: S101, only a model reports
     code: str
@@ -125,7 +143,7 @@ def _report(
     status, detail = describe_failure(model, error)
     log.warning(
         "Import %s: the AI failed (%s), %s: %s",
-        job.id,
+        job_id,
         code,
         "reading by rules instead" if used_rules else "and rules cannot read the document",
         detail,
@@ -143,7 +161,7 @@ def _report(
         )
     except Exception:
         # The import matters more than the note about it.
-        log.exception("Import %s: the AI's failure was not recorded", job.id)
+        log.exception("Import %s: the AI's failure was not recorded", job_id)
 
 
 def attach_layouts(
@@ -183,6 +201,76 @@ def attach_layouts(
     }
 
 
+MAX_ANSWERS = 400
+
+
+def read_answers(document: Document, folder: Path, model: LanguageModel | None) -> list[FoundAnswer]:
+    if model:
+        found = check.verify_file_answers(ai.find_answers(model, document, folder), document)
+    else:
+        found = [
+            FoundAnswer(number=str(number), answer=answer)
+            for number, answer in rules.read_answer_list(document).items()
+        ]
+    for each in found:
+        each.number = each.number.strip(" .")[:20]
+        each.answer = without_tags(each.answer).replace("\0", "").strip()[:MAX_TEXT]
+        each.explanation = (each.explanation or "").replace("\0", "").strip()[:MAX_TEXT] or None
+    found = [each for each in found if each.number and each.answer]
+    if not found:
+        raise ImportFailure("noAnswers")
+    return found[:MAX_ANSWERS]
+
+
+def process_answers(
+    connection: Connection,
+    storage: Storage,
+    model: LanguageModel | None,
+    job: AnswerJob,
+) -> bool:
+    """Reads one file of answers. False when a service did not answer, as `process`."""
+    log.info("Answers %s: %s, attempt %s", job.id, job.file_type, job.attempts)
+    try:
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            source = folder / "original"
+            storage.download(job.storage_key, source)
+            document = read_document(job.file_type, source, folder)
+            used = model
+            try:
+                found = read_answers(document, folder, model)
+            except Exception as error:
+                if model is None:
+                    raise
+                # By rules, as for an exam.
+                try:
+                    found = read_answers(document, folder, None)
+                except ImportFailure:
+                    _report(connection, model, job.id, error, used_rules=False)
+                    raise error from error.__cause__
+                _report(connection, model, job.id, error, used_rules=True)
+                used = None
+            finish_answers(connection, job, "ai" if used else "rules", found)
+            log.info("Answers %s: %s found", job.id, len(found))
+        return True
+    except ImportFailure as failure:
+        log.warning("Answers %s failed: %s", job.id, failure.code)
+        fail_answers(connection, job, failure.code)
+        return True
+    except (KeyboardInterrupt, SystemExit):
+        release_answers(connection, job, counts=False)
+        raise
+    except TemporaryFailure as error:
+        log.warning("Answers %s: no answer from a service: %s", job.id, error.__cause__)
+    except Exception:
+        log.exception("Answers %s: unexpected error", job.id)
+    if job.attempts >= MAX_ATTEMPTS:
+        fail_answers(connection, job, "unavailable")
+    else:
+        release_answers(connection, job, counts=True)
+    return False
+
+
 def _store(connection: Connection, storage: Storage, job: Job, result: Result) -> None:
     uploaded: list[str] = []
     is_kept = False
@@ -218,7 +306,7 @@ def process(
             document = read_document(job.file_type, source, folder)
             if answers := _read_answers(job, storage, folder / "answers"):
                 document = add_answers(document, answers)
-            report = functools.partial(_report, connection, model, job)
+            report = functools.partial(_report, connection, model, job.id)
             found, about, used = analyse_or_fall_back(document, folder, model, report)
             result = Result(
                 method="ai" if used else "rules",

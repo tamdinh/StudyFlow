@@ -141,6 +141,66 @@ export const documentImportPages = pgTable(
   ],
 );
 
+/** An answer as a file of answers states it, for the question with that number. */
+export type FoundAnswer = {
+  number: string;
+  answer: string;
+  explanation: string | null;
+  /** False when it was read from a picture and the line it comes from was not found again. */
+  checked: boolean;
+};
+
+/**
+ * A file of answers that was added to an import after it had been read, and the job of reading it.
+ * What it says are suggestions: they count only once the owner saves them. Like imports, users cannot
+ * insert or change rows themselves.
+ */
+export const importAnswerFiles = pgTable(
+  "import_answer_files",
+  {
+    id: primaryId(),
+    importId: uuid("import_id").notNull(),
+    ownerId: uuid("owner_id").notNull(),
+    fileName: text("file_name").notNull(),
+    fileType: importFileType("file_type").notNull(),
+    storageKey: text("storage_key").notNull().unique(),
+    status: importStatus("status").notNull().default("queued"),
+    attempts: smallint("attempts").notNull().default(0),
+    startedAt: time("started_at"),
+    finishedAt: time("finished_at"),
+    errorCode: text("error_code"),
+    method: importMethod("method"),
+    answers: jsonb("answers").$type<FoundAnswer[]>(),
+    ...timestamps(),
+  },
+  (table) => [
+    index("import_answer_files_import_id_created_at_index").on(table.importId, table.createdAt),
+    index("import_answer_files_open_index")
+      .on(table.createdAt)
+      .where(sql`${table.status} in ('queued', 'processing')`),
+    foreignKey({
+      name: "import_answer_files_import_fk",
+      columns: [table.importId, table.ownerId],
+      foreignColumns: [documentImports.id, documentImports.ownerId],
+    }).onDelete("cascade"),
+    check("import_answer_files_file_name_check", isTrimmed(table.fileName, 200)),
+    check(
+      "import_answer_files_error_check",
+      sql`(${table.status} = 'failed') = (${table.errorCode} is not null)`,
+    ),
+    check(
+      "import_answer_files_answers_check",
+      sql`${table.status} <> 'ready' or (${table.answers} is not null and ${table.method} is not null)`,
+    ),
+    pgPolicy("import_answer_files_select_own", {
+      for: "select",
+      to: authenticatedRole,
+      using: sql`${table.ownerId} = ${authUid}`,
+    }),
+    hiddenInStudentMode("import_answer_files"),
+  ],
+);
+
 /** A part of a page, each value from 0 to 1. */
 export type PageRegion = { x: number; y: number; width: number; height: number };
 

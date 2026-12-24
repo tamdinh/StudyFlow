@@ -56,6 +56,8 @@ allows it.
 - **Imported documents.** Only their owner sees them. The server decides by a file's content whether it is
   a PDF, DOCX, PNG or JPEG, and accepts up to 20 MB, 30 pages and 20 documents a day for each person. The
   worker opens files in a separate process that has no passwords or keys, and limited memory and time.
+  A file of answers added later is under the same rules, up to 20 a day. What is read in it are
+  suggestions: the worker has no way to make one an answer, and the owner saves them.
 - **Links to documents.** Registration is open, and our server fetches what people type. It connects only to
   public addresses, by HTTP or HTTPS on their usual ports, so it cannot be used to reach its own network, other
   containers or a cloud's metadata. The check is part of the connection, also for each of up to five

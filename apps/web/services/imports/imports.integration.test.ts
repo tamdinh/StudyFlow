@@ -6,9 +6,10 @@ import {
   documentImports,
   exams,
   extractedQuestions,
+  importAnswerFiles,
   questions,
 } from "@studyflow/database/schema";
-import { imageIds, type ExtractedQuestion } from "@studyflow/question-schema";
+import { answersOf, imageIds, type ExtractedQuestion } from "@studyflow/question-schema";
 import type { UserClaims } from "@studyflow/validation/user-claims";
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -38,6 +39,7 @@ import {
   saveFoundQuestion,
   setRejected,
 } from ".";
+import { addAnswerFile, getAnswerFileLink, getAnswerSheet, saveAnswers } from "./answers";
 
 const { db, close } = createDatabase(localDatabaseUrl(), { maxConnections: 5 });
 const users: string[] = [];
@@ -608,5 +610,132 @@ describe("a link", () => {
     expect(await from(file("hello"))).toEqual({ error: "type" });
     expect(await from(async () => ({ error: "linkClosed" }))).toEqual({ error: "linkClosed" });
     expect(files.size).toBe(0);
+  });
+});
+
+/** An exam without answers, as most documents are: a choice and a question with a number. */
+const unanswered = () => [
+  found({ answers: [] }),
+  found({ number: "2", type: "short_answer", prompt: "6 + 6 = ?", options: [], answers: [] }),
+];
+const set = (foundId: string, ...answers: string[]) => ({ foundId, part: null, answers });
+const answersIn = async (user: UserClaims, importId: string) => {
+  const { rows } = await getAnswerSheet(db, user, importId);
+  return rows.map(({ label, status, body }) => [label, status, body.content.type, answersOf(body)]);
+};
+
+describe("the answer sheet", () => {
+  it("keeps answers of questions that wait, without approving them", async () => {
+    const parent = await register();
+    const { importId, ids } = await ready(parent, ...unanswered());
+
+    expect(
+      await saveAnswers(db, parent, importId, [set(ids[0]!, "B"), set(ids[1]!, "12")]),
+    ).toEqual({ saved: 2, refused: [] });
+
+    expect(await answersIn(parent, importId)).toEqual([
+      ["1", "pending", "single_choice", ["B"]],
+      // A number is graded by itself.
+      ["2", "pending", "numeric", ["12"]],
+    ]);
+    expect(await questionCount(parent)).toBe(0);
+    expect(await approveFoundQuestions(db, parent, importId, ids)).toBe(2);
+  });
+
+  it("publishes another version of a question that is in the bank", async () => {
+    const parent = await register();
+    const { importId, ids } = await ready(parent, found(), unanswered()[1]!);
+    expect(await approveFoundQuestions(db, parent, importId, ids)).toBe(2);
+
+    expect(
+      await saveAnswers(db, parent, importId, [set(ids[0]!, "A"), set(ids[1]!, "12")]),
+    ).toEqual({ saved: 2, refused: [] });
+
+    expect(await answersIn(parent, importId)).toEqual([
+      ["1", "approved", "single_choice", ["A"]],
+      ["2", "approved", "numeric", ["12"]],
+    ]);
+    const { rows } = await getAnswerSheet(db, parent, importId);
+    for (const { questionId } of rows) {
+      const question = await getQuestion(db, parent, questionId!);
+      expect(question).toMatchObject({
+        status: "published",
+        latestVersion: 2,
+        publishedVersion: 2,
+      });
+      expect(question!.type).toBe(question!.body.content.type);
+    }
+    // A question in the bank does not lose its answer.
+    expect(await saveAnswers(db, parent, importId, [set(ids[0]!)])).toEqual({
+      saved: 0,
+      refused: [ids[0]],
+    });
+    // Its other types stay what they are.
+    expect(
+      await isRefused(
+        withUserContext(db, parent, (tx) =>
+          tx.update(questions).set({ type: "essay" }).where(eq(questions.id, rows[0]!.questionId!)),
+        ),
+      ),
+    ).toBe(true);
+  });
+
+  it("leaves what does not fit, and what is someone else's", async () => {
+    const parent = await register();
+    const { importId, ids } = await ready(parent, ...unanswered());
+    expect(await saveAnswers(db, parent, importId, [set(ids[0]!, "E")])).toEqual({
+      saved: 0,
+      refused: [ids[0]],
+    });
+    const other = await register();
+    expect(await getAnswerSheet(db, other, importId)).toEqual({ rows: [], file: null });
+    expect(await saveAnswers(db, other, importId, [set(ids[0]!, "B")])).toEqual({
+      saved: 0,
+      refused: [ids[0]],
+    });
+    expect((await answersIn(parent, importId))[0]).toEqual(["1", "pending", "single_choice", []]);
+  });
+
+  it("takes a file of answers for a document that has been read, one at a time", async () => {
+    const parent = await register();
+    const { importId } = await ready(parent, ...unanswered());
+    const { files, storage } = memoryStorage();
+    const add = (user: UserClaims, bytes = pdf, id = importId) =>
+      addAnswerFile(db, storage, user, id, "dap-an.pdf", bytes);
+
+    expect(await add(parent, new TextEncoder().encode("1.A"))).toEqual({ error: "answersType" });
+    expect(await add(await register())).toEqual({ error: "notFound" });
+    expect(await add(parent, pdf, await uploaded(parent))).toEqual({ error: "notFound" });
+    expect([...files]).toEqual([]);
+
+    const added = await add(parent);
+    expect(added).toHaveProperty("id");
+    expect(await add(parent)).toEqual({ error: "answersBusy" });
+    expect([...files]).toHaveLength(1);
+    expect((await getAnswerSheet(db, parent, importId)).file).toMatchObject({
+      fileName: "dap-an.pdf",
+      status: "queued",
+      answers: [],
+    });
+    expect(await getAnswerFileLink(db, storage, parent, importId)).toContain("/answers-");
+    expect(await getAnswerFileLink(db, storage, await register(), importId)).toBeNull();
+
+    // Only the server writes these rows.
+    expect(
+      await isRefused(
+        withUserContext(db, parent, (tx) =>
+          tx.update(importAnswerFiles).set({ storageKey: "another" }),
+        ),
+      ),
+    ).toBe(true);
+    const studentId = await createFamilyStudent(
+      db,
+      parent,
+      { displayName: "Bé Na", gradeLevel: 4 },
+      () => "Gia đình",
+    );
+    const device = { ...parent, session_id: randomUUID() };
+    expect(await enterStudentMode(db, device, studentId)).toBe(true);
+    expect(await getAnswerSheet(db, device, importId)).toEqual({ rows: [], file: null });
   });
 });

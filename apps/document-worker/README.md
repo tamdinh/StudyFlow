@@ -22,6 +22,9 @@ Reads the exams that people import, and finds the questions in them. How it fits
 An import may come with a second file of answers. Its pages are added after those of the exam, marked
 so that neither the rules nor the model take questions from them.
 
+A file of answers added after the import (`import_answer_files`) is a job of its own. The worker reads
+only what the file states for each question number, with the model or by rules, and writes it to that row.
+
 ## Run it
 
 It needs Python 3.12 or later, and [Tesseract](https://tesseract-ocr.github.io/tessdoc/Installation.html)

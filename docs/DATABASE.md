@@ -26,6 +26,7 @@ PostgreSQL 17 on Supabase, accessed with Drizzle ORM.
 | `document_imports`                                       | An uploaded document, the job of reading it, and the draft exam made of it     |
 | `document_import_pages`                                  | The text of each page, and where its picture is stored                         |
 | `extracted_questions`                                    | What was found in a document, what its owner made of it, and the decision      |
+| `import_answer_files`                                    | A file of answers added later, the job of reading it, and what it states       |
 | `student_sessions`                                       | Logins that a parent handed to a child. Never changed or deleted by users      |
 | `app_settings`                                           | One row: registration and the AI choice. Server only                           |
 | `ai_providers`                                           | Model, address, training choice and Vault key id, per AI provider. Server only |
@@ -52,6 +53,10 @@ the service. `authenticated` can read them under RLS, except `exam_attempt_quest
 has no grant for. A new column there needs a grant to be readable.
 
 An import may have a second file, with the answers (`answers_storage_key` and its type, both or neither).
+Files of answers added later are in `import_answer_files`, which users can only read.
+
+The type of a question never changes, except between `short_answer` and `numeric` (migration
+`0016_add_answer_files`, trigger `keep_question_type`).
 
 The document worker connects as the owner too. Users cannot insert an import or change one, except to
 delete it: the worker trusts its `storage_key`. Of a found question they can change only `edited`,

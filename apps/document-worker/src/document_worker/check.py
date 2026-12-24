@@ -7,7 +7,15 @@ import re
 from collections import Counter
 
 from .ai import Quoted
-from .model import Document, ExtractedFields, ExtractedQuestion, FoundQuestion, Line, Region
+from .model import (
+    Document,
+    ExtractedFields,
+    ExtractedQuestion,
+    FoundAnswer,
+    FoundQuestion,
+    Line,
+    Region,
+)
 from .rules import begins_answers, begins_part, ends_paper, is_heading, question_starts
 from .words import contains, has_formula, without_tags, words_of
 
@@ -167,6 +175,23 @@ def _is_stated(
         return all(letter in said for letter in letters) or all(contains(said, option) for option in chosen)
     # For the other types, a line that only repeats the question states no answer.
     return len(said) >= 2 and not any(contains(each, said) for each in own)
+
+
+def verify_file_answers(quoted: list[tuple[FoundAnswer, str]], document: Document) -> list[FoundAnswer]:
+    """
+    For answers that a model read in a file of answers. A line that it quotes has to be in the file's
+    text. Text recognition misses much of a photo, so there the answer is kept and marked for a look;
+    where the text is the file's own, it is dropped.
+    """
+    words = words_of("\n".join(line.text for page in document.pages for line in page.lines))
+    is_scanned = any(page.scanned_accuracy is not None or not page.lines for page in document.pages)
+    found = []
+    for answer, quote in quoted:
+        lines = [each for line in quote.split("\n") if (each := words_of(line))]
+        answer.checked = bool(lines) and all(contains(words, line) for line in lines)
+        if answer.checked or is_scanned:
+            found.append(answer)
+    return found
 
 
 def judge(found: FoundQuestion, document: Document, *, by_model: bool) -> None:
