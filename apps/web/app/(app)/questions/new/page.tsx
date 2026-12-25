@@ -1,6 +1,6 @@
 import { questionTypes } from "@studyflow/question-schema";
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { z } from "zod";
 import { QuestionForm } from "@/features/questions/question-form";
 import { startingBody } from "@/features/questions/starting-body";

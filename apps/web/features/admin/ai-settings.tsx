@@ -41,7 +41,7 @@ export function AiStatus({ choice, model }: { choice: AiChoice; model?: string }
               : text.using(text.providers[choice], model ?? "")}
         </p>
         {choice !== "none" && (
-          <Button variant="outline" size="sm" disabled={pending} onClick={turnOff}>
+          <Button variant="outline" size="sm" pending={pending} onClick={turnOff}>
             {text.turnOff}
           </Button>
         )}
@@ -180,13 +180,14 @@ export function AiProviderCard({
               <Alert>{outcome.message}</Alert>
             ))}
           <div className="flex flex-wrap gap-3">
-            <Button type="submit" size="sm" disabled={pending}>
+            <Button type="submit" size="sm" disabled={pending} pending={pending && !testing}>
               {text.save}
             </Button>
             <Button
               variant="outline"
               size="sm"
               disabled={pending}
+              pending={testing}
               onClick={() => {
                 setTesting(true);
                 run(() => testAiProviderAction({ provider, ...values }), text.testOk);

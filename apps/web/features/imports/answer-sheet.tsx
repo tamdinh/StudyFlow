@@ -13,7 +13,7 @@ import {
   richTextFromImport,
   type SimpleContent,
 } from "@studyflow/question-schema";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useEffect, useRef, useState, useTransition, type KeyboardEvent } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { Excerpt } from "@/components/question/excerpt";
@@ -315,7 +315,8 @@ export function AnswerSheet(props: AnswerSheetProps) {
             {text.unsaved(changed.length)}
           </p>
           <Button
-            disabled={pending || changed.length === 0}
+            pending={pending}
+            disabled={changed.length === 0}
             onClick={() => startTransition(async () => void (await save()))}
           >
             {text.save}

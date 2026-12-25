@@ -199,3 +199,32 @@
     @apply bg-accent;
   }
 }
+
+/* The next page is on its way. See `PageLoading`. */
+.page-loading {
+  opacity: 0;
+  animation: page-loading-in 0.2s ease-out 0.15s forwards;
+}
+.page-loading-line {
+  transform-origin: left;
+  animation: page-loading-line 12s cubic-bezier(0.1, 0.8, 0.2, 1) forwards;
+}
+@keyframes page-loading-in {
+  to {
+    opacity: 1;
+  }
+}
+/* Fast at first, and never full: nobody knows how long it will take. */
+@keyframes page-loading-line {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(0.95);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-loading-line {
+    animation: none;
+  }
+}

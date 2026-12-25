@@ -1,12 +1,13 @@
 "use client";
 
 import type { Problem } from "@studyflow/question-schema";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { usePendingAction } from "@/components/use-pending-action";
 import type { ActionResult } from "@/lib/form-schemas";
 import { getMessages } from "@/lib/i18n";
 import type { QuestionStatus, SaveQuestionResult } from "@/lib/question-schemas";
@@ -38,13 +39,14 @@ export function QuestionActions({
   const router = useRouter();
   const [error, setError] = useState<string>();
   const [problems, setProblems] = useState<Problem[]>([]);
-  const [pending, startTransition] = useTransition();
+  const { pending, isRunning, start } = usePendingAction();
 
   const run = (
+    name: string,
     action: () => Promise<ActionResult | SaveQuestionResult>,
     then?: (id: string) => void,
   ) =>
-    startTransition(async () => {
+    start(name, async () => {
       setError(undefined);
       setProblems([]);
       const result = await action().catch(() => ({ ok: false, error: form.failed }) as const);
@@ -67,7 +69,8 @@ export function QuestionActions({
           <Button
             size="sm"
             disabled={pending}
-            onClick={() => run(() => changeStatusAction(questionId, "restore"))}
+            pending={isRunning("restore")}
+            onClick={() => run("restore", () => changeStatusAction(questionId, "restore"))}
           >
             {text.restore}
           </Button>
@@ -77,7 +80,8 @@ export function QuestionActions({
               <Button
                 size="sm"
                 disabled={pending}
-                onClick={() => run(() => publishQuestionAction(questionId))}
+                pending={isRunning("publish")}
+                onClick={() => run("publish", () => publishQuestionAction(questionId))}
               >
                 {text.publish}
               </Button>
@@ -94,8 +98,10 @@ export function QuestionActions({
           size="sm"
           variant="outline"
           disabled={pending}
+          pending={isRunning("duplicate")}
           onClick={() =>
             run(
+              "duplicate",
               () => duplicateQuestionAction(questionId),
               (id) => router.push(`/questions/${id}/edit`),
             )
@@ -108,7 +114,10 @@ export function QuestionActions({
             size="sm"
             variant="outline"
             disabled={pending}
-            onClick={() => run(() => changeStatusAction(questionId, "requestReview"))}
+            pending={isRunning("requestReview")}
+            onClick={() =>
+              run("requestReview", () => changeStatusAction(questionId, "requestReview"))
+            }
           >
             {text.requestReview}
           </Button>
@@ -118,7 +127,8 @@ export function QuestionActions({
             size="sm"
             variant="outline"
             disabled={pending}
-            onClick={() => run(() => changeStatusAction(questionId, "backToDraft"))}
+            pending={isRunning("backToDraft")}
+            onClick={() => run("backToDraft", () => changeStatusAction(questionId, "backToDraft"))}
           >
             {text.backToDraft}
           </Button>

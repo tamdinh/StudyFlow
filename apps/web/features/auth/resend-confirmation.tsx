@@ -30,7 +30,7 @@ export function ResendConfirmation({ email }: { email: string }) {
   return (
     <>
       {result && <Alert variant={result.sent ? "info" : "error"}>{result.message}</Alert>}
-      <Button variant="outline" onClick={resend} disabled={pending || result?.sent}>
+      <Button variant="outline" onClick={resend} pending={pending} disabled={result?.sent}>
         {checkEmail.resend}
       </Button>
     </>

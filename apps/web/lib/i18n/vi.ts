@@ -350,6 +350,7 @@ export const vi = {
     save: "Lưu thay đổi",
     saved: "Đã lưu thay đổi.",
     cancel: "Hủy",
+    loading: "Đang tải…",
   },
   students: {
     newTitle: "Thêm hồ sơ học sinh",

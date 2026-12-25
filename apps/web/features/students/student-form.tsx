@@ -1,9 +1,9 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { FormField } from "@/components/form-field";
 import { SubmitButton } from "@/components/submit-button";
@@ -39,6 +39,7 @@ export function StudentForm({
   const { fields, form, students } = getMessages();
   const router = useRouter();
   const [saved, setSaved] = useState(false);
+  const [leaving, startLeaving] = useTransition();
   const { register, handleSubmit, setError, formState } = useForm({
     resolver: zodResolver(studentSchema),
     defaultValues,
@@ -49,7 +50,7 @@ export function StudentForm({
     setSaved(false);
     const result = await save(student).catch(() => ({ ok: false, error: form.failed }) as const);
     if (!result.ok) setError("root", { message: result.error });
-    else if (returnTo) router.push(returnTo);
+    else if (returnTo) startLeaving(() => router.push(returnTo));
     else setSaved(true);
   });
 
@@ -78,7 +79,7 @@ export function StudentForm({
         )}
       </FormField>
       <div className="flex flex-wrap gap-3">
-        <SubmitButton pending={isSubmitting}>{submitLabel}</SubmitButton>
+        <SubmitButton pending={isSubmitting || leaving}>{submitLabel}</SubmitButton>
         {returnTo && (
           <Link href={returnTo} className={buttonVariants({ variant: "outline" })}>
             {form.cancel}

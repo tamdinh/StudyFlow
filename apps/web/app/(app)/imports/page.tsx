@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Alert } from "@/components/ui/alert";
 import { UploadForm } from "@/features/imports/upload-form";
 import { requireAdult } from "@/lib/auth/current-user";

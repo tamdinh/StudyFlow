@@ -100,7 +100,9 @@ export function AssignForm({ examId, students }: AssignFormProps) {
       </div>
       <p className="text-sm text-muted-foreground">{text.againHint}</p>
       {result && <Alert variant={result.ok ? "info" : "error"}>{result.message}</Alert>}
-      <SubmitButton pending={pending || chosen.length === 0}>{text.assign}</SubmitButton>
+      <SubmitButton pending={pending} disabled={chosen.length === 0}>
+        {text.assign}
+      </SubmitButton>
     </form>
   );
 }

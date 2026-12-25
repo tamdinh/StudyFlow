@@ -1,9 +1,11 @@
 "use client";
 
 import { questionTypes } from "@studyflow/question-schema";
-import Link from "next/link";
+import Form from "next/form";
+import Link from "@/components/link";
+import { FormButton } from "@/components/form-button";
 import { FormField } from "@/components/form-field";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { getMessages } from "@/lib/i18n";
@@ -23,7 +25,7 @@ type OptionGroup = { label: string; options: Option[] };
 const named = (list: { id: string; name: string }[]) =>
   list.map(({ id, name }) => ({ value: id, label: name }));
 
-/** An ordinary form that puts the filters in the address, so a filtered list can be bookmarked. */
+/** A form that works as an ordinary one, and puts the filters in the address, so a filtered list can be bookmarked. */
 export function QuestionFiltersForm({
   filters,
   curriculum,
@@ -72,12 +74,10 @@ export function QuestionFiltersForm({
   ];
 
   return (
-    <form
-      method="get"
+    <Form
+      action="/questions"
       role="search"
       aria-label={text.filters.label}
-      // The fields keep what was typed, so they start again when the address changes.
-      key={JSON.stringify(filters)}
       className="grid items-end gap-4 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4"
     >
       <FormField label={text.filters.search}>
@@ -110,13 +110,13 @@ export function QuestionFiltersForm({
         </FormField>
       ))}
       <div className="flex gap-3">
-        <Button type="submit">{text.filters.apply}</Button>
+        <FormButton>{text.filters.apply}</FormButton>
         {isFiltered && (
           <Link href="/questions" className={buttonVariants({ variant: "outline" })}>
             {text.filters.clear}
           </Link>
         )}
       </div>
-    </form>
+    </Form>
   );
 }

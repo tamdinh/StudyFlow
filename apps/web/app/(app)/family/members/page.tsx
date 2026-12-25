@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { ConfirmAction } from "@/components/confirm-action";
 import { buttonVariants } from "@/components/ui/button";
 import { removeParentAction } from "@/features/family/actions";

@@ -2,13 +2,14 @@
 
 import { questionTypes } from "@studyflow/question-schema";
 import { Plus } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useEffect, useState, useTransition } from "react";
 import { Excerpt } from "@/components/question/excerpt";
 import { FormField } from "@/components/form-field";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
 import { NativeSelect } from "@/components/ui/native-select";
 import { MAX_EXAM_QUESTIONS } from "@/lib/exam-schemas";
 import { getMessages } from "@/lib/i18n";
@@ -201,13 +202,19 @@ export function QuestionPicker({
             )}
           </FormField>
         </div>
-        <Button variant="outline" disabled={pending || !canDraw} onClick={draw}>
+        <Button variant="outline" pending={pending} disabled={!canDraw} onClick={draw}>
           {picker.random}
         </Button>
         <p className="basis-full text-sm text-muted-foreground">{picker.randomHint}</p>
       </div>
       {error && <Alert variant="error">{error}</Alert>}
       {notice && <Alert>{notice}</Alert>}
+      {found === undefined && !error && (
+        <p className="flex items-center gap-2 text-muted-foreground">
+          <Spinner />
+          {form.loading}
+        </p>
+      )}
       {available?.length === 0 && <p className="text-muted-foreground">{picker.none}</p>}
       {available && available.length > 0 && (
         <ul className="max-h-96 divide-y overflow-y-auto rounded-md border">

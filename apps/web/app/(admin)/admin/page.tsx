@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Button, buttonVariants } from "@/components/ui/button";
+import Form from "next/form";
+import { FormButton } from "@/components/form-button";
+import Link from "@/components/link";
+import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RegistrationSwitch } from "@/features/admin/registration-switch";
 import { UserList } from "@/features/admin/user-list";
@@ -62,7 +64,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
             </Link>
           ))}
         </nav>
-        <form method="get" role="search" className="flex w-full gap-2 sm:w-auto">
+        <Form action="/admin" role="search" className="flex w-full gap-2 sm:w-auto">
           {filters.tab !== "all" && <input type="hidden" name="tab" value={filters.tab} />}
           <Input
             // Starts again from the address when that changes.
@@ -74,10 +76,10 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
             placeholder={text.searchHint}
             className="h-11 sm:w-70"
           />
-          <Button type="submit" variant="outline" size="sm">
+          <FormButton variant="outline" size="sm">
             {text.search}
-          </Button>
-        </form>
+          </FormButton>
+        </Form>
       </div>
 
       <UserList

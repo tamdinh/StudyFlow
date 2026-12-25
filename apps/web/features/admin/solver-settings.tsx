@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useTransition, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { FormField } from "@/components/form-field";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { usePendingAction } from "@/components/use-pending-action";
 import { aiProviderIds, suggestedModels, type AiProviderId } from "@/lib/ai-providers";
 import type { ActionResult } from "@/lib/form-schemas";
 import { getMessages } from "@/lib/i18n";
@@ -69,12 +70,12 @@ function SolverSlot({ subjectId, name, solver, providers, isOpen, onToggle }: So
   const [provider, setProvider] = useState<AiProviderId | "">(solver?.provider ?? "");
   const [values, setValues] = useState({ apiKey: "", model: solver?.model ?? "", baseUrl: "" });
   const [outcome, setOutcome] = useState<{ error: string } | { message: string }>();
-  const [pending, startTransition] = useTransition();
+  const { pending, isRunning, start } = usePendingAction();
   const fallback = subjectId ? text.solver.useDefault : text.solver.same;
   const saved = providers.find((each) => each.provider === provider);
 
-  const run = (action: () => Promise<ActionResult>, message: string) =>
-    startTransition(async () => {
+  const run = (name: string, action: () => Promise<ActionResult>, message: string) =>
+    start(name, async () => {
       setOutcome(undefined);
       const result = await action().catch(() => ({ ok: false, error: form.failed }) as const);
       setOutcome(result.ok ? { message } : { error: result.error });
@@ -91,6 +92,7 @@ function SolverSlot({ subjectId, name, solver, providers, isOpen, onToggle }: So
   const save = (event: FormEvent) => {
     event.preventDefault();
     run(
+      "save",
       () =>
         provider ? saveSolverAction(input(provider), subjectId) : clearSolverAction(subjectId),
       text.saved,
@@ -182,7 +184,12 @@ function SolverSlot({ subjectId, name, solver, providers, isOpen, onToggle }: So
               <Alert>{outcome.message}</Alert>
             ))}
           <div className="flex flex-wrap gap-3">
-            <Button type="submit" size="sm" disabled={pending || (!provider && !solver)}>
+            <Button
+              type="submit"
+              size="sm"
+              disabled={pending || (!provider && !solver)}
+              pending={isRunning("save")}
+            >
               {text.solver.save}
             </Button>
             {provider && (
@@ -190,7 +197,10 @@ function SolverSlot({ subjectId, name, solver, providers, isOpen, onToggle }: So
                 variant="outline"
                 size="sm"
                 disabled={pending}
-                onClick={() => run(() => testAiProviderAction(input(provider)), text.testOk)}
+                pending={isRunning("test")}
+                onClick={() =>
+                  run("test", () => testAiProviderAction(input(provider)), text.testOk)
+                }
               >
                 {text.test}
               </Button>

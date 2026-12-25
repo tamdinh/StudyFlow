@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { ActionResult } from "@/lib/form-schemas";
@@ -51,6 +51,7 @@ export function ConfirmAction({
   const titleId = useId();
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
+  const closeWhenDone = useRef(false);
   const isDark = tone === "dark";
 
   const confirm = () =>
@@ -60,10 +61,17 @@ export function ConfirmAction({
         setError(result.error);
         return;
       }
-      dialog.current?.close();
+      closeWhenDone.current = true;
       if (returnTo) router.push(returnTo);
       router.refresh();
     });
+
+  // The dialog stays, busy, until the page behind it is up to date or the next one is there.
+  useEffect(() => {
+    if (pending || !closeWhenDone.current) return;
+    closeWhenDone.current = false;
+    dialog.current?.close();
+  }, [pending]);
 
   return (
     <>
@@ -111,7 +119,7 @@ export function ConfirmAction({
               variant={isDark ? "outline" : variant}
               className={cn(isDark && "border-card font-bold text-foreground")}
               onClick={confirm}
-              disabled={pending}
+              pending={pending}
             >
               {confirmLabel ?? label}
             </Button>

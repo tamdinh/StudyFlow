@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { ConfirmAction } from "@/components/confirm-action";
 import { Alert } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";

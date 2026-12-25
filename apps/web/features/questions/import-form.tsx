@@ -137,7 +137,7 @@ export function ImportForm({ curriculum, initialPlacement }: ImportFormProps) {
             />
           </fieldset>
           {error && <Alert variant="error">{error}</Alert>}
-          <Button className="self-start" disabled={pending} aria-busy={pending} onClick={submit}>
+          <Button className="self-start" pending={pending} onClick={submit}>
             {text.submit(ready.length)}
           </Button>
         </>

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { buttonVariants } from "@/components/ui/button";
 import { getMessages } from "@/lib/i18n";
 import { answerSheetPath } from "@/lib/import-schemas";

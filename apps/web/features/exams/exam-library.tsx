@@ -1,7 +1,7 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { SubjectTile } from "@/components/subject-tile";

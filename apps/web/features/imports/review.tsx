@@ -1,11 +1,12 @@
 "use client";
 
-import Link from "next/link";
-import { useId, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import Link from "@/components/link";
+import { useId, useRef, useState, useSyncExternalStore } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { QuestionView } from "@/components/question/question-view";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { usePendingAction } from "@/components/use-pending-action";
 import { imageIds } from "@studyflow/question-schema";
 import { getMessages } from "@/lib/i18n";
 import { isUnsure, type FoundQuestion } from "@/lib/import-schemas";
@@ -209,16 +210,17 @@ function FoundCard({ importId, pages, question, label, onShow, onApproved }: Fou
   const { form, imports: text, questions } = getMessages();
   const titleId = useId();
   const [error, setError] = useState<string>();
-  const [pending, startTransition] = useTransition();
+  const { pending, isRunning, start } = usePendingAction();
   const [cropping, setCropping] = useState(false);
   const { id, status, problems, input, questionId, bank } = question;
   const { body } = input;
 
   const run = (
+    name: string,
     action: () => Promise<{ ok: true } | { ok: false; error: string }>,
     done?: () => void,
   ) =>
-    startTransition(async () => {
+    start(name, async () => {
       const result = await action().catch(
         () => ({ ok: false, error: form.requestFailed }) as const,
       );
@@ -283,7 +285,8 @@ function FoundCard({ importId, pages, question, label, onShow, onApproved }: Fou
                 size="sm"
                 variant="outline"
                 disabled={pending}
-                onClick={() => run(() => changeFoundPictureAction(id, null))}
+                pending={isRunning("removePicture")}
+                onClick={() => run("removePicture", () => changeFoundPictureAction(id, null))}
               >
                 {text.removePicture}
               </Button>
@@ -309,7 +312,8 @@ function FoundCard({ importId, pages, question, label, onShow, onApproved }: Fou
           <Button
             size="sm"
             disabled={pending}
-            onClick={() => run(() => publishQuestionAction(questionId))}
+            pending={isRunning("publishFix")}
+            onClick={() => run("publishFix", () => publishQuestionAction(questionId))}
           >
             {text.publishFix}
           </Button>
@@ -323,7 +327,8 @@ function FoundCard({ importId, pages, question, label, onShow, onApproved }: Fou
               <Button
                 disabled={pending}
                 className="max-sm:w-full"
-                onClick={() => run(() => approveFoundQuestionAction(id), onApproved)}
+                pending={isRunning("approve")}
+                onClick={() => run("approve", () => approveFoundQuestionAction(id), onApproved)}
               >
                 {text.approve}
               </Button>
@@ -341,7 +346,8 @@ function FoundCard({ importId, pages, question, label, onShow, onApproved }: Fou
               size="sm"
               variant="outline"
               disabled={pending}
-              onClick={() => run(() => setRejectedAction(id, true))}
+              pending={isRunning("reject")}
+              onClick={() => run("reject", () => setRejectedAction(id, true))}
             >
               {text.reject}
             </Button>
@@ -352,7 +358,8 @@ function FoundCard({ importId, pages, question, label, onShow, onApproved }: Fou
             size="sm"
             variant="outline"
             disabled={pending}
-            onClick={() => run(() => setRejectedAction(id, false))}
+            pending={isRunning("undoReject")}
+            onClick={() => run("undoReject", () => setRejectedAction(id, false))}
           >
             {text.undoReject}
           </Button>

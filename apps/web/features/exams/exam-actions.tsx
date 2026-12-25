@@ -1,11 +1,12 @@
 "use client";
 
 import type { ExamProblem } from "@studyflow/exam-engine";
-import Link from "next/link";
-import { useState, useTransition } from "react";
+import Link from "@/components/link";
+import { useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { usePendingAction } from "@/components/use-pending-action";
 import type { ExamStatus, SaveExamResult } from "@/lib/exam-schemas";
 import type { ActionResult } from "@/lib/form-schemas";
 import { getMessages } from "@/lib/i18n";
@@ -37,10 +38,10 @@ export function ExamActions({
   const { exams: text, form } = getMessages();
   const [error, setError] = useState<string>();
   const [problems, setProblems] = useState<ExamProblem[]>([]);
-  const [pending, startTransition] = useTransition();
+  const { pending, isRunning, start } = usePendingAction();
 
-  const run = (action: () => Promise<ActionResult | SaveExamResult>) =>
-    startTransition(async () => {
+  const run = (name: string, action: () => Promise<ActionResult | SaveExamResult>) =>
+    start(name, async () => {
       const result = await action().catch(() => ({ ok: false, error: form.failed }) as const);
       const found = ("problems" in result && result.problems) || [];
       setProblems(found);
@@ -54,7 +55,12 @@ export function ExamActions({
       {problems.length > 0 && <ExamProblems problems={problems} />}
       <div className="flex flex-wrap gap-3">
         {status === "draft" && (
-          <Button size="sm" disabled={pending} onClick={() => run(() => publishExamAction(examId))}>
+          <Button
+            size="sm"
+            disabled={pending}
+            pending={isRunning("publish")}
+            onClick={() => run("publish", () => publishExamAction(examId))}
+          >
             {text.publish}
           </Button>
         )}
@@ -62,7 +68,8 @@ export function ExamActions({
           <Button
             size="sm"
             disabled={pending}
-            onClick={() => run(() => archiveExamAction(examId, false))}
+            pending={isRunning("restore")}
+            onClick={() => run("restore", () => archiveExamAction(examId, false))}
           >
             {text.restore}
           </Button>

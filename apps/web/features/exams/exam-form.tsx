@@ -4,7 +4,7 @@ import { examModes, findExamProblems, type ExamProblem } from "@studyflow/exam-e
 import { newPartId, type ExcerptPart, type QuestionType } from "@studyflow/question-schema";
 import { sumScores } from "@studyflow/scoring-engine";
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { FormField } from "@/components/form-field";
@@ -96,6 +96,8 @@ export function ExamForm({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [problems, setProblems] = useState<ExamProblem[]>([]);
   const [pending, startTransition] = useTransition();
+  /** Which of the two buttons was pressed. */
+  const [publishing, setPublishing] = useState(false);
   const messages = useRef<HTMLDivElement>(null);
   const settingsId = useId();
   const questionsId = useId();
@@ -152,7 +154,8 @@ export function ExamForm({
     messages.current?.scrollIntoView({ block: "center" });
   };
 
-  const save = (publish: boolean) =>
+  const save = (publish: boolean) => {
+    setPublishing(publish);
     startTransition(async () => {
       setError(undefined);
       setProblems([]);
@@ -193,6 +196,7 @@ export function ExamForm({
       // If publishing failed, the exam's page still offers it and says what is missing.
       router.push(`/exams/${saved.id}`);
     });
+  };
 
   const all = sections.flatMap(({ questions }) => questions);
   const total = sumScores(all.map(({ points, score }) => points ?? score));
@@ -533,9 +537,16 @@ export function ExamForm({
         {problems.length > 0 && <ExamProblems problems={problems} />}
       </div>
       <div className="flex flex-wrap gap-3">
-        <SubmitButton pending={pending}>{form.save}</SubmitButton>
+        <SubmitButton pending={pending && !publishing} disabled={pending}>
+          {form.save}
+        </SubmitButton>
         {!isPublished && (
-          <Button variant="outline" disabled={pending} onClick={() => save(true)}>
+          <Button
+            variant="outline"
+            disabled={pending}
+            pending={pending && publishing}
+            onClick={() => save(true)}
+          >
             {text.saveAndPublish}
           </Button>
         )}

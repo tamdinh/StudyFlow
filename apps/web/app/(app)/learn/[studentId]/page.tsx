@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Mascot } from "@/components/brand/mascot";
 import { ConfirmAction } from "@/components/confirm-action";
 import { SubjectTile } from "@/components/subject-tile";
