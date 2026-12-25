@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { PhoneBar, SiteHeader, type SiteLink } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/features/auth/actions";
+import { CaptureButton } from "@/features/imports/capture-button";
 import { isAdmin, isStudentAccount, requireLogin } from "@/lib/auth/current-user";
 import { getMessages } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -46,7 +47,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       >
         {children}
       </main>
-      {isParent && <PhoneBar />}
+      {isParent && (
+        <PhoneBar>
+          <CaptureButton />
+        </PhoneBar>
+      )}
     </>
   );
 }

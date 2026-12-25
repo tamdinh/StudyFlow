@@ -1,4 +1,4 @@
-import { Camera, Library, Users } from "lucide-react";
+import { Library, Users } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "@/components/brand/logo";
@@ -56,8 +56,8 @@ export function SiteHeader({ links, phoneBar = false, children }: SiteHeaderProp
 const barClass =
   "flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-sm font-bold text-muted-foreground aria-[current]:text-primary";
 
-/** A parent's three usual steps, where a thumb reaches them. */
-export function PhoneBar() {
+/** A parent's three usual steps, where a thumb reaches them. The middle one is given. */
+export function PhoneBar({ children }: { children: ReactNode }) {
   const { nav } = getMessages();
   return (
     <nav
@@ -68,13 +68,7 @@ export function PhoneBar() {
         <Library aria-hidden />
         {nav.exams}
       </NavLink>
-      <Link
-        href="/imports"
-        className="flex min-h-14 flex-[1.2] items-center justify-center gap-2 rounded-2xl bg-primary font-extrabold text-primary-foreground shadow-[0_4px_0_var(--primary-shadow)]"
-      >
-        <Camera aria-hidden />
-        {nav.capture}
-      </Link>
+      {children}
       <NavLink href="/family" also={["/students", "/learn"]} className={barClass}>
         <Users aria-hidden />
         {nav.family}
