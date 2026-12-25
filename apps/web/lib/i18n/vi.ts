@@ -1025,7 +1025,9 @@ export const vi = {
       "Hệ thống tự tách từng câu hỏi và hình. Bạn xem lại trước khi giao cho con. Chỉ câu bạn duyệt mới vào đề.",
     drop: "Kéo tệp vào đây",
     choose: "Chọn tệp",
-    takePhoto: "Chụp ảnh đề",
+    takeMore: "Chụp thêm trang",
+    phoneHint:
+      "Đề trên giấy: bấm “Chụp đề” ở dưới, chụp thẳng và đủ sáng. Tệp PDF, Word hoặc ảnh: tối đa 20 MB và 30 trang.",
     camera: {
       title: (page: number) => `Chụp trang ${page}`,
       view: "Máy ảnh đang thấy",

@@ -2,7 +2,7 @@
 
 import { Camera as CameraIcon, Upload, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition } from "react";
+import { useEffect, useEffectEvent, useId, useState, useTransition } from "react";
 import { FormField } from "@/components/form-field";
 import { SubmitButton } from "@/components/submit-button";
 import { Alert } from "@/components/ui/alert";
@@ -26,6 +26,8 @@ import { cn } from "@/lib/utils";
 import type { CurriculumTree } from "@/services/curriculum";
 import { Camera } from "./camera";
 import { asOneDocument, inOrder } from "./as-one-document";
+import { holdPages, receivePages } from "./captured-pages";
+import { PageThumbnail } from "./page-thumbnail";
 
 type UploadFormProps = { curriculum: CurriculumTree; initialPlacement: Placement };
 
@@ -93,6 +95,17 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
     setFiles(all);
     setError(undefined);
   };
+
+  const receive = useEffectEvent((pages: File[]) => {
+    setSource("file");
+    add(pages);
+  });
+  useEffect(() => receivePages(receive), []);
+  const photos = files.filter(isPhoto).length;
+  useEffect(() => {
+    holdPages(photos);
+    return () => holdPages(0);
+  }, [photos]);
 
   const submit = () =>
     startTransition(async () => {
@@ -172,7 +185,11 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
     <form
       method="post"
       noValidate
-      className="grid items-start gap-6 lg:grid-cols-[3fr_2fr]"
+      // Room below for the button that a phone keeps in view.
+      className={cn(
+        "grid items-start gap-6 lg:grid-cols-[3fr_2fr]",
+        files.length > 0 && "max-md:pb-20",
+      )}
       onSubmit={(event) => {
         event.preventDefault();
         submit();
@@ -205,27 +222,31 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
           <>
             <div
               className={cn(
-                "relative flex min-h-60 flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed border-primary/70 bg-card bg-[linear-gradient(var(--secondary)_1px,transparent_1px),linear-gradient(90deg,var(--secondary)_1px,transparent_1px)] bg-size-[28px_28px] p-6 text-center",
+                "relative flex flex-col items-center justify-center gap-3 rounded-lg text-center sm:min-h-60 sm:border-2 sm:border-dashed sm:border-primary/70 sm:bg-card sm:bg-[linear-gradient(var(--secondary)_1px,transparent_1px),linear-gradient(90deg,var(--secondary)_1px,transparent_1px)] sm:bg-size-[28px_28px] sm:p-6",
                 focusRing,
               )}
             >
-              <Upload aria-hidden className="size-11 text-primary" />
-              <p className="bg-card px-2 text-xl font-bold">{text.drop}</p>
-              <span aria-hidden="true" className={buttonVariants()}>
+              <Upload aria-hidden className="size-11 text-primary max-sm:hidden" />
+              <p className="bg-card px-2 text-xl font-bold max-sm:hidden">{text.drop}</p>
+              <span aria-hidden="true" className={cn(buttonVariants(), "max-sm:hidden")}>
                 {text.choose}
               </span>
-              <p className="max-w-md bg-card px-2 text-sm text-muted-foreground">{text.fileHint}</p>
+              <span
+                aria-hidden="true"
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "lg" }),
+                  "w-full sm:hidden",
+                )}
+              >
+                <Upload aria-hidden className="size-5" />
+                {text.choose}
+              </span>
+              <p className="max-w-md bg-card px-2 text-sm text-muted-foreground max-sm:hidden">
+                {text.fileHint}
+              </p>
               {fileInput({ label: text.file, accept: ".pdf,.docx,image/*,.heic,.heif" })}
             </div>
-            <Button
-              variant="outline"
-              size="lg"
-              className="self-stretch sm:hidden"
-              onClick={() => setAiming(true)}
-            >
-              <CameraIcon aria-hidden className="size-5" />
-              {text.takePhoto}
-            </Button>
+            <p className="-mt-1 text-sm text-muted-foreground sm:hidden">{text.phoneHint}</p>
             {isAiming && (
               <Camera
                 before={files.filter(isPhoto).length}
@@ -238,17 +259,12 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
               />
             )}
             {files.length > 0 && (
-              <div className="rounded-lg border bg-card px-5 py-2">
+              <div className="rounded-lg border bg-card px-5 py-2 max-sm:order-first">
                 {files.length > 1 && <p className="pt-2 text-sm font-semibold">{text.pageOrder}</p>}
                 <ol className="divide-y divide-line">
                   {files.map((file, index) => (
                     <li key={`${index}-${file.name}`} className="flex items-center gap-4 py-3">
-                      <span
-                        aria-hidden="true"
-                        className="grid h-14 w-12 shrink-0 place-items-center rounded-lg border-[1.5px] border-input text-xs font-bold"
-                      >
-                        {extensionOf(file.name)}
-                      </span>
+                      <PageThumbnail file={file} fallback={extensionOf(file.name)} />
                       <span className="min-w-0 flex-1">
                         <span className="block font-semibold wrap-anywhere">{file.name}</span>
                         <span className="text-sm text-muted-foreground">
@@ -266,6 +282,18 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
                     </li>
                   ))}
                 </ol>
+                {/* The first photos are taken with the bar's button. This one is next to them. */}
+                {photos > 0 && (
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    className="mt-1 mb-2 w-full sm:hidden"
+                    onClick={() => setAiming(true)}
+                  >
+                    <CameraIcon aria-hidden className="size-5" />
+                    {text.takeMore}
+                  </Button>
+                )}
               </div>
             )}
           </>
@@ -427,10 +455,19 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
             </FormField>
           </div>
         </details>
-        {error && <Alert variant="error">{error}</Alert>}
-        <SubmitButton pending={pending}>
-          {pending ? text.uploadingFrom[source] : text.submits[source]}
-        </SubmitButton>
+        {/* With something chosen, a phone keeps this above its bar, however far it is scrolled. */}
+        <div
+          className={cn(
+            "flex flex-col gap-2",
+            files.length > 0 &&
+              "max-md:fixed max-md:inset-x-0 max-md:bottom-[calc(4rem+1px+max(0.75rem,env(safe-area-inset-bottom)))] max-md:z-10 max-md:border-t max-md:bg-card max-md:p-3",
+          )}
+        >
+          {error && <Alert variant="error">{error}</Alert>}
+          <SubmitButton pending={pending}>
+            {pending ? text.uploadingFrom[source] : text.submits[source]}
+          </SubmitButton>
+        </div>
       </fieldset>
     </form>
   );
