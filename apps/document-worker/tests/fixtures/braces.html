@@ -1,0 +1,113 @@
+<!doctype html><meta charset="utf-8" /><style>
+  body {
+    font: 12pt serif;
+    margin: 0;
+  }
+  p {
+    margin: 0 0 12px;
+  }
+  .formula {
+    position: relative;
+    display: inline-block;
+    margin: 0 4px;
+  }
+  .gap {
+    display: inline-block;
+    width: 18px;
+  }
+  .name {
+    position: absolute;
+    font-size: 8pt;
+    white-space: nowrap;
+    translate: -50%;
+  }
+  img,
+  svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+  }
+</style>
+<!-- As equation editors export it: the dots in one picture and the braces in another, over the text. -->
+<p style="margin-bottom: 30px">
+  1. What is the last digit of
+  <span class="formula" data-names="15 times;20 times"
+    ><span class="group">2×2×2×<span class="gap"></span>×2</span>×<span class="group"
+      >9×9×9×<span class="gap"></span>×9</span
+    ></span
+  >?
+</p>
+<!-- As a drawing program does it: a brace of curves, over its formula. -->
+<p style="margin-top: 50px">
+  2. How much is
+  <span class="formula" style="width: 150px"
+    >4+4+4+4+4+4+4+4<svg width="150" height="9" style="top: -10px; left: -2px">
+      <path
+        d="M1 8.5C2 4.5 4 4.5 8 4.5H55C60 4.5 62 4.5 64 .5C66 4.5 68 4.5 73 4.5H120C124 4.5 126 4.5 127 8.5"
+        fill="none"
+        stroke="black"
+      /></svg
+    ><span class="name" style="left: 62px; top: -24px">8</span></span
+  >?
+</p>
+<p>3. Which number is half of 30?</p>
+<script>
+  for (const formula of document.querySelectorAll("[data-names]")) {
+    const origin = formula.getBoundingClientRect();
+    const scale = 8;
+    const picture = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = origin.width * scale;
+      canvas.height = (origin.height + 8) * scale;
+      const context = canvas.getContext("2d");
+      context.scale(scale, scale);
+      context.lineWidth = 0.9;
+      return { canvas, context };
+    };
+    const dots = picture();
+    const braces = picture();
+    for (const gap of formula.querySelectorAll(".gap")) {
+      const box = gap.getBoundingClientRect();
+      for (const x of [4, 9, 14]) {
+        dots.context.beginPath();
+        dots.context.arc(
+          box.left - origin.left + x,
+          box.top - origin.top + box.height * 0.6 || 11,
+          1,
+          0,
+          7,
+        );
+        dots.context.fill();
+      }
+    }
+    const names = formula.dataset.names.split(";");
+    formula.querySelectorAll(".group").forEach((group, index) => {
+      const box = group.getBoundingClientRect();
+      const [left, right, top] = [box.left - origin.left, box.right - origin.left, origin.height];
+      const middle = (left + right) / 2;
+      const c = braces.context;
+      c.beginPath();
+      c.moveTo(left, top);
+      c.bezierCurveTo(left + 1, top + 4, left + 3, top + 4, left + 7, top + 4);
+      c.lineTo(middle - 7, top + 4);
+      c.bezierCurveTo(middle - 3, top + 4, middle - 1, top + 4, middle, top + 8);
+      c.bezierCurveTo(middle + 1, top + 4, middle + 3, top + 4, middle + 7, top + 4);
+      c.lineTo(right - 7, top + 4);
+      c.bezierCurveTo(right - 3, top + 4, right - 1, top + 4, right, top);
+      c.stroke();
+      const name = document.createElement("span");
+      name.className = "name";
+      name.textContent = names[index];
+      name.style.left = `${middle}px`;
+      name.style.top = `${top + 8}px`;
+      formula.append(name);
+    });
+    for (const { canvas } of [dots, braces]) {
+      const image = new Image();
+      image.src = canvas.toDataURL();
+      image.width = origin.width;
+      image.height = origin.height + 8;
+      formula.append(image);
+    }
+  }
+</script>
