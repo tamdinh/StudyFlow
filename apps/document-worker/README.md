@@ -10,6 +10,7 @@ Reads the exams that people import, and finds the questions in them. How it fits
 | `sandbox.py`, `reading/`      | Opens the file in a process without secrets: text, tables, pictures, OCR |
 | `reading/photo.py`            | Makes a photo look like a scan, before `reading/ocr.py` reads it         |
 | `reading/pdf.py`              | Letters with their places: fractions, signs, columns, drawings           |
+| `reading/braces.py`           | Braces under and over a formula, found by their shape                    |
 | `ai.py`                       | Asks a language model for the questions                                  |
 | `providers.py`                | OpenAI, Anthropic, Gemini, OpenRouter and compatible services            |
 | `reading/paragraphs.py`       | Joins the lines that a page broke only because they were full            |

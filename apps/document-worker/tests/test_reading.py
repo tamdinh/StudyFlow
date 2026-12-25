@@ -112,6 +112,20 @@ def test_a_line_is_as_high_as_its_formula_or_its_pictures(read):
     assert height("Find the value of") > 3 * letters
 
 
+def test_braces_under_and_over_a_formula(read):
+    """Braces and dots are not letters: a file has them as pictures or as curves."""
+    document = read("pdf", FIXTURES / "braces.pdf")
+    nine = r"9\times 9\times 9\times \cdots \times 9"
+    two = r"2\times 2\times 2\times \cdots \times 2"
+    assert texts(document) == [
+        "1. What is the last digit of "
+        rf"$\underbrace{{{two}}}_{{\text{{15 times}}}}\times \underbrace{{{nine}}}_{{\text{{20 times}}}}$ ?",
+        r"2. How much is $\overbrace{4+4+4+4+4+4+4+4}^{8}$ ?",
+        "3. Which number is half of 30?",
+    ]
+    assert not document.pictures
+
+
 def test_letters_of_fonts_for_mathematics():
     def shown(text: str, font: str) -> str:
         return meaning({"text": text, "fontname": f"ABCDEF+{font}"})
@@ -224,6 +238,11 @@ def test_word_file(read, tmp_path):
             '<m:d><m:dPr><m:begChr m:val="{"/><m:endChr m:val=""/></m:dPr><m:e><m:eqArr>'
             "<m:e><m:r><m:t>x=1</m:t></m:r></m:e><m:e><m:r><m:t>y=2</m:t></m:r></m:e></m:eqArr></m:e></m:d>",
             r"\left\{ \begin{aligned}x=1 \\ y=2\end{aligned} \right.",
+        ),
+        (
+            '<m:limLow><m:e><m:groupChr><m:e><m:r><m:t>1+1</m:t></m:r></m:e></m:groupChr></m:e>'
+            "<m:lim><m:r><m:t>n</m:t></m:r></m:lim></m:limLow>",
+            r"\underbrace{1+1}_{n}",
         ),
     ],
 )  # fmt: skip

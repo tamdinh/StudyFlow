@@ -4,7 +4,7 @@ from typing import Any
 
 _M = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
 
-_symbols = {
+SYMBOLS = {
     "×": r"\times ", "÷": r"\div ", "·": r"\cdot ", "±": r"\pm ", "≤": r"\le ", "≥": r"\ge ",
     "≠": r"\ne ", "≈": r"\approx ", "∞": r"\infty ", "∈": r"\in ", "∉": r"\notin ",
     "⊂": r"\subset ", "∪": r"\cup ", "∩": r"\cap ", "∅": r"\varnothing ", "→": r"\to ",
@@ -40,7 +40,7 @@ def _bracket(character: str) -> str:
 
 def _text(node: Any) -> str:
     raw = "".join(child.text or "" for child in node.iter(f"{_M}t"))
-    return "".join(_symbols.get(character, character) for character in raw)
+    return "".join(SYMBOLS.get(character, character) for character in raw)
 
 
 def to_latex(node: Any) -> str:
@@ -68,7 +68,7 @@ def to_latex(node: Any) -> str:
         degree = part("deg")
         return rf"\sqrt{f'[{degree}]' if degree else ''}{{{part('e')}}}"
     if kind == "nary":
-        sign = _symbols.get(_property(node, "chr", "∫"), r"\int ").strip()
+        sign = SYMBOLS.get(_property(node, "chr", "∫"), r"\int ").strip()
         below, above = part("sub"), part("sup")
         limits = (f"_{{{below}}}" if below else "") + (f"^{{{above}}}" if above else "")
         return f"{sign}{limits} {part('e')}"
@@ -80,6 +80,12 @@ def to_latex(node: Any) -> str:
     if kind == "func":
         name = part("fName")
         return f"{chr(92) + name if name in _functions else name} {part('e')}"
+    if kind == "groupChr":
+        # A brace unless said otherwise, and then under its formula.
+        mark = _property(node, "chr", "⏟")
+        if mark in ("⏞", "⏟"):
+            return rf"\{'over' if mark == '⏞' else 'under'}brace{{{part('e')}}}"
+        return part("e")
     if kind == "limLow":
         return f"{part('e')}_{{{part('lim')}}}"
     if kind == "limUpp":

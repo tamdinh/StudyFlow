@@ -17,8 +17,10 @@ from PIL import Image
 from ..errors import ImportFailure
 from ..model import Align, Document, Line, Page, Region, TableLayout
 from ..words import tidy_tags, without_tags
+from .braces import find_braces
 from .columns import Word, find_columns
 from .figures import gather, layout, uncut
+from .omml import SYMBOLS
 from .paragraphs import Row, arrange
 from .pictures import PAGE_MAX_SIDE, save_picture
 from .scan import read_scan
@@ -143,7 +145,13 @@ def _read_page(page: Any, folder: Path, document: Document) -> Page:
         shown = layout(table.bbox, spans.get(part, (table.bbox[0], table.bbox[2])), least)
         document.tables.append(_table_layout(table, page.chars, shown.align if shown else None))
 
-    in_line = _signs_in_line(page, elsewhere, picture_boxes, image, picture)
+    # What is left of the drawing once the braces are taken away.
+    drawn = np.asarray(image.convert("L")) < 128
+    braces = [
+        ((left / scale, top / scale, right / scale, bottom / scale), is_over)
+        for (left, top, right, bottom), is_over in find_braces(drawn, DPI)
+    ]
+    in_line = _signs_in_line(page, elsewhere, picture_boxes, drawn, picture)
     for word in words:
         if box := _option_picture(word, picture_boxes, elsewhere):
             picture_boxes.remove(box)
@@ -153,6 +161,7 @@ def _read_page(page: Any, folder: Path, document: Document) -> Page:
     elsewhere += in_line
     rules = _rules(page)
     elsewhere, rules = _join_formulas(elsewhere, rules)
+    elsewhere = _join_braces(elsewhere, braces)
 
     # Each piece with its vertical place, to put them in reading order.
     parts: dict[int, list[dict[str, Any]]] = {}
@@ -380,10 +389,13 @@ def _signs_in_line(
     page: Any,
     chars: list[dict[str, Any]],
     pictures: list[Box],
-    image: Image.Image,
+    drawn: np.ndarray[Any, Any],
     picture: Callable[[Box], str],
 ) -> list[dict[str, Any]]:
-    """Empty boxes to write in, and formulas that a file has as small pictures between the letters."""
+    """
+    Empty boxes to write in, and formulas that a file has as small pictures between the letters. The three
+    dots that are found are erased from `drawn`.
+    """
     letters = [char for char in chars if char["text"].strip()]
 
     def sign(box: Box, text: Callable[[], str]) -> dict[str, Any] | None:
@@ -408,7 +420,7 @@ def _signs_in_line(
         inside = [each for each in small if _overlap(box, each)]
         # One frame, or the four sides of one.
         is_frame = len(inside) <= 5 and (len(inside) >= 4 or any(_is_same(box, each) for each in inside))
-        if min(width, height) >= 8 and is_frame and _is_blank(image, box):
+        if min(width, height) >= 8 and is_frame and _is_blank(drawn, box):
             found.append(sign(box, lambda: "□"))
         elif min(width, height) >= 12:
             found.append(sign(box, lambda box=box: f" {picture(box)} "))  # type: ignore[misc]
@@ -422,39 +434,67 @@ def _signs_in_line(
         covered = [
             char for char in letters if _overlap(box, (char["x0"], char["top"], char["x1"], char["bottom"]))
         ]
-        if dots := _dots(image, box, covered):
-            found.append(sign(dots, lambda: "⋯"))
-        else:
+        if dots := _dots(drawn, box, covered):
+            found += [sign(each, lambda: "⋯") for each in dots]
+        # Otherwise it drew nothing but braces and dots, which are read by now.
+        elif drawn[_area(box)].any():
             found.append(sign(box, lambda box=box: f" {picture(box)} "))  # type: ignore[misc]
     return [each for each in found if each]
 
 
-def _is_blank(image: Image.Image, box: Box) -> bool:
+def _area(box: Box) -> tuple[slice, slice]:
+    """The pixels of the picture of the page that a box covers."""
+    left, top, right, bottom = (max(0, int(value * DPI / 72)) for value in box)
+    return slice(top, bottom + 1), slice(left, right + 1)
+
+
+def _is_blank(drawn: np.ndarray[Any, Any], box: Box) -> bool:
     """Whether a frame has nothing in it, neither lines nor a colour."""
     left, top, right, bottom = (value * DPI / 72 for value in box)
-    inside = image.crop((int(left) + 5, int(top) + 5, int(right) - 4, int(bottom) - 4)).convert("L")
-    return inside.width < 1 or inside.height < 1 or bool(np.asarray(inside).min() > 200)
+    return not drawn[int(top) + 5 : int(bottom) - 4, int(left) + 5 : int(right) - 4].any()
 
 
 def _is_same(a: Box, b: Box) -> bool:
     return all(abs(x - y) < 1 for x, y in zip(a, b, strict=True))
 
 
-def _dots(image: Image.Image, box: Box, letters: list[dict[str, Any]]) -> Box | None:
-    """Where three dots of a sum that goes on are, in a small picture that lies among letters."""
+def _dots(drawn: np.ndarray[Any, Any], box: Box, letters: list[dict[str, Any]]) -> list[Box]:
+    """
+    Where the three dots of each sum that goes on are, in a small picture that lies among letters. None if
+    it shows anything else too. They are erased from `drawn`.
+    """
     scale = DPI / 72
-    left, top, right, bottom = (int(value * scale) for value in box)
-    dark = (np.asarray(image.convert("L")) < 128)[top : bottom + 1, left : right + 1].astype(np.uint8)
+    area = _area(box)
+    dark = drawn[area].astype(np.uint8)
+    top, left = area[0].start, area[1].start
     for char in letters:
         x0, x1 = (max(0, round(char[side] * scale) - left) for side in ("x0", "x1"))
         y0, y1 = (max(0, round(char[side] * scale) - top) for side in ("top", "bottom"))
         dark[y0:y1, x0:x1] = 0
-    count, _, stats, _ = cv2.connectedComponentsWithStats(dark)
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(dark)
     marks = stats[1:]
-    if count != 4 or marks[:, 2:4].max() > DPI / 18 or np.ptp(marks[:, 1]) > 2:
-        return None
-    start, end = left + marks[:, 0].min(), left + (marks[:, 0] + marks[:, 2]).max()
-    return float(start) / scale, box[1], float(end) / scale, box[3]
+    if count < 4 or marks[:, 2:4].max() > DPI / 18:
+        return []
+    groups: list[list[Any]] = []
+    for mark in sorted(marks.tolist()):
+        near = [g for g in groups if mark[0] - g[-1][0] < DPI / 12 and abs(mark[1] - g[-1][1]) <= 2]
+        if near:
+            near[0].append(mark)
+        else:
+            groups.append([mark])
+    if any(len(group) != 3 for group in groups):
+        return []
+    drawn[area][labels > 0] = False
+    # As high as a line of small print around them, which is where the letters beside them are.
+    return [
+        (
+            float(left + group[0][0]) / scale,
+            float(top + group[0][1]) / scale - 4,
+            float(left + group[-1][0] + group[-1][2]) / scale,
+            float(top + group[0][1] + group[0][3]) / scale + 4,
+        )
+        for group in groups
+    ]
 
 
 def _overlap(a: Box, b: Box, margin: float = 0) -> bool:
@@ -575,6 +615,110 @@ def _join_formulas(chars: list[dict[str, Any]], rules: list[Box]) -> tuple[list[
         )
     spaces = [char for char in chars if not char["text"].strip()]
     return letters + spaces, rest
+
+
+def _join_braces(chars: list[dict[str, Any]], braces: list[tuple[Box, bool]]) -> list[dict[str, Any]]:
+    """
+    Replaces what a brace holds together, and the words that it is named by, by one letter that says all
+    of it in LaTeX. Braces that follow each other with only a sign in between make one formula.
+    """
+    letters = [char for char in chars if char["text"].strip()]
+    if not braces or not letters:
+        return chars
+    usual = statistics.median(char["size"] for char in letters)
+    found: list[dict[str, Any]] = []
+    for (left, top, right, bottom), is_over in sorted(braces):
+
+        def under(char: dict[str, Any], margin: float, start: float = left, end: float = right) -> bool:
+            return bool(start - margin <= (char["x0"] + char["x1"]) / 2 <= end + margin)
+
+        above = [c for c in letters if under(c, 2) and -usual * 0.4 < top - c["bottom"] < usual * 0.6]
+        below = [c for c in letters if under(c, 2) and -usual * 0.4 < c["top"] - bottom < usual * 0.6]
+        body, named = (below, above) if is_over else (above, below)
+        if not body or re.search(r"[^\W\d_]{4}", _plain(body)):
+            continue
+        if named:
+            # The name may be longer than the brace.
+            line = named[0]["bottom"]
+            named = [c for c in letters if under(c, usual) and abs(c["bottom"] - line) < usual * 0.35]
+        brace, mark = (r"\overbrace", "^") if is_over else (r"\underbrace", "_")
+        latex = f"{brace}{{{_latex(body, usual)}}}"
+        if named:
+            name = without_tags(_Row(sorted(named, key=lambda c: c["x0"])).text([]))
+            if not name.isdigit():
+                name = rf"\text{{{''.join(SYMBOLS.get(sign, sign) for sign in name)}}}"
+            latex += f"{mark}{{{name}}}"
+        used = {id(char) for char in (*body, *named)}
+        letters = [char for char in letters if id(char) not in used]
+        high, low = min(_span(c)[0] for c in body), max(_span(c)[1] for c in body)
+        reach = [edge for c in (*body, *named) for edge in _span(c)]
+        found.append(
+            {
+                **body[0],
+                "text": latex,
+                "x0": min(c["x0"] for c in body),
+                "x1": max(c["x1"] for c in body),
+                "top": high,
+                "bottom": low,
+                "size": usual,
+                "span": (high, low),
+                "reach": (min(reach), max(reach)),
+            }
+        )
+    joined: list[dict[str, Any]] = []
+    for formula in found:
+        # Braces are taken from left to right, so those of another line may come in between.
+        before = next(
+            (f for f in reversed(joined) if abs(f["bottom"] - formula["bottom"]) < usual * 0.35), None
+        )
+        if before:
+            between = [
+                c
+                for c in letters
+                if before["x1"] - 1 < (c["x0"] + c["x1"]) / 2 < formula["x0"] + 1
+                and before["top"] < (c["top"] + c["bottom"]) / 2 < before["bottom"]
+            ]
+            if all(c["text"] in "×÷+−-=·" for c in between) and formula["x0"] - before["x1"] < usual * 3:
+                signs = _latex(between, usual) if between else ""
+                before["text"] += signs + formula["text"]
+                before["x1"] = formula["x1"]
+                before["reach"] = (
+                    min(before["reach"][0], formula["reach"][0]),
+                    max(before["reach"][1], formula["reach"][1]),
+                )
+                used = {id(char) for char in between}
+                letters = [char for char in letters if id(char) not in used]
+                continue
+        joined.append(formula)
+    for formula in joined:
+        formula["text"] = f"${formula['text']}$"
+    return letters + joined + [char for char in chars if not char["text"].strip()]
+
+
+def _latex(chars: list[dict[str, Any]], usual: float) -> str:
+    """Letters of one line as LaTeX, with those that are raised or lowered."""
+    full = [char for char in chars if char["size"] >= usual * SMALL] or chars
+    middle = statistics.median((char["top"] + char["bottom"]) / 2 for char in full)
+    parts: list[str] = []
+    script = ""
+    for char in sorted(chars, key=lambda char: char["x0"]):
+        value = char["text"]
+        # A fraction or a line over letters is already written in LaTeX.
+        if value.startswith("$"):
+            value = value.strip("$")
+        else:
+            value = "".join(SYMBOLS.get(sign, sign) for sign in value).replace("⋯", r"\cdots ")
+            value = value.replace("…", r"\ldots ")
+        now = ""
+        if char["size"] < usual * SMALL:
+            now = "^" if (char["top"] + char["bottom"]) / 2 < middle else "_"
+        if now != script:
+            parts.append("}" if script else "")
+            parts.append(f"{now}{{" if now else "")
+            script = now
+        parts.append(value)
+    parts.append("}" if script else "")
+    return "".join(parts)
 
 
 def _span(char: dict[str, Any]) -> tuple[float, float]:
