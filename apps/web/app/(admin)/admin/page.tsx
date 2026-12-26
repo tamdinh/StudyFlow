@@ -44,7 +44,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-extrabold">{text.title}</h1>
+        <h1 className="text-2xl font-extrabold">{text.title}</h1>
         <RegistrationSwitch open={registrationOpen} />
       </div>
 

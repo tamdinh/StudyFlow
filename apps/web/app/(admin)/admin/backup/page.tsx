@@ -24,7 +24,7 @@ export default async function AdminBackupPage({ searchParams }: PageProps<"/admi
   return (
     <>
       <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-extrabold">{text.title}</h1>
+        <h1 className="text-2xl font-extrabold">{text.title}</h1>
         <p>{text.intro}</p>
         <p className="text-muted-foreground">{text.restoreHint}</p>
       </div>

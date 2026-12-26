@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/back-link";
 import type { Metadata } from "next";
 import Link from "@/components/link";
 import { ConfirmAction } from "@/components/confirm-action";
@@ -64,11 +65,9 @@ export default async function ExamPage({ params }: PageProps<"/exams/[examId]">)
   return (
     <>
       <div className="flex flex-col gap-3">
-        <Link href="/exams" className="self-start text-sm font-medium text-primary underline">
-          {text.title}
-        </Link>
+        <BackLink href="/exams">{text.title}</BackLink>
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-3xl font-extrabold wrap-anywhere">{exam.title}</h1>
+          <h1 className="text-2xl font-extrabold wrap-anywhere">{exam.title}</h1>
           <StatusBadge status={exam.status} />
           {exam.isOfficial && (
             <span className="rounded-full border border-primary px-2.5 py-0.5 text-xs font-semibold text-primary">
@@ -110,7 +109,7 @@ export default async function ExamPage({ params }: PageProps<"/exams/[examId]">)
 
       <section aria-labelledby="assignments" className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="assignments" className="text-xl font-bold">
+          <h2 id="assignments" className="text-lg font-bold">
             {assignmentText.title}
           </h2>
           {isKeptBack && (
@@ -149,7 +148,7 @@ export default async function ExamPage({ params }: PageProps<"/exams/[examId]">)
       <div className="grid items-start gap-8 lg:grid-cols-[1fr_20rem]">
         <section aria-labelledby="questions" className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h2 id="questions" className="text-xl font-bold">
+            <h2 id="questions" className="text-lg font-bold">
               {text.questions}
             </h2>
             <p className="text-sm text-muted-foreground">
@@ -188,11 +187,11 @@ export default async function ExamPage({ params }: PageProps<"/exams/[examId]">)
           <h2 id="settings" className="mb-3 font-semibold">
             {text.settings}
           </h2>
-          <dl className="flex flex-col gap-3 text-sm">
+          <dl className="flex flex-col divide-y divide-line text-sm">
             {facts.map(([label, value]) => (
-              <div key={label}>
+              <div key={label} className="flex justify-between gap-4 py-2 first:pt-0 last:pb-0">
                 <dt className="text-muted-foreground">{label}</dt>
-                <dd>{value}</dd>
+                <dd className="text-right font-semibold">{value}</dd>
               </div>
             ))}
           </dl>

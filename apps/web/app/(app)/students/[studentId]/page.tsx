@@ -16,7 +16,7 @@ export default async function EditStudentPage({ params }: PageProps<"/students/[
   const student = await findStudent(claims, (await params).studentId);
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-6">
-      <h1 className="text-3xl font-extrabold">{students.editTitle}</h1>
+      <h1 className="text-2xl font-extrabold">{students.editTitle}</h1>
       <StudentForm
         save={updateStudentAction.bind(null, student.id)}
         submitLabel={form.save}

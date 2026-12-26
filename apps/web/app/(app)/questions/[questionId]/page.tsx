@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/back-link";
 import type { Metadata } from "next";
 import Link from "@/components/link";
 import { z } from "zod";
@@ -118,11 +119,9 @@ export default async function QuestionPage({
   return (
     <>
       <div className="flex flex-col gap-3">
-        <Link href="/questions" className="self-start text-sm font-medium text-primary underline">
-          {text.title}
-        </Link>
+        <BackLink href="/questions">{text.title}</BackLink>
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-3xl font-extrabold">{text.types[question.type]}</h1>
+          <h1 className="text-2xl font-extrabold">{text.types[question.type]}</h1>
           <StatusBadge status={question.status} />
         </div>
         {isLatest && hasDraft && publishedVersion !== null && (

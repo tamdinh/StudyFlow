@@ -6,7 +6,7 @@ export function FamilyHeader() {
   const { family: text, results } = getMessages();
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-3xl font-extrabold">{text.title}</h1>
+      <h1 className="text-2xl font-extrabold">{text.title}</h1>
       <Tabs
         label={text.title}
         tabs={[

@@ -12,6 +12,8 @@ export type SiteLink = {
   also?: string[];
   /** On a phone this one is in the bar at the bottom. */
   main?: boolean;
+  /** Shown instead of the label on a phone with the bar, to keep the header in one row. */
+  icon?: ReactNode;
 };
 
 type SiteHeaderProps = {
@@ -22,28 +24,44 @@ type SiteHeaderProps = {
 };
 
 const linkClass =
-  "flex min-h-11 items-center border-b-[3px] border-transparent font-medium text-primary hover:text-primary-hover aria-[current]:border-primary aria-[current]:font-bold aria-[current]:text-foreground";
+  "flex min-h-11 items-center border-b-[3px] border-transparent font-medium text-primary hover:text-primary-hover aria-[current]:border-primary aria-[current]:font-bold aria-[current]:text-foreground pointer-fine:min-h-10";
 
 export function SiteHeader({ links, phoneBar = false, children }: SiteHeaderProps) {
   const { nav } = getMessages();
   return (
     <header className="border-b border-line bg-card">
-      <div className="flex flex-wrap items-center justify-between gap-x-8 px-4 py-2 sm:px-6 lg:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-x-8 px-4 py-1.5 sm:px-6 lg:px-8">
         <Link href="/start" className="flex min-h-11 items-center">
           <Logo />
         </Link>
         <nav
           aria-label={nav.label}
-          className="order-last flex w-full flex-wrap gap-x-5 md:order-none md:w-auto md:flex-1"
+          className={cn(
+            "flex flex-wrap gap-x-5 md:order-none md:flex-1",
+            phoneBar ? "max-md:ml-auto max-md:gap-x-1" : "order-last w-full md:w-auto",
+          )}
         >
-          {links.map(({ href, label, also, main }) => (
+          {links.map(({ href, label, also, main, icon }) => (
             <NavLink
               key={href}
               href={href}
               also={also}
-              className={cn(linkClass, phoneBar && main && "max-md:hidden")}
+              className={cn(
+                linkClass,
+                phoneBar && main && "max-md:hidden",
+                phoneBar && icon && "max-md:min-w-11 max-md:justify-center",
+              )}
             >
-              {label}
+              {phoneBar && icon ? (
+                <>
+                  <span aria-hidden className="md:hidden">
+                    {icon}
+                  </span>
+                  <span className="max-md:sr-only">{label}</span>
+                </>
+              ) : (
+                label
+              )}
             </NavLink>
           ))}
         </nav>
