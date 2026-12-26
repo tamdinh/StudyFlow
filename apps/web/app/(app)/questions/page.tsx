@@ -37,16 +37,24 @@ export default async function QuestionsPage({ searchParams }: PageProps<"/questi
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   return (
     <>
-      <LibraryHeader>
-        <Link href="/curriculum" className={buttonVariants({ variant: "outline" })}>
-          {text.curriculum}
-        </Link>
-        <Link href="/questions/import" className={buttonVariants({ variant: "outline" })}>
-          {text.import}
-        </Link>
-        <Link href="/imports" className={buttonVariants({ variant: "outline" })}>
-          {text.importDocument}
-        </Link>
+      <LibraryHeader
+        links={
+          <>
+            <Link href="/curriculum" className={buttonVariants({ variant: "ghost", size: "sm" })}>
+              {text.curriculum}
+            </Link>
+            <Link
+              href="/questions/import"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+            >
+              {text.import}
+            </Link>
+            <Link href="/imports" className={buttonVariants({ variant: "ghost", size: "sm" })}>
+              {text.importDocument}
+            </Link>
+          </>
+        }
+      >
         <Link href="/questions/new" className={buttonVariants()}>
           {text.create}
         </Link>

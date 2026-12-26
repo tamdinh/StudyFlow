@@ -21,7 +21,7 @@ export function FormField({ label, hint, error, children }: FormFieldProps) {
   const message = error ?? hint;
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="font-semibold">
+      <label htmlFor={id} className="text-[0.9375rem] font-semibold">
         {label}
       </label>
       {children({

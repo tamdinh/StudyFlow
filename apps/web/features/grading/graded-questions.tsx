@@ -29,7 +29,7 @@ export function GradedQuestions({ questions, renderForm }: GradedQuestionsProps)
     grades.find((grade) => grade.partId === partId);
   return (
     <section aria-labelledby="answers" className="flex flex-col gap-2">
-      <h2 id="answers" className="text-xl font-bold">
+      <h2 id="answers" className="text-lg font-bold">
         {results.questions}
       </h2>
       <LanguageView translated={hasTranslations(questions.map(({ content }) => content))}>

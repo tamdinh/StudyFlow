@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/back-link";
 import type { Metadata } from "next";
 import Link from "@/components/link";
 import { redirect } from "next/navigation";
@@ -30,13 +31,8 @@ export default async function AnswerSheetPage({
     <>
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <Link
-            href={`/imports/${document.id}`}
-            className="self-start font-semibold text-primary underline"
-          >
-            {text.back}
-          </Link>
-          <h1 className="text-3xl font-extrabold wrap-anywhere">
+          <BackLink href={`/imports/${document.id}`}>{text.back}</BackLink>
+          <h1 className="text-2xl font-extrabold wrap-anywhere">
             {text.sheet.title}: {document.fileName}
           </h1>
           <p className="text-muted-foreground">{text.sheet.intro}</p>

@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/back-link";
 import type { Metadata } from "next";
 import Link from "@/components/link";
 import { ConfirmAction } from "@/components/confirm-action";
@@ -39,10 +40,8 @@ export default async function ImportPage({ params }: PageProps<"/imports/[import
       {/* Kept low, so that the document starts high up on the screen. */}
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <Link href="/exams" className="self-start font-semibold text-primary underline">
-            {text.toLibrary}
-          </Link>
-          <h1 className="text-3xl font-extrabold wrap-anywhere">{document.fileName}</h1>
+          <BackLink href="/exams">{text.toLibrary}</BackLink>
+          <h1 className="text-2xl font-extrabold wrap-anywhere">{document.fileName}</h1>
           {status === "ready" && (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <p

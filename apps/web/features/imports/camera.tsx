@@ -165,7 +165,7 @@ export function Camera({ before, room, onDone, onCancel }: CameraProps) {
           <button type="button" className="min-h-11 min-w-11 font-bold" onClick={onCancel}>
             {form.cancel}
           </button>
-          <h2 id={titleId} className="text-xl font-bold">
+          <h2 id={titleId} className="text-lg font-bold">
             {text.title(before + taken.length + 1)}
           </h2>
           <span aria-hidden="true" className="w-11" />

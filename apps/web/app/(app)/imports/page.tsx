@@ -32,7 +32,7 @@ export default async function ImportsPage() {
   return (
     <>
       <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-extrabold">{text.title}</h1>
+        <h1 className="text-2xl font-extrabold">{text.title}</h1>
         <p className="text-muted-foreground">{text.intro}</p>
       </div>
       <div>
@@ -52,7 +52,7 @@ export default async function ImportsPage() {
         )}
       </div>
       <section aria-labelledby="documents" className="flex flex-col gap-3">
-        <h2 id="documents" className="text-xl font-bold">
+        <h2 id="documents" className="text-lg font-bold">
           {text.list}
         </h2>
         {imports.length === 0 ? (

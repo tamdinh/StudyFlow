@@ -2,7 +2,7 @@ import { NavLink } from "@/components/nav-link";
 import { cn } from "@/lib/utils";
 
 const tabClass =
-  "-mb-px flex min-h-11 items-center border-b-[3px] border-transparent px-4 font-semibold text-muted-foreground hover:text-foreground aria-[current]:border-primary aria-[current]:font-bold aria-[current]:text-foreground";
+  "-mb-px flex min-h-11 pointer-fine:min-h-10 items-center border-b-[3px] border-transparent px-4 font-semibold text-muted-foreground hover:text-foreground aria-[current]:border-primary aria-[current]:font-bold aria-[current]:text-foreground";
 
 type TabsProps = {
   label: string;
