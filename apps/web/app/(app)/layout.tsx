@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { PhoneBar, SiteHeader, type SiteLink } from "@/components/site-header";
-import { Button } from "@/components/ui/button";
+import { FormButton } from "@/components/form-button";
 import { signOut } from "@/features/auth/actions";
 import { CaptureButton } from "@/features/imports/capture-button";
 import { isAdmin, isStudentAccount, requireLogin } from "@/lib/auth/current-user";
@@ -34,9 +34,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <>
       <SiteHeader links={links} phoneBar={isParent}>
         <form action={signOut}>
-          <Button type="submit" variant="ghost" size="sm">
+          <FormButton variant="ghost" size="sm">
             {nav.signOut}
-          </Button>
+          </FormButton>
         </form>
       </SiteHeader>
       <main

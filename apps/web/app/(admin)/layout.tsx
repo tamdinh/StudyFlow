@@ -1,6 +1,7 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import type { ReactNode } from "react";
 import { Logo } from "@/components/brand/logo";
+import { PlainFormButton } from "@/components/form-button";
 import { AdminNav } from "@/features/admin/admin-nav";
 import { signOut } from "@/features/auth/actions";
 import { requireAdmin } from "@/lib/auth/current-user";
@@ -24,9 +25,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
               {admin.backToApp}
             </Link>
             <form action={signOut}>
-              <button type="submit" className={linkClass}>
-                {nav.signOut}
-              </button>
+              <PlainFormButton className={linkClass}>{nav.signOut}</PlainFormButton>
             </form>
           </div>
         </div>

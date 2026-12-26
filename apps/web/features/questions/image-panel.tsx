@@ -57,7 +57,7 @@ export function ImagePanel({ onDone, onCancel }: ImagePanelProps) {
         )}
       </FormField>
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" disabled={!file || pending} aria-busy={pending} onClick={upload}>
+        <Button size="sm" disabled={!file} pending={pending} onClick={upload}>
           {pending ? text.uploading : text.insert}
         </Button>
         <Button size="sm" variant="outline" disabled={pending} onClick={onCancel}>

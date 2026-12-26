@@ -1,6 +1,6 @@
 import { Upload } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { buttonVariants } from "@/components/ui/button";
 import { ExamLibrary, type LibraryRow, type LibraryState } from "@/features/exams/exam-library";
 import { LibraryHeader } from "@/features/exams/library-header";

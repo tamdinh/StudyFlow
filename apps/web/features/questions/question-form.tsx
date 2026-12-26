@@ -14,7 +14,7 @@ import {
   type SimpleQuestionType,
 } from "@studyflow/question-schema";
 import { Plus } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { FormField } from "@/components/form-field";
@@ -104,6 +104,8 @@ export function QuestionForm({
   const [error, setError] = useState<string>();
   const [problems, setProblems] = useState<Problem[]>([]);
   const [pending, startTransition] = useTransition();
+  /** Which of the two buttons was pressed. */
+  const [publishing, setPublishing] = useState(false);
   const messages = useRef<HTMLDivElement>(null);
   const contentId = useId();
   const detailsId = useId();
@@ -130,7 +132,8 @@ export function QuestionForm({
     messages.current?.scrollIntoView({ block: "center" });
   };
 
-  const save = (publish: boolean) =>
+  const save = (publish: boolean) => {
+    setPublishing(publish);
     startTransition(async () => {
       setError(undefined);
       setProblems([]);
@@ -160,6 +163,7 @@ export function QuestionForm({
       if (publish) await destination.publish(saved.id).catch(failed);
       router.push(destination.pathAfter(saved.id));
     });
+  };
 
   const { content, answerKey } = body;
   const isReading = content.type === "reading";
@@ -288,8 +292,15 @@ export function QuestionForm({
         {problems.length > 0 && <ProblemList problems={problems} />}
       </div>
       <div className="flex flex-wrap gap-3">
-        <SubmitButton pending={pending}>{form.save}</SubmitButton>
-        <Button variant="outline" disabled={pending} onClick={() => save(true)}>
+        <SubmitButton pending={pending && !publishing} disabled={pending}>
+          {form.save}
+        </SubmitButton>
+        <Button
+          variant="outline"
+          disabled={pending}
+          pending={pending && publishing}
+          onClick={() => save(true)}
+        >
           {destination.publishLabel}
         </Button>
         <Link href={destination.pathAfter(null)} className={buttonVariants({ variant: "outline" })}>

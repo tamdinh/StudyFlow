@@ -7,6 +7,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { usePendingAction } from "@/components/use-pending-action";
 import {
   backupDestinations,
   backupFrequencies,
@@ -32,15 +33,20 @@ type Outcome = { error: string } | { message: string };
 const useOutcome = () => {
   const { form } = getMessages();
   const [outcome, setOutcome] = useState<Outcome>();
-  const [pending, startTransition] = useTransition();
-  const run = (action: () => Promise<ActionResult>, message: string, after?: () => void) =>
-    startTransition(async () => {
+  const { pending, isRunning, start } = usePendingAction();
+  const run = (
+    name: string,
+    action: () => Promise<ActionResult>,
+    message: string,
+    after?: () => void,
+  ) =>
+    start(name, async () => {
       setOutcome(undefined);
       const result = await action().catch(() => ({ ok: false, error: form.failed }) as const);
       setOutcome(result.ok ? { message } : { error: result.error });
       if (result.ok) after?.();
     });
-  return { outcome, setOutcome, pending, run };
+  return { outcome, setOutcome, pending, isRunning, run };
 };
 
 const Result = ({ outcome }: { outcome?: Outcome }) =>
@@ -62,7 +68,7 @@ const useOrigin = () =>
 export function GoogleAccount({ email }: { email: string | null }) {
   const { admin, form } = getMessages();
   const text = admin.backup;
-  const { outcome, setOutcome, pending, run } = useOutcome();
+  const { outcome, setOutcome, pending, isRunning, run } = useOutcome();
   const [leaving, startLeaving] = useTransition();
 
   const connect = () =>
@@ -80,7 +86,7 @@ export function GoogleAccount({ email }: { email: string | null }) {
         {email ? text.connected(email) : text.notConnected}
       </p>
       <div className="flex flex-wrap gap-3">
-        <Button variant={email ? "outline" : "default"} disabled={leaving} onClick={connect}>
+        <Button variant={email ? "outline" : "default"} pending={leaving} onClick={connect}>
           {email ? text.reconnect : text.connect}
         </Button>
         {email && (
@@ -88,14 +94,16 @@ export function GoogleAccount({ email }: { email: string | null }) {
             <Button
               variant="outline"
               disabled={pending}
-              onClick={() => run(testGoogleDriveAction, text.googleOk)}
+              pending={isRunning("testDrive")}
+              onClick={() => run("testDrive", testGoogleDriveAction, text.googleOk)}
             >
               {text.test}
             </Button>
             <Button
               variant="ghost"
               disabled={pending}
-              onClick={() => run(disconnectGoogleAction, text.disconnected)}
+              pending={isRunning("disconnect")}
+              onClick={() => run("disconnect", disconnectGoogleAction, text.disconnected)}
             >
               {text.disconnect}
             </Button>
@@ -123,7 +131,10 @@ export function BackupNow({ isActive }: { isActive: boolean }) {
 
   return (
     <div className="flex flex-col items-start gap-3">
-      <Button disabled={pending || isActive} onClick={() => run(backUpNowAction, text.requested)}>
+      <Button
+        pending={pending || isActive}
+        onClick={() => run("backUp", backUpNowAction, text.requested)}
+      >
         {text.now}
       </Button>
       <Result outcome={outcome} />
@@ -149,7 +160,7 @@ export function BackupForm({ saved }: { saved: SavedBackupSettings | null }) {
     hour: String(saved?.hour ?? 2),
     keep: String(saved?.keep ?? 14),
   });
-  const { outcome, setOutcome, pending, run } = useOutcome();
+  const { outcome, setOutcome, pending, isRunning, run } = useOutcome();
 
   const field = (key: keyof typeof values) => ({
     value: values[key],
@@ -166,6 +177,7 @@ export function BackupForm({ saved }: { saved: SavedBackupSettings | null }) {
     event.preventDefault();
     const input = { ...values, hour: Number(values.hour), keep: Number(values.keep) };
     run(
+      "save",
       // The server checks which destination it is, and takes that one's fields.
       () => saveBackupSettingsAction(input as BackupSettingsInput),
       text.saved,
@@ -285,7 +297,7 @@ export function BackupForm({ saved }: { saved: SavedBackupSettings | null }) {
       <div className="flex max-w-xl flex-col gap-3">
         <Result outcome={outcome} />
         <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending} pending={isRunning("save")}>
             {text.save}
           </Button>
           {/* Google Drive is tried with the connected account, not with what is in the form. */}
@@ -293,7 +305,8 @@ export function BackupForm({ saved }: { saved: SavedBackupSettings | null }) {
             <Button
               variant="outline"
               disabled={pending}
-              onClick={() => run(() => testBackupDestinationAction(values), text.testOk)}
+              pending={isRunning("test")}
+              onClick={() => run("test", () => testBackupDestinationAction(values), text.testOk)}
             >
               {text.test}
             </Button>

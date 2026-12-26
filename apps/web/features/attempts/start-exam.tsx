@@ -30,7 +30,7 @@ export function StartExam({ studentId, assignmentId, label }: StartExamProps) {
       <Button
         size="lg"
         className="self-start max-sm:self-stretch"
-        disabled={pending}
+        pending={pending}
         onClick={start}
       >
         {label}

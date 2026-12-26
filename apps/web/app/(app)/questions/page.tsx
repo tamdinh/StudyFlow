@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Excerpt } from "@/components/question/excerpt";
 import { StatusBadge } from "@/components/question/status-badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -54,6 +54,8 @@ export default async function QuestionsPage({ searchParams }: PageProps<"/questi
 
       {(total > 0 || isFiltered) && (
         <QuestionFiltersForm
+          // The fields keep what was typed, so they start again when the address changes.
+          key={JSON.stringify(filters)}
           filters={filters}
           curriculum={curriculum}
           tags={tags}

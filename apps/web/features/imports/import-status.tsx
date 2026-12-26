@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { getMessages } from "@/lib/i18n";
 import { retryImportAction } from "./actions";
 
@@ -19,7 +20,12 @@ export function WaitForImport({ isLong }: { isLong: boolean }) {
     }, REFRESH_MS);
     return () => clearInterval(timer);
   }, [router]);
-  return <Alert>{isLong ? text.waitingLong : text.waiting}</Alert>;
+  return (
+    <Alert>
+      <Spinner className="mr-2 inline align-text-bottom" />
+      {isLong ? text.waitingLong : text.waiting}
+    </Alert>
+  );
 }
 
 type FailedImportProps = { importId: string; errorCode: string | null; canRetry: boolean };
@@ -43,7 +49,7 @@ export function FailedImport({ importId, errorCode, canRetry }: FailedImportProp
       </Alert>
       {error && <Alert variant="error">{error}</Alert>}
       {canRetry && (
-        <Button variant="outline" disabled={pending} onClick={retry}>
+        <Button variant="outline" pending={pending} onClick={retry}>
           {text.retry}
         </Button>
       )}

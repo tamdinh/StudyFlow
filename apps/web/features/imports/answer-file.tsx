@@ -7,6 +7,7 @@ import { FormField } from "@/components/form-field";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
 import { getMessages } from "@/lib/i18n";
 import {
   answerFilePath,
@@ -113,7 +114,7 @@ export function AnswerFileBox({ importId, file, matched, unmatched }: AnswerFile
       <Button
         variant="outline"
         className="sm:hidden"
-        disabled={pending || isReading}
+        pending={pending || isReading}
         onClick={() => setAiming(true)}
       >
         <CameraIcon aria-hidden className="size-5" />
@@ -130,10 +131,18 @@ export function AnswerFileBox({ importId, file, matched, unmatched }: AnswerFile
           onCancel={() => setAiming(false)}
         />
       )}
-      {pending && <Alert>{text.sheet.uploading}</Alert>}
+      {pending && (
+        <Alert>
+          <Spinner className="mr-2 inline align-text-bottom" />
+          {text.sheet.uploading}
+        </Alert>
+      )}
       {error && <Alert variant="error">{error}</Alert>}
       {isReading && (
-        <Alert>{isLong ? text.sheet.readingLong : text.sheet.reading(file.fileName)}</Alert>
+        <Alert>
+          <Spinner className="mr-2 inline align-text-bottom" />
+          {isLong ? text.sheet.readingLong : text.sheet.reading(file.fileName)}
+        </Alert>
       )}
       {file?.status === "failed" && (
         <Alert variant="error">{failures[file.errorCode ?? ""] ?? text.failures.unavailable}</Alert>

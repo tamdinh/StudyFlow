@@ -34,7 +34,7 @@ export function InviteLink({ label, hint, target }: InviteLinkProps) {
           variant="outline"
           size="sm"
           onClick={create}
-          disabled={pending}
+          pending={pending}
           className="self-start"
         >
           {label}

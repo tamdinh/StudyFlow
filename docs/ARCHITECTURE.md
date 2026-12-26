@@ -229,6 +229,18 @@ is a type error. Choosing a locale per user is not built.
 - ESLint 9: plugins of `eslint-config-next` do not support 10 yet. ESLint 9 is marked deprecated.
 - Drizzle ORM 0.45: version 1.0 is a release candidate.
 
+## Waiting for the server
+
+Most pages and actions wait for the database, so every press has to show at once that it was taken.
+
+- Link to pages with `@/components/link`, not `next/link`: it shows "Đang tải…" while the page is on its way.
+  Show `PageLoading` around a `router.push` inside a transition.
+- A button that starts something on the server gets `pending`, which shows a spinner and blocks a second
+  press. Buttons that share a transition use `usePendingAction`, so only the pressed one spins.
+- A form with an `action` uses `FormButton`.
+- There is no `loading.tsx`. It streams the page, which turns a server redirect or 404 into a 200, and lets
+  a file be chosen before the form is ready to hear of it.
+
 ## API conventions
 
 - Endpoints are under `/api/v1`. Request and response bodies have a Zod schema.

@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -30,7 +30,7 @@ export function RegisterForm() {
   const { register, handleSubmit, setError, formState } = useForm({
     resolver: zodResolver(registerSchema),
   });
-  const { errors, isSubmitting } = formState;
+  const { errors, isSubmitting, isSubmitSuccessful } = formState;
 
   const onSubmit = handleSubmit(async ({ email, password, displayName, accountRole }) => {
     const { data, error } = await createClient().auth.signUp({
@@ -120,7 +120,9 @@ export function RegisterForm() {
         )}
       </FormField>
       <ShowPassword checked={showPassword} onChange={setShowPassword} />
-      <SubmitButton pending={isSubmitting}>{auth.register.submit}</SubmitButton>
+      <SubmitButton pending={isSubmitting || isSubmitSuccessful}>
+        {auth.register.submit}
+      </SubmitButton>
     </form>
   );
 }

@@ -177,7 +177,7 @@ export function CropPicture({ importId, pages, onCut, onClose, ...start }: CropP
       </div>
       {failed && <Alert variant="error">{text.cropFailed}</Alert>}
       <div className="flex flex-wrap gap-2">
-        <Button disabled={!isLoaded || isSaving} className="max-sm:w-full" onClick={save}>
+        <Button disabled={!isLoaded} pending={isSaving} className="max-sm:w-full" onClick={save}>
           {text.useCrop}
         </Button>
         <Button variant="outline" disabled={isSaving} onClick={onClose}>

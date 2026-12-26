@@ -41,7 +41,7 @@ export function NoteForm({ attemptId, note }: { attemptId: string; note: string 
         }}
         className="w-full resize-y rounded-md border-[1.5px] border-dashed border-input bg-card px-3 py-2 font-hand text-2xl leading-snug text-pen"
       />
-      <Button type="submit" variant="outline" size="sm" className="self-start" disabled={pending}>
+      <Button type="submit" variant="outline" size="sm" className="self-start" pending={pending}>
         {text.saveNote}
       </Button>
       {result && <Alert variant={result.ok ? "info" : "error"}>{result.message}</Alert>}

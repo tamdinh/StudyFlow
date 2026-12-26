@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { z } from "zod";
 import { hasTranslations } from "@studyflow/question-schema";
 import { LanguageView } from "@/components/question/language-view";

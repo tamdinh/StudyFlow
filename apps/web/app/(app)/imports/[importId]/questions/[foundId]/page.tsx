@@ -1,6 +1,6 @@
 import { questionTypes } from "@studyflow/question-schema";
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { DocumentWorkspace } from "@/features/imports/document-workspace";

@@ -1,5 +1,5 @@
 import { Library, Users } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/link";
 import type { ReactNode } from "react";
 import { Logo } from "@/components/brand/logo";
 import { NavLink } from "@/components/nav-link";

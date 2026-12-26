@@ -25,7 +25,7 @@ export function AcceptInvitation({ token }: { token: string }) {
   return (
     <div className="flex flex-col gap-4">
       {error && <Alert variant="error">{error}</Alert>}
-      <Button onClick={accept} disabled={pending}>
+      <Button onClick={accept} pending={pending}>
         {invite.accept}
       </Button>
     </div>

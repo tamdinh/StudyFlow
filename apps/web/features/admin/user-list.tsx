@@ -1,12 +1,14 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { FormField } from "@/components/form-field";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
+import { usePendingAction } from "@/components/use-pending-action";
 import type { Account } from "@/lib/admin-accounts";
 import { getMessages } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -21,10 +23,10 @@ export function UserList({ rows }: { rows: UserRow[] }) {
   const { admin, form, roles } = getMessages();
   const [change, setChange] = useState<Change>();
   const [error, setError] = useState<string>();
-  const [pending, startTransition] = useTransition();
+  const { pending, isRunning, start } = usePendingAction();
 
   const setLocked = (next: Change, offerUndo: boolean) =>
-    startTransition(async () => {
+    start(offerUndo ? next.id : "undo", async () => {
       const result = await setAccountLockedAction(next.id, next.locked).catch(
         () => ({ ok: false, error: form.failed }) as const,
       );
@@ -49,8 +51,10 @@ export function UserList({ rows }: { rows: UserRow[] }) {
             type="button"
             className="min-h-11 px-3 font-bold underline underline-offset-4 disabled:opacity-50"
             disabled={pending}
+            aria-busy={isRunning("undo")}
             onClick={() => setLocked({ ...change, locked: !change.locked }, false)}
           >
+            {isRunning("undo") && <Spinner className="mr-2 inline align-text-bottom" />}
             {admin.undo}
           </button>
         </div>
@@ -126,6 +130,7 @@ export function UserList({ rows }: { rows: UserRow[] }) {
                             row.isLocked ? admin.unlockName(row.name) : admin.lockName(row.name)
                           }
                           disabled={pending}
+                          pending={isRunning(row.id)}
                           onClick={() =>
                             setLocked({ id: row.id, name: row.name, locked: !row.isLocked }, true)
                           }

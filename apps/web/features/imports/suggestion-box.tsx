@@ -110,7 +110,7 @@ export function SuggestionBox({ importId, run, wanted, found, ...props }: Sugges
         <Button
           variant={hasAll ? "outline" : "default"}
           className="self-start"
-          disabled={pending || isAsking}
+          pending={pending || isAsking}
           onClick={ask}
         >
           <Sparkles aria-hidden className="size-5" />
