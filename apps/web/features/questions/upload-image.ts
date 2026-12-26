@@ -9,9 +9,9 @@ const answerSchema = z.object({ id: z.uuid() });
  * Drawing the picture again makes it small enough to load quickly, and drops what a phone hides in
  * a photo, such as the place where it was taken.
  */
-async function redraw(file: File): Promise<Blob> {
+export async function redraw(file: File, maxSide = MAX_SIDE): Promise<Blob> {
   const bitmap = await openPhoto(file);
-  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(bitmap.width * scale));
   canvas.height = Math.max(1, Math.round(bitmap.height * scale));

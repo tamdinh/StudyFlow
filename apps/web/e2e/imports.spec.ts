@@ -110,6 +110,42 @@ test("a parent imports an exam and decides on every question", async ({
   await third.getByRole("button", { name: "Bỏ hình" }).click();
   await expect(added).toHaveCount(0);
 
+  // One question is read again, from a frame around it on its page. Nothing changes before it is
+  // taken over.
+  const again = await open(page, 3);
+  await again.getByRole("button", { name: "Nhập lại câu này" }).click();
+  const panel = again.getByRole("region", { name: "Nhập lại câu 3" });
+  const read = panel.getByRole("button", { name: "Đọc vùng này" });
+  await expect(read).toBeEnabled();
+  await expectNoSidewaysScroll(page);
+  await read.click();
+  await expect(panel.getByText("Đang đọc câu này.")).toBeVisible();
+  await runWorker();
+  const result = again.getByRole("region", { name: "Bản mới của câu 3" });
+  await expect(result.getByRole("button", { name: "Dùng bản mới" })).toBeVisible({
+    timeout: 15_000,
+  });
+  await expectNoSidewaysScroll(page);
+  await result.getByRole("button", { name: "Dùng bản mới" }).click();
+  await expect(result).toHaveCount(0);
+  await expect(chips(page)).toHaveCount(7);
+  await expect(card(page, 3).getByRole("button", { name: "Nhập lại câu này" })).toBeVisible();
+
+  // A photo of one that was missed. It is shown first, and added only when asked to.
+  await page.getByRole("button", { name: "Thêm câu bị sót" }).click();
+  const missed = page.getByRole("region", { name: "Thêm câu bị sót" });
+  await missed
+    .getByLabel("Chụp hoặc chọn ảnh câu này")
+    .setInputFiles(join(worker, "tests/fixtures/exam.jpg"));
+  await expect(missed.getByText("Đang đọc câu này.")).toBeVisible();
+  await runWorker();
+  const added2 = page.getByRole("region", { name: /vừa đọc$/ });
+  await expect(added2.getByRole("button", { name: "Thêm câu này" })).toBeVisible({
+    timeout: 15_000,
+  });
+  await added2.getByRole("button", { name: "Không thêm" }).click();
+  await expect(chips(page)).toHaveCount(7);
+
   // Nothing is in the question bank before someone approves it.
   await (await open(page, 1)).getByRole("button", { name: confirmed }).click();
   // On to the next one by itself.

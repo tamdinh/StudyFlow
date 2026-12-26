@@ -30,6 +30,10 @@ A request for suggested answers (`import_answer_suggestions`) is a third job. Th
 solve the questions that the row lists, and writes its suggestions to that row. It needs a model: the one for
 the row's subject, else the default one for answers, else the one that reads documents.
 
+A question that its owner asks to have read again (`import_question_rereads`) is a fourth, taken before the
+others because someone is looking at it. The row names a part of a page or a new photo. The worker reads that
+alone, as a document of one page, and writes the question it finds to the row.
+
 ## Run it
 
 It needs Python 3.12 or later, and [Tesseract](https://tesseract-ocr.github.io/tessdoc/Installation.html)

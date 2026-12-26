@@ -8,9 +8,11 @@ import { findImport } from "@/features/imports/find-import";
 import { FailedImport, WaitForImport } from "@/features/imports/import-status";
 import { Review } from "@/features/imports/review";
 import { requireAdult } from "@/lib/auth/current-user";
+import { getDatabase } from "@/lib/db";
 import { getMessages } from "@/lib/i18n";
 import { answerSheetPath, importFilePath, type ReviewStatus } from "@/lib/import-schemas";
 import { missingNumbers } from "@/lib/missing-numbers";
+import { getRereads } from "@/services/imports/rereads";
 import { cn } from "@/lib/utils";
 import { lacksAnswer } from "@studyflow/question-schema";
 
@@ -25,6 +27,7 @@ export default async function ImportPage({ params }: PageProps<"/imports/[import
   const { claims } = await requireAdult();
   const document = await findImport(claims, (await params).importId);
   const { id, status, questions } = document;
+  const rereads = await getRereads(getDatabase(), claims, id);
   const missing = missingNumbers(questions.map(({ number }) => number));
   const unanswered = questions.filter(
     ({ status, input }) => status === "pending" && lacksAnswer(input.body),
@@ -127,7 +130,7 @@ export default async function ImportPage({ params }: PageProps<"/imports/[import
               {missing.length > 0 && <Alert>{text.missingNumbers(missing.join(", "))}</Alert>}
             </div>
           )}
-          <Review importId={id} pages={document.pages} questions={questions} />
+          <Review importId={id} pages={document.pages} questions={questions} rereads={rereads} />
         </>
       )}
     </>

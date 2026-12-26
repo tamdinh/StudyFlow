@@ -339,3 +339,65 @@ export const extractedQuestions = pgTable(
     hiddenInStudentMode("extracted_questions"),
   ],
 );
+
+/**
+ * One question of an import that its owner asked to have read again, and the job of reading it: from
+ * a part of a page of the document, or from a photo taken for it. What the worker reads waits here
+ * until the owner takes it over, which only the server does, so nothing changes without them. Users
+ * cannot insert or change rows themselves, because the worker trusts `storage_key`.
+ */
+export const importQuestionRereads = pgTable(
+  "import_question_rereads",
+  {
+    id: primaryId(),
+    importId: uuid("import_id").notNull(),
+    ownerId: uuid("owner_id").notNull(),
+    /** The question to read again. Null for one that the reading of the document missed. */
+    foundId: uuid("found_id").references(() => extractedQuestions.id, { onDelete: "cascade" }),
+    /** Where the question is in the document, or null with a photo. */
+    pageNumber: smallint("page_number"),
+    region: jsonb("region").$type<PageRegion>(),
+    /** The photo, in object storage. */
+    storageKey: text("storage_key").unique(),
+    fileType: importFileType("file_type"),
+    status: importStatus("status").notNull().default("queued"),
+    attempts: smallint("attempts").notNull().default(0),
+    startedAt: time("started_at"),
+    finishedAt: time("finished_at"),
+    errorCode: text("error_code"),
+    data: jsonb("data").$type<ExtractedQuestion>(),
+    confidence: numeric("confidence", { precision: 3, scale: 2, mode: "number" }),
+    warnings: text("warnings").array(),
+    ...timestamps(),
+  },
+  (table) => [
+    unique("import_question_rereads_found_id_unique").on(table.foundId),
+    index("import_question_rereads_import_id_index").on(table.importId),
+    index("import_question_rereads_open_index")
+      .on(table.createdAt)
+      .where(sql`${table.status} in ('queued', 'processing')`),
+    foreignKey({
+      name: "import_question_rereads_import_fk",
+      columns: [table.importId, table.ownerId],
+      foreignColumns: [documentImports.id, documentImports.ownerId],
+    }).onDelete("cascade"),
+    check(
+      "import_question_rereads_source_check",
+      sql`(${table.region} is null) <> (${table.storageKey} is null) and (${table.region} is null) = (${table.pageNumber} is null) and (${table.storageKey} is null) = (${table.fileType} is null)`,
+    ),
+    check(
+      "import_question_rereads_error_check",
+      sql`(${table.status} = 'failed') = (${table.errorCode} is not null)`,
+    ),
+    check(
+      "import_question_rereads_ready_check",
+      sql`${table.status} <> 'ready' or (${table.data} is not null and ${table.confidence} is not null and ${table.warnings} is not null)`,
+    ),
+    pgPolicy("import_question_rereads_select_own", {
+      for: "select",
+      to: authenticatedRole,
+      using: sql`${table.ownerId} = ${authUid}`,
+    }),
+    hiddenInStudentMode("import_question_rereads"),
+  ],
+);

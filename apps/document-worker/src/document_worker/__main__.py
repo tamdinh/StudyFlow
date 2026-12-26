@@ -14,12 +14,13 @@ from . import backup
 from .jobs import (
     claim,
     claim_answers,
+    claim_reread,
     claim_suggestions,
     connect,
     read_ai_choice,
     read_solver_choice,
 )
-from .pipeline import process, process_answers, process_suggestions
+from .pipeline import process, process_answers, process_reread, process_suggestions
 from .providers import LanguageModel, UnusableModel, create_model
 from .settings import AiSettings, choose_ai, read_settings
 from .storage import Storage
@@ -62,10 +63,14 @@ def main() -> None:
                     # Read anew each time, so that a change on the admin page needs no restart, and
                     # before a document is taken, in case the database is not migrated yet.
                     choice = read_ai_choice(connection)
-                    job = claim(connection)
-                    answers = claim_answers(connection) if job is None else None
-                    wanted = claim_suggestions(connection) if job is None and answers is None else None
-                    if job is None and answers is None and wanted is None:
+                    # One question first: it is quick, and someone is looking at it.
+                    reread = claim_reread(connection)
+                    job = claim(connection) if reread is None else None
+                    answers = claim_answers(connection) if reread is None and job is None else None
+                    wanted = None
+                    if reread is None and job is None and answers is None:
+                        wanted = claim_suggestions(connection)
+                    if reread is None and job is None and answers is None and wanted is None:
                         if is_once:
                             return
                         time.sleep(POLL_SECONDS)
@@ -83,7 +88,9 @@ def main() -> None:
                         # Only what the admin page holds can raise it. The rules still read the document.
                         assert choice is not None  # noqa: S101
                         model = UnusableModel(choice.provider, choice.model or "", str(problem))
-                    if job:
+                    if reread:
+                        answered = process_reread(connection, storage, model, reread)
+                    elif job:
                         answered = process(connection, storage, model, job)
                     elif answers:
                         answered = process_answers(connection, storage, model, answers)

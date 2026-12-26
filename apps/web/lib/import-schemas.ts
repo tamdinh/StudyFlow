@@ -13,6 +13,11 @@ export const MAX_RETRIES = 3;
 export const MAX_ANSWER_FILES_PER_DAY = 20;
 /** Times that a language model is asked to suggest answers, for each person and day. */
 export const MAX_SUGGESTION_RUNS_PER_DAY = 20;
+/** Times that one question is read again, for each person and day. */
+export const MAX_REREADS_PER_DAY = 40;
+export const MAX_REREAD_PHOTO_BYTES = 8 * 1024 * 1024;
+/** Of one document, as the worker allows. */
+export const MAX_FOUND_QUESTIONS = 200;
 /** Lines of an answer sheet that are asked about at once. */
 export const MAX_ASKED_QUESTIONS = 200;
 
@@ -110,6 +115,8 @@ export const uploadErrors = [
   /** A file of answers is still being read for this import. */
   "answersBusy",
   "notFound",
+  /** Too many questions were read again today. */
+  "rereadTooMany",
   ...linkErrors,
 ] as const;
 export type UploadError = (typeof uploadErrors)[number];
@@ -138,6 +145,40 @@ export const answerChangesSchema = z
   .min(1)
   .max(1000);
 export type AnswerChange = z.infer<typeof answerChangesSchema>[number];
+
+const share = z.number().min(0).max(1);
+/** A part of a page, large enough to hold a question. */
+export const pageRegionSchema = z.object({
+  x: share,
+  y: share,
+  width: share.min(0.02),
+  height: share.min(0.01),
+});
+
+/**
+ * One question that is read again, or that was missed. What was read changes nothing until its owner
+ * takes it over.
+ */
+export type Reread = {
+  id: string;
+  status: ImportStatus;
+  errorCode: string | null;
+  createdAt: Date;
+  /** The question as it would be taken over. Null until it has been read. */
+  result: {
+    number: string | null;
+    input: QuestionInput;
+    confidence: "high" | "medium" | "low";
+    warnings: string[];
+    problems: Problem[];
+  } | null;
+};
+export type Rereads = { byQuestion: Record<string, Reread>; added: Reread | null };
+
+/** Takes a photo of one question, as the request body. */
+export const rereadPath = (importId: string) => `/api/v1/document-imports/${importId}/rereads`;
+/** The question that the photo is of. Without it, one that was missed. */
+export const FOUND_ID_HEADER = "x-found-question";
 
 /** A question found in a document, as its owner reviews it. */
 export type FoundQuestion = {

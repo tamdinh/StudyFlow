@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 from .errors import ImportFailure
-from .model import Document, FileType
+from .model import Document, FileType, Part
 
 SECONDS = 20 * 60
 MEMORY_BYTES = 1536 * 1024 * 1024
@@ -26,7 +26,8 @@ def _limit() -> None:
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
 
 
-def read_document(kind: FileType, file: Path, folder: Path) -> Document:
+def read_document(kind: FileType, file: Path, folder: Path, part: Part | None = None) -> Document:
+    """With `part`, only what is there, as page 1. An image is then a page that has been read before."""
     source = str(Path(__file__).parent.parent)
     environment = {
         "PATH": os.environ.get("PATH", ""),
@@ -41,7 +42,15 @@ def read_document(kind: FileType, file: Path, folder: Path) -> Document:
     try:
         # `preexec_fn` is safe here: the worker has only one thread.
         finished = subprocess.run(
-            [sys.executable, "-m", "document_worker.reading", kind, str(file), str(folder)],
+            [
+                sys.executable,
+                "-m",
+                "document_worker.reading",
+                kind,
+                str(file),
+                str(folder),
+                *([part.model_dump_json()] if part else []),
+            ],
             env=environment,
             cwd=folder,
             timeout=SECONDS,
