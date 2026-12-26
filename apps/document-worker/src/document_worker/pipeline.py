@@ -5,7 +5,7 @@ import logging
 import re
 import tempfile
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from . import ai, check, exam, rules
@@ -15,23 +15,35 @@ from .jobs import (
     AnswerJob,
     Connection,
     Job,
+    RereadJob,
     Result,
     StoredFile,
     SuggestionJob,
     fail,
     fail_answers,
+    fail_reread,
     fail_suggestions,
     finish,
     finish_answers,
+    finish_reread,
     finish_suggestions,
     page_image_keys,
     picture_files,
     record_ai_error,
     release,
     release_answers,
+    release_reread,
     release_suggestions,
 )
-from .model import AskedQuestion, Document, ExtractedExam, FoundAnswer, FoundQuestion, SuggestedAnswer
+from .model import (
+    AskedQuestion,
+    Document,
+    ExtractedExam,
+    FoundAnswer,
+    FoundQuestion,
+    Line,
+    SuggestedAnswer,
+)
 from .providers import LanguageModel, Picture, describe_failure
 from .reading.pdf import MAX_PAGES
 from .reading.tables import with_alignment
@@ -171,7 +183,7 @@ def _report(
 
 
 def attach_layouts(
-    found: list[FoundQuestion], document: Document, folder: Path, job: Job
+    found: list[FoundQuestion], document: Document, folder: Path, job: Job | RereadJob
 ) -> dict[uuid.UUID, StoredFile]:
     """
     Gives the pictures that questions use an id in `question_assets`, drops other references, and adds
@@ -370,16 +382,19 @@ def process_suggestions(
     return False
 
 
-def _store(connection: Connection, storage: Storage, job: Job, result: Result) -> None:
+def _store(
+    storage: Storage, job_id: uuid.UUID, files: Sequence[StoredFile], keep: Callable[[], bool]
+) -> None:
+    """Uploads the files, and removes them again unless what refers to them is kept."""
     uploaded: list[str] = []
     is_kept = False
     try:
-        for file in result.files():
+        for file in files:
             uploaded.append(file.key)
             storage.upload(file.path, file.key)
-        is_kept = finish(connection, job, result)
+        is_kept = keep()
         if not is_kept:
-            log.info("Import %s was deleted or taken over meanwhile", job.id)
+            log.info("Job %s was deleted or taken over meanwhile", job_id)
     finally:
         if not is_kept:
             for key in uploaded:
@@ -424,7 +439,7 @@ def process(
                 },
                 pictures=attach_layouts(found, document, folder, job),
             )
-            _store(connection, storage, job, result)
+            _store(storage, job.id, result.files(), functools.partial(finish, connection, job, result))
             log.info("Import %s: %s questions", job.id, len(found))
         return True
     except ImportFailure as failure:
@@ -443,4 +458,78 @@ def process(
         fail(connection, job, "unavailable")
     else:
         release(connection, job, counts=True)
+    return False
+
+
+def numbered(document: Document, number: str | None) -> Document:
+    """
+    With a number before the first line, when no line begins a question. A frame or a photo may leave it
+    out, and the rules find a question only by it.
+    """
+    if rules.question_starts([line.text for page in document.pages for line in page.lines]):
+        return document
+    first = document.pages[0]
+    start = Line(text=f"Câu {number if number and number.isdigit() else 1}.")
+    return document.model_copy(
+        update={"pages": [first.model_copy(update={"lines": [start, *first.lines]}), *document.pages[1:]]}
+    )
+
+
+def read_one(
+    document: Document, folder: Path, model: LanguageModel | None, number: str | None, report: Report
+) -> FoundQuestion:
+    """The one question of a part of a page, or of a photo of it."""
+    has_words = any(words_of(line.text) for page in document.pages for line in page.lines)
+    try:
+        found, _, _ = analyse_or_fall_back(
+            numbered(document, number) if has_words else document, folder, model, report
+        )
+    except ImportFailure as failure:
+        # There is one question here, so a message about the document's questions would mislead.
+        raise ImportFailure("noText" if failure.code == "noText" else "noQuestions") from failure
+    # A frame may take in a neighbour: the one with the right number, and else the fullest.
+    same = [each for each in found if number and each.data.number == number]
+    return max(same or found, key=lambda each: sum(map(len, each.data.all_texts())))
+
+
+def process_reread(
+    connection: Connection,
+    storage: Storage,
+    model: LanguageModel | None,
+    job: RereadJob,
+) -> bool:
+    """Reads one question again. False when a service did not answer, as `process`."""
+    log.info("Reread %s: attempt %s", job.id, job.attempts)
+    try:
+        if not job.file_type or not job.storage_key:
+            raise ImportFailure("damaged")
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            source = folder / "original"
+            storage.download(job.storage_key, source)
+            document = read_document(job.file_type, source, folder, job.part())
+            report = functools.partial(_report, connection, model, job.id)
+            found = read_one(document, folder, model, job.number, report)
+            if not found.data.number:
+                found.data.number = job.number
+            pictures = attach_layouts([found], document, folder, job)
+            keep = functools.partial(finish_reread, connection, job, found, pictures)
+            _store(storage, job.id, list(pictures.values()), keep)
+            log.info("Reread %s: done", job.id)
+        return True
+    except ImportFailure as failure:
+        log.warning("Reread %s failed: %s", job.id, failure.code)
+        fail_reread(connection, job, failure.code)
+        return True
+    except (KeyboardInterrupt, SystemExit):
+        release_reread(connection, job, counts=False)
+        raise
+    except TemporaryFailure as error:
+        log.warning("Reread %s: no answer from a service: %s", job.id, error.__cause__)
+    except Exception:
+        log.exception("Reread %s: unexpected error", job.id)
+    if job.attempts >= MAX_ATTEMPTS:
+        fail_reread(connection, job, "unavailable")
+    else:
+        release_reread(connection, job, counts=True)
     return False

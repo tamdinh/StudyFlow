@@ -1,5 +1,6 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import Link from "@/components/link";
 import { useId, useRef, useState, useSyncExternalStore } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
@@ -9,7 +10,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { usePendingAction } from "@/components/use-pending-action";
 import { imageIds } from "@studyflow/question-schema";
 import { getMessages } from "@/lib/i18n";
-import { isUnsure, type FoundQuestion } from "@/lib/import-schemas";
+import { isUnsure, type FoundQuestion, type Reread, type Rereads } from "@/lib/import-schemas";
 import { cn } from "@/lib/utils";
 import {
   approveFoundQuestionAction,
@@ -20,9 +21,15 @@ import {
 import { publishQuestionAction } from "@/features/questions/actions";
 import { CropPicture } from "./crop-picture";
 import { DocumentWorkspace } from "./document-workspace";
+import { RereadPanel } from "./reread-panel";
 import type { SourcePageData } from "./source-page";
 
-type ReviewProps = { importId: string; pages: SourcePageData[]; questions: FoundQuestion[] };
+type ReviewProps = {
+  importId: string;
+  pages: SourcePageData[];
+  questions: FoundQuestion[];
+  rereads: Rereads;
+};
 
 const hashListeners = (listener: () => void) => {
   window.addEventListener("hashchange", listener);
@@ -33,7 +40,7 @@ const isDoubtful = ({ warnings, confidence, problems }: FoundQuestion) =>
   warnings.length > 0 || confidence !== "high" || problems.length > 0;
 
 /** The document on one side, and on the other one question of it at a time. */
-export function Review({ importId, pages, questions }: ReviewProps) {
+export function Review({ importId, pages, questions, rereads }: ReviewProps) {
   const text = getMessages().imports;
   // The editor comes back with the question it was opened from after the "#".
   const fromAddress = useSyncExternalStore(
@@ -45,6 +52,7 @@ export function Review({ importId, pages, questions }: ReviewProps) {
   const [turnedTo, setTurnedTo] = useState<number>();
   const documentBox = useRef<HTMLElement>(null);
   const foundId = useId();
+  const [isAdding, setAdding] = useState(false);
 
   const current =
     questions.find(({ id }) => id === (picked ?? fromAddress)) ??
@@ -57,9 +65,14 @@ export function Review({ importId, pages, questions }: ReviewProps) {
     ({ status, problems }) => status === "pending" && problems.length === 0,
   );
   // Those with a warning are approved one by one.
-  const complete = whole.filter(({ confidence, warnings }) => !isUnsure(confidence, warnings));
-  const unsure = whole.length - complete.length;
+  const sure = whole.filter(({ confidence, warnings }) => !isUnsure(confidence, warnings));
+  const unsure = whole.length - sure.length;
+  // Nor together: one whose new reading waits for a choice.
+  const complete = sure.filter(({ id }) => !rereads.byQuestion[id]);
   const doubtful = complete.filter(isDoubtful).length;
+
+  const pictured = pages.filter(({ hasImage }) => hasImage);
+  const showsAdd = isAdding || rereads.added !== null;
 
   const pick = (id: string) => {
     setPicked(id);
@@ -156,12 +169,38 @@ export function Review({ importId, pages, questions }: ReviewProps) {
             );
           })}
         </ol>
+        {showsAdd ? (
+          <RereadPanel
+            importId={importId}
+            pages={pictured}
+            question={null}
+            pageNumber={turnedTo ?? current?.pageNumber ?? 1}
+            region={null}
+            reread={rereads.added}
+            onClose={() => setAdding(false)}
+            onApplied={(id) => {
+              setAdding(false);
+              pick(id);
+            }}
+          />
+        ) : (
+          <Button
+            size="sm"
+            variant="outline"
+            className="self-start"
+            onClick={() => setAdding(true)}
+          >
+            <Plus aria-hidden className="size-4" />
+            {text.reread.add}
+          </Button>
+        )}
         {current && (
           <>
             <FoundCard
               key={current.id}
               importId={importId}
-              pages={pages.filter(({ hasImage }) => hasImage)}
+              pages={pictured}
+              reread={rereads.byQuestion[current.id] ?? null}
               question={current}
               label={labelOf(current)}
               onShow={showDocument}
@@ -195,6 +234,7 @@ type FoundCardProps = {
   /** Those that have a picture. */
   pages: SourcePageData[];
   question: FoundQuestion;
+  reread: Reread | null;
   label: string;
   onShow: () => void;
   onApproved: () => void;
@@ -206,12 +246,14 @@ const confidenceColors = {
   low: "border-destructive/40 bg-destructive/5 text-destructive",
 };
 
-function FoundCard({ importId, pages, question, label, onShow, onApproved }: FoundCardProps) {
+function FoundCard({ importId, pages, question, label, ...props }: FoundCardProps) {
+  const { reread, onShow, onApproved } = props;
   const { form, imports: text, questions } = getMessages();
   const titleId = useId();
   const [error, setError] = useState<string>();
   const { pending, isRunning, start } = usePendingAction();
   const [cropping, setCropping] = useState(false);
+  const [isRereading, setRereading] = useState(false);
   const { id, status, problems, input, questionId, bank } = question;
   const { body } = input;
 
@@ -261,6 +303,18 @@ function FoundCard({ importId, pages, question, label, onShow, onApproved }: Fou
         </ul>
       )}
       {status !== "rejected" && <QuestionView {...body} />}
+      {status === "pending" && (isRereading || reread) && (
+        <RereadPanel
+          importId={importId}
+          pages={pages}
+          question={{ id, label }}
+          pageNumber={question.pageNumber}
+          region={question.region}
+          reread={reread}
+          onClose={() => setRereading(false)}
+          onApplied={() => setRereading(false)}
+        />
+      )}
       {status === "pending" &&
         (cropping ? (
           <CropPicture
@@ -342,6 +396,16 @@ function FoundCard({ importId, pages, question, label, onShow, onApproved }: Fou
             >
               {text.edit}
             </Link>
+            {!reread && (
+              <Button
+                size="sm"
+                variant="outline"
+                aria-expanded={isRereading}
+                onClick={() => setRereading(!isRereading)}
+              >
+                {text.reread.open}
+              </Button>
+            )}
             <Button
               size="sm"
               variant="outline"

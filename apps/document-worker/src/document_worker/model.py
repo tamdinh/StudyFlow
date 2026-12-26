@@ -120,6 +120,13 @@ class Document(BaseModel):
     tables: list[TableLayout] = Field(default_factory=list)
 
 
+class Part(BaseModel):
+    """The one place of one page that is to be read, for a single question."""
+
+    page: int
+    region: Region
+
+
 class ExtractedFields(BaseModel):
     """Matches `extractedQuestionSchema` in `packages/question-schema/src/extracted.ts`."""
 

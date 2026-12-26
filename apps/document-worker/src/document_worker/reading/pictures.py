@@ -5,6 +5,8 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
+from ..model import Region
+
 MAX_SIDE = 1600
 # A whole page is kept larger, because people zoom into it to compare it with the questions.
 PAGE_MAX_SIDE = 2400
@@ -36,3 +38,19 @@ def save_picture(
     else:
         small.save(folder / file_name)
     return file_name
+
+
+def pixels_of(region: Region, image: Image.Image) -> tuple[int, int, int, int]:
+    """Left, top, right and bottom, inside the image."""
+    left, top = max(0, int(region.x * image.width)), max(0, int(region.y * image.height))
+    right = min(image.width, round((region.x + region.width) * image.width))
+    bottom = min(image.height, round((region.y + region.height) * image.height))
+    return left, top, max(left + 1, right), max(top + 1, bottom)
+
+
+def blank_outside(image: Image.Image, region: Region) -> Image.Image:
+    """The same page with nothing but what is in the region, so that everything keeps its place."""
+    box = pixels_of(region, image)
+    page = Image.new("RGB", image.size, "white")
+    page.paste(image.crop(box), box[:2])
+    return page

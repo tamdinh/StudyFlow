@@ -1,5 +1,6 @@
 "use server";
 
+import type { PageRegion } from "@studyflow/database/schema";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdult } from "@/lib/auth/current-user";
@@ -7,7 +8,7 @@ import { getDatabase } from "@/lib/db";
 import { MAX_EXAM_QUESTIONS } from "@/lib/exam-schemas";
 import type { ActionResult } from "@/lib/form-schemas";
 import { getMessages } from "@/lib/i18n";
-import { answerChangesSchema, type AnswerChange } from "@/lib/import-schemas";
+import { answerChangesSchema, pageRegionSchema, type AnswerChange } from "@/lib/import-schemas";
 import {
   questionInputSchema,
   type QuestionDraft,
@@ -24,6 +25,7 @@ import {
   setRejected,
 } from "@/services/imports";
 import { saveAnswers, type SaveAnswersResult } from "@/services/imports/answers";
+import { applyReread, discardReread, requestReread } from "@/services/imports/rereads";
 import { requestSuggestions } from "@/services/imports/suggestions";
 
 const idSchema = z.uuid();
@@ -148,4 +150,50 @@ export async function requestSuggestionsAction(
   return "error" in result
     ? { ok: false, error: imports.sheet.ai.refusals[result.error] }
     : { ok: true };
+}
+
+/** Has one question read again from a part of a page, or with `foundId` null one that was missed. */
+export async function requestRereadAction(
+  importId: string,
+  foundId: string | null,
+  page: number,
+  region: PageRegion,
+): Promise<ActionResult> {
+  const { claims } = await requireAdult();
+  const { form, imports } = getMessages();
+  const id = idSchema.safeParse(importId);
+  const found = idSchema.nullable().safeParse(foundId);
+  const number = z.number().int().positive().safeParse(page);
+  const area = pageRegionSchema.safeParse(region);
+  if (!id.success || !found.success || !number.success || !area.success) {
+    return { ok: false, error: form.failed };
+  }
+  const result = await requestReread(getDatabase(), getStorage(), claims, id.data, found.data, {
+    page: number.data,
+    region: area.data,
+  });
+  revalidatePath("/", "layout");
+  return "error" in result
+    ? { ok: false, error: imports.uploadErrors[result.error] }
+    : { ok: true };
+}
+
+/** Puts what was read in the question's place. The id in the answer is that of the question. */
+export async function applyRereadAction(
+  rereadId: string,
+): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  const { claims } = await requireAdult();
+  const id = idSchema.safeParse(rereadId);
+  const result = id.success
+    ? await applyReread(getDatabase(), getStorage(), claims, id.data)
+    : null;
+  if (!result) return { ok: false, error: getMessages().form.failed };
+  revalidatePath("/", "layout");
+  return { ok: true, id: result.foundId };
+}
+
+export async function discardRereadAction(rereadId: string): Promise<ActionResult> {
+  const { claims } = await requireAdult();
+  const id = idSchema.safeParse(rereadId);
+  return finish(id.success && (await discardReread(getDatabase(), getStorage(), claims, id.data)));
 }

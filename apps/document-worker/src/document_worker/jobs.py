@@ -23,6 +23,8 @@ from .model import (
     FoundQuestion,
     Method,
     Page,
+    Part,
+    Region,
     SuggestedAnswer,
 )
 from .settings import AiChoice
@@ -56,6 +58,30 @@ class AnswerJob:
     file_type: FileType
     storage_key: str
     attempts: int
+
+
+@dataclass(frozen=True)
+class RereadJob:
+    """One question that its owner asked to have read again, or one that was missed."""
+
+    id: uuid.UUID
+    owner_id: uuid.UUID
+    attempts: int
+    file_type: FileType | None
+    """Of what is to be read: the original, the picture of a page, or a photo. None if it is gone."""
+    storage_key: str | None
+    page: int | None
+    """Where in the file, with `region`. Both None for a photo."""
+    region: dict[str, float] | None
+    number: str | None
+    """Of the question, as the document prints it."""
+
+    def part(self) -> Part | None:
+        if self.page is None or self.region is None:
+            return None
+        # The picture of a page is a file of its own, so it is that file's only page.
+        page = self.page if self.file_type == "pdf" else 1
+        return Part(page=page, region=Region.model_validate(self.region))
 
 
 @dataclass(frozen=True)
@@ -238,22 +264,7 @@ def finish(connection: Connection, job: Job, result: Result) -> bool:
                 for page in result.pages
             ],
         )
-        cursor.executemany(
-            """
-            insert into question_assets (id, owner_id, storage_key, mime_type, byte_size)
-            values (%s, %s, %s, %s, %s)
-            """,
-            [
-                (
-                    asset_id,
-                    job.owner_id,
-                    file.key,
-                    "image/png" if file.path.suffix == ".png" else "image/jpeg",
-                    file.path.stat().st_size,
-                )
-                for asset_id, file in result.pictures.items()
-            ],
-        )
+        _add_pictures(cursor, job.owner_id, result.pictures)
         cursor.executemany(
             """
             insert into extracted_questions
@@ -276,6 +287,27 @@ def finish(connection: Connection, job: Job, result: Result) -> bool:
         )
         _create_exam(cursor, job, result.exam)
     return True
+
+
+def _add_pictures(
+    cursor: psycopg.Cursor[tuple[object, ...]], owner_id: uuid.UUID, pictures: dict[uuid.UUID, StoredFile]
+) -> None:
+    cursor.executemany(
+        """
+        insert into question_assets (id, owner_id, storage_key, mime_type, byte_size)
+        values (%s, %s, %s, %s, %s)
+        """,
+        [
+            (
+                asset_id,
+                owner_id,
+                file.key,
+                "image/png" if file.path.suffix == ".png" else "image/jpeg",
+                file.path.stat().st_size,
+            )
+            for asset_id, file in pictures.items()
+        ],
+    )
 
 
 def _create_exam(cursor: psycopg.Cursor[tuple[object, ...]], job: Job, exam: ExtractedExam) -> None:
@@ -496,3 +528,97 @@ def finish_suggestions(
         f" where {_IS_OURS}",
         (model, Jsonb([each.model_dump() for each in suggestions]), job.id, job.attempts),
     )
+
+
+def claim_reread(connection: Connection) -> RereadJob | None:
+    """
+    The oldest question that is waiting to be read again, taken as `claim` takes a document. What is
+    read is the original of a PDF with letters of its own, and else the picture of the page, which is
+    straight already.
+    """
+    connection.execute(
+        """
+        update import_question_rereads
+        set status = 'failed', error_code = 'timeout', finished_at = now()
+        where status = 'processing' and started_at < now() - %s and attempts >= %s
+        """,
+        (STALE, MAX_ATTEMPTS),
+    )
+    with connection.cursor(row_factory=class_row(RereadJob)) as cursor:
+        return cursor.execute(
+            """
+            with taken as (
+              update import_question_rereads
+              set status = 'processing', attempts = attempts + 1, started_at = now()
+              where id = (
+                select id from import_question_rereads
+                where status = 'queued' or (status = 'processing' and started_at < now() - %s)
+                order by created_at limit 1 for update skip locked
+              )
+              returning *
+            )
+            select taken.id, taken.owner_id, taken.attempts,
+              case
+                when taken.storage_key is not null then taken.file_type::text
+                when original.file_type = 'pdf' and not page.is_scanned then 'pdf'
+                when page.image_key is not null then 'jpeg'
+              end as file_type,
+              case
+                when taken.storage_key is not null then taken.storage_key
+                when original.file_type = 'pdf' and not page.is_scanned then original.storage_key
+                else page.image_key
+              end as storage_key,
+              taken.page_number as page, taken.region, question.data ->> 'number' as number
+            from taken
+            join document_imports original on original.id = taken.import_id
+            left join document_import_pages page
+              on page.import_id = taken.import_id and page.number = taken.page_number
+            left join extracted_questions question on question.id = taken.found_id
+            """,
+            (STALE,),
+        ).fetchone()
+
+
+def release_reread(connection: Connection, job: RereadJob, *, counts: bool) -> None:
+    connection.execute(
+        "update import_question_rereads"
+        " set status = 'queued', attempts = attempts - %s, started_at = null"
+        f" where {_IS_OURS}",
+        (0 if counts else 1, job.id, job.attempts),
+    )
+
+
+def fail_reread(connection: Connection, job: RereadJob, code: FailureCode) -> None:
+    connection.execute(
+        "update import_question_rereads set status = 'failed', error_code = %s, finished_at = now()"
+        f" where {_IS_OURS}",
+        (code, job.id, job.attempts),
+    )
+
+
+def finish_reread(
+    connection: Connection,
+    job: RereadJob,
+    found: FoundQuestion,
+    pictures: dict[uuid.UUID, StoredFile],
+) -> bool:
+    """
+    Keeps what was read beside the question, which stays as it is until its owner takes it over. False
+    if the job is no longer this worker's.
+    """
+    with connection.transaction(), connection.cursor() as cursor:
+        cursor.execute(
+            "update import_question_rereads set status = 'ready', data = %s, confidence = %s,"
+            f" warnings = %s, finished_at = now() where {_IS_OURS}",
+            (
+                Jsonb(found.data.model_dump()),
+                found.confidence,
+                list(found.warnings),
+                job.id,
+                job.attempts,
+            ),
+        )
+        if cursor.rowcount == 0:
+            return False
+        _add_pictures(cursor, job.owner_id, pictures)
+    return True

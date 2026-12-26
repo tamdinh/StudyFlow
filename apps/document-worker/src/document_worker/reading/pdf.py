@@ -15,14 +15,14 @@ from pdfminer.pdfdocument import PDFPasswordIncorrect
 from PIL import Image
 
 from ..errors import ImportFailure
-from ..model import Align, Document, Line, Page, Region, TableLayout
+from ..model import Align, Document, Line, Page, Part, Region, TableLayout
 from ..words import tidy_tags, without_tags
 from .braces import find_braces
 from .columns import Word, find_columns
 from .figures import gather, layout, uncut
 from .omml import SYMBOLS
 from .paragraphs import Row, arrange
-from .pictures import PAGE_MAX_SIDE, save_picture
+from .pictures import PAGE_MAX_SIDE, blank_outside, pixels_of, save_picture
 from .scan import read_scan
 from .symbols import meaning
 from .tables import side, table_layout, table_text
@@ -41,7 +41,7 @@ type Box = tuple[float, float, float, float]
 """Left, top, right, bottom, in points."""
 
 
-def read_pdf(path: Path, folder: Path) -> Document:
+def read_pdf(path: Path, folder: Path, part: Part | None = None) -> Document:
     try:
         pdf = pdfplumber.open(path)
     except Exception as error:
@@ -52,24 +52,41 @@ def read_pdf(path: Path, folder: Path) -> Document:
         if len(pdf.pages) > MAX_PAGES:
             raise ImportFailure("tooManyPages")
         document = Document(pages=[], pictures={})
+        if part:
+            if not 1 <= part.page <= len(pdf.pages):
+                raise ImportFailure("damaged")
+            read = _read_page(pdf.pages[part.page - 1], folder, document, part.region)
+            document.pages.append(read.model_copy(update={"number": 1}))
+            return document
         for page in pdf.pages:
             document.pages.append(_read_page(page, folder, document))
             page.close()
         return document
 
 
-def _read_page(page: Any, folder: Path, document: Document) -> Page:
+def _read_page(page: Any, folder: Path, document: Document, only: Region | None = None) -> Page:
+    """With `only`, only what is there; the picture of the page is that part alone."""
     pictures, layouts = document.pictures, document.layouts
     image: Image.Image = page.to_image(resolution=DPI).original.convert("RGB")
     if _is_unreadable(page):
+        if only:
+            image = blank_outside(image, only)
         return read_scan(image, page.page_number, folder, pictures, layouts, document.tables)
+    whole = image
+    if only:
+        whole, image = image.crop(pixels_of(only, image)), blank_outside(image, only)
     result = Page(
         number=page.page_number,
         lines=[],
-        image=save_picture(image, folder, f"page-{page.page_number}", photo=True, max_side=PAGE_MAX_SIDE),
+        image=save_picture(whole, folder, f"page-{page.page_number}", photo=True, max_side=PAGE_MAX_SIDE),
     )
     # Some files keep the neighbouring page, or notes for the printer, beside what is shown.
     left, top, right, bottom = page.bbox
+    if only:
+        # The same shares of the page as the lines' own regions are.
+        width, height = float(page.width), float(page.height)
+        left, right = max(left, only.x * width), min(right, (only.x + only.width) * width)
+        top, bottom = max(top, only.y * height), min(bottom, (only.y + only.height) * height)
     page = page.filter(
         lambda item: (
             left <= (item["x0"] + item["x1"]) / 2 <= right

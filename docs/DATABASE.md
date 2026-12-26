@@ -28,6 +28,7 @@ PostgreSQL 17 on Supabase, accessed with Drizzle ORM.
 | `extracted_questions`                                    | What was found in a document, what its owner made of it, and the decision      |
 | `import_answer_files`                                    | A file of answers added later, the job of reading it, and what it states       |
 | `import_answer_suggestions`                              | Answers that a language model suggests, and the job of asking it               |
+| `import_question_rereads`                                | One question to read again or that was missed, and what was read               |
 | `student_sessions`                                       | Logins that a parent handed to a child. Never changed or deleted by users      |
 | `app_settings`                                           | One row: registration and the AI choice. Server only                           |
 | `ai_providers`                                           | Model, address, training choice and Vault key id, per AI provider. Server only |
@@ -60,7 +61,8 @@ against changing the paper by mistake and is no access rule: its author can take
 
 An import may have a second file, with the answers (`answers_storage_key` and its type, both or neither).
 Files of answers added later are in `import_answer_files`, and suggested answers in
-`import_answer_suggestions`. Users can only read both.
+`import_answer_suggestions`. Users can only read both, and `import_question_rereads` too: its rows name
+files that the worker reads, and only the server takes over what was read.
 
 The type of a question never changes, except between `short_answer` and `numeric` (migration
 `0016_add_answer_files`, trigger `keep_question_type`).

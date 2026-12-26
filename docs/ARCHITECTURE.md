@@ -86,6 +86,21 @@ person -> compares each with the document -> edits, rejects or approves -> quest
   questions; the exam's page lists it. The exam has no questions at first. `approveFoundQuestion` adds each one
   in the order of the document, as long as the exam is a draft.
 
+### Reading one question again
+
+A question that was read wrongly, or missed, can be read on its own (`services/imports/rereads.ts`). The
+owner draws a frame around it on its page, or takes a photo of it. That is a row in
+`import_question_rereads`, a queue of the worker that it takes before documents.
+
+- A PDF with letters of its own is read again from the original, only inside the frame. A scanned page or a
+  photo is read from the stored picture of the page, which is straight already, with all else blanked out. A
+  new photo is read as an image that is uploaded. A Word file has no pictures of its pages, so only a photo.
+- The worker writes what it read into that row and nowhere else. The owner sees it, and only taking it over
+  changes the question, or adds one in its place among the numbers.
+- What the new reading lacks and the question had, answers, explanation and pictures, is kept
+  (`carryOver` in `packages/question-schema`), and so are the subject and the like that the owner chose.
+- Only a question that waits for review can be read again. An approved one is corrected in the question bank.
+
 ### Answer sheet
 
 `services/imports/answers.ts` lists every question of an import with its answer, those that wait and

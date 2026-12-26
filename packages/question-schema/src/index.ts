@@ -1,5 +1,6 @@
 export * from "./answer-key.ts";
 export * from "./answer.ts";
+export * from "./carry-over.ts";
 export * from "./decimal.ts";
 export * from "./extracted.ts";
 export * from "./from-text.ts";

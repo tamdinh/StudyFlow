@@ -10,6 +10,7 @@ import {
   auditLog,
   documentImportPages,
   importAnswerFiles,
+  importQuestionRereads,
   documentImports,
   exams,
   extractedQuestions,
@@ -57,7 +58,10 @@ export async function isWithinDailyLimit(
   tx: UserTransaction,
   claims: UserClaims,
   table:
-    "document_imports" | "import_answer_files" | "import_answer_suggestions" = "document_imports",
+    | "document_imports"
+    | "import_answer_files"
+    | "import_answer_suggestions"
+    | "import_question_rereads" = "document_imports",
   limit = MAX_IMPORTS_PER_DAY,
 ): Promise<boolean> {
   const [today] = await tx
@@ -671,13 +675,17 @@ export async function deleteImport(
       .select({ key: importAnswerFiles.storageKey })
       .from(importAnswerFiles)
       .where(eq(importAnswerFiles.importId, id));
+    const photos = await tx
+      .select({ key: importQuestionRereads.storageKey })
+      .from(importQuestionRereads)
+      .where(eq(importQuestionRereads.importId, id));
     const [deleted] = await tx.delete(documentImports).where(eq(documentImports.id, id)).returning({
       key: documentImports.storageKey,
       answersKey: documentImports.answersStorageKey,
     });
     return (
       deleted &&
-      [deleted, { key: deleted.answersKey }, ...pages, ...answerFiles].flatMap(
+      [deleted, { key: deleted.answersKey }, ...pages, ...answerFiles, ...photos].flatMap(
         ({ key }) => key ?? [],
       )
     );
