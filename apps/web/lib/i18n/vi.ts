@@ -1042,6 +1042,7 @@ export const vi = {
       unavailable:
         "Không mở được máy ảnh trong trang này. Hãy cho phép trang dùng máy ảnh, hoặc chụp bằng máy ảnh của điện thoại.",
       system: "Chụp bằng máy ảnh của điện thoại",
+      noView: "Không thấy hình? Chụp bằng máy ảnh của điện thoại",
     },
     fileMissing: "Hãy chọn tệp hoặc chụp ảnh đề.",
     removeFile: (name: string) => `Bỏ ${name}`,

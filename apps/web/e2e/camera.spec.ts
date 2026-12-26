@@ -55,3 +55,17 @@ test("a parent photographs the pages of an exam", async ({ page, isMobile }) => 
   await expect(page.getByText("Ảnh chụp 4.jpg")).toBeHidden();
   await expectNoSidewaysScroll(page);
 });
+
+test("a phone that shows no picture can use its own camera", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "Only a phone offers its camera");
+  await register(page, "Phụ huynh", "Chị Hoa");
+  await page.goto("/exams");
+  await page.getByRole("button", { name: "Chụp đề" }).click();
+  await page.getByLabel("Không thấy hình? Chụp bằng máy ảnh của điện thoại").setInputFiles({
+    name: "image.jpg",
+    mimeType: "image/jpeg",
+    buffer: Buffer.from("a photo"),
+  });
+  await expect(page).toHaveURL(/\/imports$/);
+  await expect(page.getByText("image.jpg")).toBeVisible();
+});

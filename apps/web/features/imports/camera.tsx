@@ -25,7 +25,20 @@ const WISHED: MediaTrackConstraints = {
   height: { ideal: 3072 },
 };
 
-type StillCamera = new (track: MediaStreamTrack) => { takePhoto: () => Promise<Blob> };
+type PhotoSize = { imageWidth: number; imageHeight: number };
+type StillCamera = new (track: MediaStreamTrack) => {
+  takePhoto: (size?: PhotoSize) => Promise<Blob>;
+  getPhotoCapabilities: () => Promise<Record<keyof PhotoSize, { max: number }>>;
+};
+
+/**
+ * Some Android phones show nothing when asked for a picture as large as WISHED. Their browser takes
+ * photos apart from the picture on the screen, so that one can be of an ordinary size.
+ */
+function wished(): MediaTrackConstraints {
+  if (!("ImageCapture" in window && /Android/i.test(navigator.userAgent))) return WISHED;
+  return { ...WISHED, width: { ideal: 1920 }, height: { ideal: 1440 } };
+}
 
 function look(video: HTMLVideoElement, canvas: HTMLCanvasElement): Sheet | null {
   const scale = SEARCH_SIDE / Math.max(video.videoWidth, video.videoHeight);
@@ -48,7 +61,15 @@ async function photograph(video: HTMLVideoElement): Promise<Blob> {
   const { ImageCapture } = window as { ImageCapture?: StillCamera };
   const [track] = (video.srcObject as MediaStream).getVideoTracks();
   if (ImageCapture && track) {
-    const still = await new ImageCapture(track).takePhoto().catch(() => null);
+    const camera = new ImageCapture(track);
+    // Without a size, the photo can be as small as the picture on the screen.
+    const large = camera.getPhotoCapabilities().then(({ imageWidth, imageHeight }) =>
+      camera.takePhoto({
+        imageWidth: Math.min(imageWidth.max, 4096),
+        imageHeight: Math.min(imageHeight.max, 3072),
+      }),
+    );
+    const still = await large.catch(() => camera.takePhoto()).catch(() => null);
     if (still) return still;
   }
   const canvas = document.createElement("canvas");
@@ -82,7 +103,7 @@ export function Camera({ before, room, onDone, onCancel }: CameraProps) {
     let isGone = false;
     const element = video.current;
     const open = async () => {
-      stream = await navigator.mediaDevices.getUserMedia({ video: WISHED, audio: false });
+      stream = await navigator.mediaDevices.getUserMedia({ video: wished(), audio: false });
       // Closed while the person was still being asked for permission.
       if (isGone || !element) return stream.getTracks().forEach((track) => track.stop());
       element.srcObject = stream;
@@ -167,6 +188,7 @@ export function Camera({ before, room, onDone, onCancel }: CameraProps) {
               <div className="relative min-h-0 overflow-hidden rounded-xl">
                 <video
                   ref={video}
+                  autoPlay
                   muted
                   playsInline
                   aria-label={text.view}
@@ -201,6 +223,11 @@ export function Camera({ before, room, onDone, onCancel }: CameraProps) {
                 {!size ? text.starting : sheet ? text.found : text.aim}
               </p>
               {failed && <p role="alert">{text.failed}</p>}
+              {/* A way out on a phone that shows no picture here: its own camera. */}
+              <div className={cn(link, "text-center")}>
+                <span aria-hidden="true">{text.noView}</span>
+                {fileInput({ label: text.noView, accept: "image/*", capture: "environment" })}
+              </div>
             </>
           )}
         </div>
