@@ -63,7 +63,7 @@ function Waiting({ results }: { results: ChildResult[] }) {
   if (waiting.length === 0) return null;
   return (
     <section aria-labelledby="waiting" className="flex flex-col gap-3">
-      <h2 id="waiting" className="text-xl font-bold">
+      <h2 id="waiting" className="text-lg font-bold">
         {text.waiting(waiting.length)}
       </h2>
       <ul className="divide-y divide-line rounded-lg border bg-card">
@@ -99,7 +99,7 @@ function ChildSection({
   return (
     <section aria-label={name} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-bold wrap-anywhere">{name}</h2>
+        <h2 className="text-lg font-bold wrap-anywhere">{name}</h2>
         <Link
           href={`/learn/${studentId}`}
           className={buttonVariants({ size: "sm", variant: "outline" })}

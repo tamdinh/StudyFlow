@@ -252,7 +252,7 @@ export function ExamForm({
     <form
       method="post"
       noValidate
-      className="flex flex-col gap-8"
+      className="flex flex-col gap-6"
       onSubmit={(event) => {
         event.preventDefault();
         save(false);
@@ -262,9 +262,9 @@ export function ExamForm({
       {isOfficial && <Alert>{text.official.locked}</Alert>}
       <section
         aria-labelledby={settingsId}
-        className="flex flex-col gap-5 rounded-lg border bg-card p-5"
+        className="flex flex-col gap-4 rounded-lg border bg-card p-4 sm:p-5"
       >
-        <h2 id={settingsId} className="text-xl font-bold">
+        <h2 id={settingsId} className="text-lg font-bold">
           {text.settings}
         </h2>
         <FormField label={text.fields.title} error={fieldErrors.title}>
@@ -288,7 +288,7 @@ export function ExamForm({
             />
           )}
         </FormField>
-        <div className="grid items-start gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <FormField label={questionText.fields.subject}>
             {(control) => (
               <NativeSelect
@@ -350,7 +350,7 @@ export function ExamForm({
             )}
           </FormField>
         </div>
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap gap-x-8 gap-y-3">
           {checkbox("shuffleQuestions", text.fields.shuffleQuestions)}
           {checkbox("shuffleOptions", text.fields.shuffleOptions)}
           {checkbox("allowReview", text.fields.allowReview)}
@@ -359,7 +359,7 @@ export function ExamForm({
 
       <section aria-labelledby={questionsId} className="flex flex-col gap-4">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h2 id={questionsId} className="text-xl font-bold">
+          <h2 id={questionsId} className="text-lg font-bold">
             {text.questions}
           </h2>
           <p className="text-sm text-muted-foreground">

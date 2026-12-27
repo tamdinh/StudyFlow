@@ -206,7 +206,7 @@ export function Review({ importId, pages, questions, rereads }: ReviewProps) {
               onShow={showDocument}
               onApproved={advance}
             />
-            <div className="flex justify-between gap-3">
+            <div className="flex flex-wrap justify-between gap-3">
               <Button
                 variant="outline"
                 disabled={index === 0}

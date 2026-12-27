@@ -11,7 +11,7 @@
  * names; components use these names, never raw colours.
  */
 :root {
-  --radius: 1rem;
+  --radius: 0.75rem;
   --background: #f1f9ff;
   --foreground: #1b2559;
   --card: #ffffff;
@@ -51,7 +51,7 @@
   --font-sans: "Nunito Variable", "Segoe UI", sans-serif;
   --font-heading: "Baloo 2 Variable", "Nunito Variable", sans-serif;
   --font-hand: "Patrick Hand", cursive;
-  --radius-sm: calc(var(--radius) - 8px);
+  --radius-sm: calc(var(--radius) - 6px);
   --radius-md: var(--radius);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 8px);
@@ -98,6 +98,9 @@
   h1,
   h2 {
     font-family: var(--font-heading);
+  }
+  input:is([type="checkbox"], [type="radio"]) {
+    accent-color: var(--primary);
   }
   :focus-visible {
     outline: 3px solid var(--ring);

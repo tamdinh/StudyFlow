@@ -180,7 +180,7 @@ export function QuestionForm({
     >
       <div className="grid items-start gap-8 @4xl:grid-cols-[1fr_20rem]">
         <section aria-labelledby={contentId} className="flex min-w-0 flex-col gap-5">
-          <h2 id={contentId} className="text-xl font-bold">
+          <h2 id={contentId} className="text-lg font-bold">
             {text.content}
           </h2>
           <RichTextTools imagesAllowed={imagesAllowed}>
@@ -218,12 +218,14 @@ export function QuestionForm({
         </section>
         <section
           aria-labelledby={detailsId}
-          className="flex flex-col gap-4 rounded-lg border bg-card p-5"
+          className="flex flex-col gap-3 rounded-lg border bg-card p-4"
         >
-          <h2 id={detailsId} className="text-xl font-bold">
+          <h2 id={detailsId} className="text-lg font-bold">
             {text.details}
           </h2>
-          <Classification details={details} curriculum={curriculum} onChange={changeDetails} />
+          <div className="grid grid-cols-2 gap-3">
+            <Classification details={details} curriculum={curriculum} onChange={changeDetails} />
+          </div>
           <FormField label={text.fields.difficulty}>
             {(control) => (
               <NativeSelect

@@ -55,7 +55,7 @@ export function RegisterForm() {
   if (sentTo) {
     return (
       <div className="flex flex-col gap-4">
-        <h2 className="text-xl font-bold">{auth.checkEmail.title}</h2>
+        <h2 className="text-lg font-bold">{auth.checkEmail.title}</h2>
         <p>{auth.checkEmail.confirm(sentTo)}</p>
         <p className="text-sm text-muted-foreground">{auth.checkEmail.confirmExisting}</p>
         <ResendConfirmation email={sentTo} />

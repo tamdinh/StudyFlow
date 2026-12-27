@@ -152,7 +152,7 @@ export function DocumentWorkspace({
             </h2>
             {hint && <p className="text-sm text-muted-foreground max-sm:hidden">{hint}</p>}
           </div>
-          <div role="group" aria-label={text.view} className="flex items-center gap-1">
+          <div role="group" aria-label={text.view} className="flex flex-wrap items-center gap-1">
             {page?.hasImage && (
               <>
                 <Button

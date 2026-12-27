@@ -77,7 +77,14 @@ export function ConfirmAction({
     <>
       <Button
         variant={
-          trigger?.variant ?? (trigger?.icon ? "ghost" : size === "sm" ? "outline" : variant)
+          trigger?.variant ??
+          (trigger?.icon
+            ? "ghost"
+            : size === "sm"
+              ? "outline"
+              : variant === "destructive"
+                ? "danger"
+                : variant)
         }
         size={trigger?.icon ? "icon" : size}
         className="self-start"

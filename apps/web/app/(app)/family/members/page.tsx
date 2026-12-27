@@ -44,8 +44,11 @@ export default async function FamilyMembersPage() {
         return (
           <section key={family.id} aria-label={family.name} className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-xl font-bold wrap-anywhere">{family.name}</h2>
-              <Link href={`/students/new?family=${family.id}`} className={buttonVariants()}>
+              <h2 className="text-lg font-bold wrap-anywhere">{family.name}</h2>
+              <Link
+                href={`/students/new?family=${family.id}`}
+                className={buttonVariants({ size: "sm" })}
+              >
                 {text.addChild}
               </Link>
             </div>
@@ -131,12 +134,15 @@ function Children({ students }: { students: Student[] }) {
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <Link href={`/learn/${student.id}`} className={buttonVariants({ size: "sm" })}>
+            <Link
+              href={`/learn/${student.id}`}
+              className={buttonVariants({ size: "sm", variant: "outline" })}
+            >
               {text.openLearn}
             </Link>
             <Link
               href={`/students/${student.id}`}
-              className={buttonVariants({ size: "sm", variant: "outline" })}
+              className={buttonVariants({ size: "sm", variant: "ghost" })}
             >
               {text.edit}
             </Link>

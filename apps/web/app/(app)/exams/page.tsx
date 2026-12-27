@@ -75,12 +75,6 @@ export default async function ExamsPage({ searchParams }: PageProps<"/exams">) {
   return (
     <>
       <LibraryHeader>
-        <Link
-          href={archived ? "/exams" : "/exams?view=archived"}
-          className={buttonVariants({ variant: "ghost" })}
-        >
-          {archived ? text.showCurrent : text.showArchived}
-        </Link>
         <Link href="/exams/new" className={buttonVariants({ variant: "outline" })}>
           {text.create}
         </Link>
@@ -106,6 +100,13 @@ export default async function ExamsPage({ searchParams }: PageProps<"/exams">) {
           students={students.map(({ id, displayName }) => ({ id, displayName }))}
         />
       )}
+      {/* Rarely wanted, so it waits below the list instead of beside the main actions. */}
+      <Link
+        href={archived ? "/exams" : "/exams?view=archived"}
+        className={buttonVariants({ variant: "ghost", size: "sm", className: "self-start" })}
+      >
+        {archived ? text.showCurrent : text.showArchived}
+      </Link>
     </>
   );
 }

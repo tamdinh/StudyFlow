@@ -51,7 +51,7 @@ export function ExamLibrary({
       (subject === null || row.subject === subject) &&
       fold(`${row.title} ${row.details}`).includes(fold(query.trim())),
   );
-  const cell = "px-4 py-3 align-middle max-md:block max-md:px-0 max-md:py-1";
+  const cell = "px-4 py-2.5 align-middle max-md:block max-md:px-0 max-md:py-1";
 
   return (
     <>
@@ -76,7 +76,7 @@ export function ExamLibrary({
           placeholder={text.searchHint}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          className="w-full sm:w-72"
+          className="w-full sm:w-64"
         />
       </div>
       {shown.length === 0 ? (
@@ -96,7 +96,7 @@ export function ExamLibrary({
         <div className="overflow-hidden rounded-lg border bg-card">
           <table className="w-full text-left max-md:block">
             <thead className="max-md:sr-only">
-              <tr className="text-sm text-muted-foreground">
+              <tr className="bg-muted/50 text-sm text-muted-foreground">
                 <th className="w-[36%] px-4 py-3 font-semibold">{text.columns.exam}</th>
                 <th className="px-4 py-3 font-semibold">{text.columns.subject}</th>
                 <th className="px-4 py-3 font-semibold">{text.columns.count}</th>
@@ -109,11 +109,11 @@ export function ExamLibrary({
                 <tr
                   key={row.id}
                   aria-label={row.title}
-                  className="border-t border-line max-md:block max-md:px-4 max-md:py-3 max-md:first:border-t-0"
+                  className="border-t border-line hover:bg-muted/50 max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-3 max-md:px-4 max-md:py-3 max-md:first:border-t-0"
                 >
-                  <th scope="row" className={cn(cell, "font-semibold")}>
+                  <th scope="row" className={cn(cell, "font-semibold max-md:w-full")}>
                     <div className="flex items-center gap-3.5">
-                      <SubjectTile subject={row.subject} />
+                      <SubjectTile subject={row.subject} className="size-10 rounded-xl text-base" />
                       <div className="min-w-0">
                         <Link
                           href={row.kind === "exam" ? `/exams/${row.id}` : `/imports/${row.id}`}
@@ -136,7 +136,7 @@ export function ExamLibrary({
                   <td className={cell}>
                     <State state={row.state} />
                   </td>
-                  <td className={cell}>
+                  <td className={cn(cell, "max-md:flex-1")}>
                     <Actions row={row} students={students} />
                   </td>
                 </tr>
@@ -214,7 +214,7 @@ function Actions({
       {row.kind === "exam" && !row.isArchived && (
         <Link
           href={`/exams/${row.id}/edit`}
-          className="inline-flex min-h-11 items-center px-2 font-semibold text-primary hover:underline"
+          className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-primary hover:underline pointer-fine:min-h-9"
         >
           {text.edit}
         </Link>

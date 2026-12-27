@@ -107,7 +107,7 @@ test("a parent writes, publishes and revises a question with a formula", async (
   await expect(page.getByRole("link", { name: /^Phiên bản/ })).toHaveCount(2);
 });
 
-test("each type of question can be written and read back", async ({ page }) => {
+test("each type of question can be written and read back", async ({ page, isMobile }) => {
   await register(page, "Phụ huynh", "Lan");
   const content = page.getByRole("region", { name: "Nội dung" });
 
@@ -176,6 +176,8 @@ test("each type of question can be written and read back", async ({ page }) => {
   await page.goto("/questions?q=LAN+HAS");
   await expect(page.getByText("1 câu hỏi", { exact: true })).toBeVisible();
   await page.getByLabel("Tìm trong nội dung").fill("");
+  // A phone shows the other filters on request.
+  if (isMobile) await page.getByRole("button", { name: "Bộ lọc" }).click();
   await page.getByLabel("Loại câu hỏi").selectOption("Ghép cặp");
   await page.getByRole("button", { name: "Lọc", exact: true }).click();
   await expect(page.getByText("1 câu hỏi", { exact: true })).toBeVisible();

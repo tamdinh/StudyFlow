@@ -55,12 +55,15 @@ export function AssignForm({ examId, students }: AssignFormProps) {
     >
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-1 text-sm font-medium">{text.students}</legend>
-        <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+        <div className="flex flex-wrap gap-2">
           {students.map(({ id, displayName }) => (
-            <label key={id} className="flex items-start gap-3 py-1">
+            <label
+              key={id}
+              className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md border-[1.5px] px-3.5 py-1 has-checked:border-primary has-checked:bg-accent pointer-fine:min-h-9"
+            >
               <input
                 type="checkbox"
-                className="mt-1 size-4 accent-primary"
+                className="size-4"
                 checked={chosen.includes(id)}
                 onChange={(event) =>
                   setChosen((current) =>
@@ -75,7 +78,7 @@ export function AssignForm({ examId, students }: AssignFormProps) {
           ))}
         </div>
       </fieldset>
-      <div className="grid items-start gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-[repeat(2,minmax(0,18rem))]">
         <FormField label={text.dueAt} hint={text.dueHint}>
           {(control) => (
             <Input
@@ -100,9 +103,11 @@ export function AssignForm({ examId, students }: AssignFormProps) {
       </div>
       <p className="text-sm text-muted-foreground">{text.againHint}</p>
       {result && <Alert variant={result.ok ? "info" : "error"}>{result.message}</Alert>}
-      <SubmitButton pending={pending} disabled={chosen.length === 0}>
-        {text.assign}
-      </SubmitButton>
+      <div className="flex flex-col sm:flex-row">
+        <SubmitButton pending={pending} disabled={chosen.length === 0}>
+          {text.assign}
+        </SubmitButton>
+      </div>
     </form>
   );
 }

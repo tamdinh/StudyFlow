@@ -1,6 +1,6 @@
+import { BackLink } from "@/components/back-link";
 import { questionTypes } from "@studyflow/question-schema";
 import type { Metadata } from "next";
-import Link from "@/components/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { DocumentWorkspace } from "@/features/imports/document-workspace";
@@ -41,13 +41,8 @@ export default async function EditFoundQuestionPage({
   return (
     <>
       <div className="flex flex-col gap-3">
-        <Link
-          href={`/imports/${document.id}#${question.id}`}
-          className="self-start text-sm font-medium text-primary underline"
-        >
-          {text.back}
-        </Link>
-        <h1 className="text-3xl font-extrabold">
+        <BackLink href={`/imports/${document.id}#${question.id}`}>{text.back}</BackLink>
+        <h1 className="text-2xl font-extrabold">
           {text.editTitle}: {questions.types[body.content.type]}
         </h1>
       </div>

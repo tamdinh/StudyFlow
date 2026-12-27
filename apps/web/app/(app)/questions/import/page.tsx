@@ -14,7 +14,7 @@ export default async function ImportQuestionsPage() {
   const curriculum = await getCurriculumTree(getDatabase(), claims);
   return (
     <>
-      <h1 className="text-3xl font-extrabold">{text.title}</h1>
+      <h1 className="text-2xl font-extrabold">{text.title}</h1>
       <ImportForm
         curriculum={curriculum}
         initialPlacement={{

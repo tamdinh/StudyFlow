@@ -55,7 +55,7 @@ export default async function EditQuestionPage({
   return (
     <>
       <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-extrabold">
+        <h1 className="text-2xl font-extrabold">
           {text.editTitle}: {text.types[question.type]}
         </h1>
         {question.publishedVersion !== null && (

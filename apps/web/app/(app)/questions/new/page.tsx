@@ -22,7 +22,7 @@ export default async function NewQuestionPage({ searchParams }: PageProps<"/ques
   if (!type.success) {
     return (
       <>
-        <h1 className="text-3xl font-extrabold">{text.chooseType}</h1>
+        <h1 className="text-2xl font-extrabold">{text.chooseType}</h1>
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {questionTypes.map((option) => (
             <li key={option}>
@@ -51,7 +51,7 @@ export default async function NewQuestionPage({ searchParams }: PageProps<"/ques
     (items.find((item) => item.name === name) ?? items[0])!.id;
   return (
     <>
-      <h1 className="text-3xl font-extrabold">
+      <h1 className="text-2xl font-extrabold">
         {text.create}: {text.types[type.data]}
       </h1>
       <QuestionForm

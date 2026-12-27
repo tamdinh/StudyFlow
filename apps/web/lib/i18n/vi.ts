@@ -780,6 +780,7 @@ export const vi = {
       allButArchived: "Tất cả, trừ lưu trữ",
       apply: "Lọc",
       clear: "Bỏ lọc",
+      more: (count: number) => (count > 0 ? `Bộ lọc (${count})` : "Bộ lọc"),
     },
     count: (total: number) => `${total} câu hỏi`,
     none: "Chưa có câu hỏi nào",

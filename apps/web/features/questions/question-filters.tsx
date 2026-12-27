@@ -1,15 +1,18 @@
 "use client";
 
 import { questionTypes } from "@studyflow/question-schema";
+import { SlidersHorizontal } from "lucide-react";
 import Form from "next/form";
+import { useId, useState } from "react";
 import Link from "@/components/link";
 import { FormButton } from "@/components/form-button";
 import { FormField } from "@/components/form-field";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { getMessages } from "@/lib/i18n";
 import { difficulties, questionStatuses, type QuestionFilters } from "@/lib/question-schemas";
+import { cn } from "@/lib/utils";
 import type { CurriculumTree } from "@/services/curriculum";
 
 type QuestionFiltersFormProps = {
@@ -33,6 +36,7 @@ export function QuestionFiltersForm({
   isFiltered,
 }: QuestionFiltersFormProps) {
   const text = getMessages().questions;
+  const moreId = useId();
   const nameOf = (list: { id: string; name: string }[], wanted: string) =>
     list.find(({ id }) => id === wanted)?.name ?? "";
   const topicGroups: OptionGroup[] = curriculum.curricula
@@ -73,42 +77,48 @@ export function QuestionFiltersForm({
     { name: "tag", label: text.fields.tag, options: named(tags) },
   ];
 
+  const chosen = selects.filter(({ name }) => filters[name]).length;
+  const [open, setOpen] = useState(chosen > 0);
+
   return (
     <Form
       action="/questions"
       role="search"
       aria-label={text.filters.label}
-      className="grid items-end gap-4 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4"
+      className="grid items-end gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4"
     >
       <FormField label={text.filters.search}>
         {(control) => <Input {...control} type="search" name="q" defaultValue={filters.q} />}
       </FormField>
-      {selects.map(({ name, label, options }) => (
-        <FormField key={name} label={label}>
-          {(control) => (
-            <NativeSelect {...control} name={name} defaultValue={filters[name] ?? ""}>
-              <option value="">
-                {name === "status" ? text.filters.allButArchived : text.filters.all}
-              </option>
-              {options.map(({ value, label: optionLabel }) => (
-                <option key={value} value={value}>
-                  {optionLabel}
+      {/* Hidden fields are still sent, so what was chosen keeps applying. */}
+      <div id={moreId} className={cn("contents", !open && "max-md:hidden")}>
+        {selects.map(({ name, label, options }) => (
+          <FormField key={name} label={label}>
+            {(control) => (
+              <NativeSelect {...control} name={name} defaultValue={filters[name] ?? ""}>
+                <option value="">
+                  {name === "status" ? text.filters.allButArchived : text.filters.all}
                 </option>
-              ))}
-              {name === "topic" &&
-                topicGroups.map((group) => (
-                  <optgroup key={group.label} label={group.label}>
-                    {group.options.map(({ value, label: optionLabel }) => (
-                      <option key={value} value={value}>
-                        {optionLabel}
-                      </option>
-                    ))}
-                  </optgroup>
+                {options.map(({ value, label: optionLabel }) => (
+                  <option key={value} value={value}>
+                    {optionLabel}
+                  </option>
                 ))}
-            </NativeSelect>
-          )}
-        </FormField>
-      ))}
+                {name === "topic" &&
+                  topicGroups.map((group) => (
+                    <optgroup key={group.label} label={group.label}>
+                      {group.options.map(({ value, label: optionLabel }) => (
+                        <option key={value} value={value}>
+                          {optionLabel}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+              </NativeSelect>
+            )}
+          </FormField>
+        ))}
+      </div>
       <div className="flex gap-3">
         <FormButton>{text.filters.apply}</FormButton>
         {isFiltered && (
@@ -116,6 +126,16 @@ export function QuestionFiltersForm({
             {text.filters.clear}
           </Link>
         )}
+        <Button
+          variant="outline"
+          className="ml-auto md:hidden"
+          aria-expanded={open}
+          aria-controls={moreId}
+          onClick={() => setOpen(!open)}
+        >
+          <SlidersHorizontal aria-hidden className="size-4" />
+          {text.filters.more(chosen)}
+        </Button>
       </div>
     </Form>
   );

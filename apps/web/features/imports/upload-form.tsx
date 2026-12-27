@@ -355,7 +355,7 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
         )}
         <p className="text-sm text-muted-foreground">{text.privacy}</p>
       </div>
-      <fieldset className="flex min-w-0 flex-col gap-4 rounded-lg border bg-card p-6">
+      <fieldset className="flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4 sm:p-5">
         <legend className="float-left w-full font-heading text-xl font-bold">{text.about}</legend>
         <div className="clear-both flex flex-col gap-1">
           <label className="flex min-h-11 items-center gap-3 font-semibold">
@@ -415,11 +415,13 @@ export function UploadForm({ curriculum, initialPlacement }: UploadFormProps) {
             </FormField>
           </>
         )}
-        <Classification
-          details={placement}
-          curriculum={curriculum}
-          onChange={(change) => setPlacement((current) => ({ ...current, ...change }))}
-        />
+        <div className="grid grid-cols-2 gap-3">
+          <Classification
+            details={placement}
+            curriculum={curriculum}
+            onChange={(change) => setPlacement((current) => ({ ...current, ...change }))}
+          />
+        </div>
         <p className="text-sm text-muted-foreground">
           {createExam ? text.detailsHintExam : text.detailsHint}
         </p>

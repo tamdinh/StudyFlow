@@ -31,7 +31,7 @@ export default async function EditExamPage({ params }: PageProps<"/exams/[examId
   }));
   return (
     <>
-      <h1 className="text-3xl font-extrabold">{text.editTitle}</h1>
+      <h1 className="text-2xl font-extrabold">{text.editTitle}</h1>
       <ExamForm
         examId={exam.id}
         isPublished={exam.status === "published"}
